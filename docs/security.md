@@ -317,7 +317,7 @@ generates the service worker at build time:
 
 | Package (version) | Advisory | Why it stays for now |
 | --- | --- | --- |
-| `glob` 11.1.0 | GHSA-3g3m-2fjr-6pw4, moderate: AbortSignal cancellation bypass | Fixed only in 14.0.2+. `workbox-build` 7.4.1 (latest) asks for `^11`. |
+| `glob` 11.1.0 | GHSA-3g3m-2fjr-6pw4, moderate: AbortSignal cancellation bypass; GHSA-c6wh-w8c3-cv3g, moderate: an absolute `ignore` pattern is skipped when `root` or `cwd` holds braces | Fixed only in 14.0.2+ and 14.0.6+. `workbox-build` 7.4.1 (latest) asks for `^11`. |
 | `workbox-build` 7.4.1, `vite-plugin-pwa` 2.0.0 | moderate, only because they depend on `glob` | Already the latest releases. |
 
 npm's only offered fix (`npm audit fix --force`) downgrades to `workbox-build` 7.3.0 and
@@ -325,8 +325,10 @@ npm's only offered fix (`npm audit fix --force`) downgrades to `workbox-build` 7
 `overrides` would run `workbox-build` against a major it was not written for. Neither is worth
 it: these tools only run during `npm run build`, on our own files, and none of them is in the image.
 
-One override is in place: `package.json` `overrides` gives `glob` 11 `minimatch` 11.0.8 instead
-of 10.2.6, which fixes GHSA-g3hv-75wg-m249 (slow matching on crafted patterns, fixed in 11.0.1).
+One override is in place: `package.json` `overrides` gives `glob` 11 `minimatch` 11.0.10 instead
+of 10.2.6, which fixes GHSA-g3hv-75wg-m249 (slow matching on crafted patterns, fixed in 11.0.1)
+and GHSA-3924-r96c-gp9w (a `__proto__` key slips past the size weighting of the shared matcher
+cache, fixed in 11.0.10).
 `glob` 11.1.0 asks for `minimatch` `^10` and no newer `glob` 11 exists, but it uses only
 `Minimatch`, `GLOBSTAR`, `escape` and `unescape`, which 11 keeps, and the build proves it. Drop
 the override when `workbox-build` moves to a `glob` that asks for `minimatch` 11 itself.
