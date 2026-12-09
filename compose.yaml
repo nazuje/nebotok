@@ -62,7 +62,7 @@ services:
   litestream:
     <<: *hardening
     # litestream/litestream:0.5.18 (the Debian build: its sh runs deploy/litestream/copy-snapshots.sh)
-    image: litestream/litestream:0.5.18@sha256:513bff62a88fc0c86c73d27333c41c54c89fe890a7c32a551600adff9309b11b
+    image: litestream/litestream:0.5.19@sha256:d079dc4d93507f3ac8c7b6a34ede85433056002eacc463f401dc5624e7fff25c
     # The game's own uid (node), so it can read and checkpoint the database files the game owns.
     user: "1000:1000"
     network_mode: none
