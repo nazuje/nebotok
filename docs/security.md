@@ -156,7 +156,7 @@ else, guesses a PIN, or a web page elsewhere tricks a browser into using the gam
 | API and join request bodies are at most 1 KB and checked by strict zod schemas; errors never include stack traces. Room messages are checked the same way and rate-limited: 30 a second disconnects, and `walk.to` beyond 5 a second is dropped. | `api.ts`, `world-room.ts`, `packages/core/src/profile.ts`, `protocol.ts` |
 | Logs carry profile ids and counts, never names, PINs or tokens. | `apps/server/src/log.ts` callers |
 | The room state other players receive holds only a name, an avatar, a position and marks for what the player is doing (a battle, a talk, a skill, a duel, watching one, a duel's trophy, a trade) and the id of an emote or phrase from `content/together.json`, never free text. A duel's stands show watchers' avatars, never names. A duel ask (`duel.asked`) also sends the player asked the asker's first three standing creatures, species and level only. What is in trade trays goes only to the two traders. | `apps/server/src/world-state.ts`, `world-room.ts` |
-| Trades are the one place a player's request changes another player's save. Both must be near each other and say yes twice, the server checks both trays against both players' progress again at the swap (core `applyTrade`), and both saves and a log row are written in one SQLite transaction, all or nothing, before either player's game hears of it. A trade cannot open for a save the server cannot write, and fails for a profile deleted meanwhile. While it is open nothing else can change either team, storage or bag. | `apps/server/src/world-room.ts`, `trades.ts`, `trade-store.ts`, `packages/core/src/trade.ts` |
+| Trades are the one place a player's request changes another player's save. Both must be near each other and say yes twice, the server checks both trays against both players' progress again at the swap (core `applyTrade`), and both saves and a log row are written in one SQLite transaction, all or nothing, before either player's game hears of it. A trade cannot open for a save the server cannot write, and fails for a profile deleted meanwhile. While it is open no request can move a creature or item in a tray; should a shrine or a quest change what a trader holds on the way, both go back to picking and must agree again. | `apps/server/src/world-room.ts`, `trades.ts`, `trade-store.ts`, `packages/core/src/trade.ts` |
 
 Profiles are for telling children apart, not a security boundary against the family: a four-digit
 PIN is easy to guess for someone who watches, and a profile without one is open to anyone on the
@@ -168,7 +168,8 @@ swap, writes both saves and the trade's row together in one transaction, and cha
 that write fails. Each trade is kept in the `trades` table (time, the two profile ids, species and
 level or item and count each way, the newest 500), so a parent can see with
 `scripts/admin.sh trades` what moved between whom, for example when a younger child was talked out
-of a favourite creature. Deleting a profile keeps its trades without its id.
+of a favourite creature. Deleting a profile keeps its trades without its id. A creature it gave away
+still remembers its courier name as the creature's first friend, in the save of whoever has it now.
 
 ## Backups
 
