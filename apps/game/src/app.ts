@@ -4,6 +4,7 @@ import worldSettings from '../../../content/world.json';
 import { addPin, listProfiles, logout } from './api.ts';
 import { createArena } from './arena/arena-link.ts';
 import { createBattles } from './battles.ts';
+import { createBubbles } from './bubbles.ts';
 import { createClipPlayer } from './clip-player.ts';
 import { createDuels } from './duels.ts';
 import { createTrades } from './trades.ts';
@@ -71,6 +72,7 @@ let stopCues: () => void = () => {};
 let stopSkills: () => void = () => {};
 let stopJobs: () => void = () => {};
 let stopPlayerSettings: () => void = () => {};
+let stopBubbles: () => void = () => {};
 
 /** Talk, battle, skill and board requests share the server's limit, so they share one pacer. */
 const requests = createRequestPacer({
@@ -81,7 +83,7 @@ const requests = createRequestPacer({
   },
 });
 const view = createWorldView();
-const names = createNameTags(element<HTMLElement>('#names'));
+const names = createNameTags(element<HTMLElement>('#names'), { place: (labels, boxes) => bubbles.tags.place(labels, boxes) });
 const scene = new WorldScene({
   view,
   frame: (now) => frame(now),
@@ -250,6 +252,16 @@ const jobs = createJobs({
   requests,
   speech,
 });
+const bubbles = createBubbles(element<HTMLButtonElement>('.say-button'), element<HTMLElement>('#say-grid'), element<HTMLElement>('#bubbles'), {
+  language: () => language,
+  couriers: () => view.shown(performance.now()),
+  free: () => inWorld && connection === 'connected' && screen() === 'world' && !settings.isOpen() && !talks.isOpen() && !storyCues.playing(),
+  speech,
+  readToMe: () => playerSettings.readToMe() === true,
+  sound,
+  toast: (id) => hud.toast(id),
+  changed: () => input.release(),
+});
 /** How long a spot rests after a success, in ms: its skill's `restSeconds`. */
 const restMs = (spot: string): number => {
   const skill = STORY.skills?.skills.get(STORY.skills.spots.get(spot)?.skill ?? '');
@@ -322,7 +334,7 @@ const input = createInput({
   joystick: { base: element<HTMLElement>('.joystick'), knob: element<HTMLElement>('.joystick-knob') },
   outbox,
   controls: () => controls,
-  active: () => inWorld && room !== null && connection === 'connected' && !settings.isOpen() && !pinSetup.isOpen() && !creaturesUp() && duels.overlay() === null && trades.overlay() === null && story.overlay() === null && skills.overlay() === null && jobs.overlay() === null && !talks.isOpen() && !storyCues.playing(),
+  active: () => inWorld && room !== null && connection === 'connected' && !settings.isOpen() && !pinSetup.isOpen() && !creaturesUp() && duels.overlay() === null && trades.overlay() === null && story.overlay() === null && skills.overlay() === null && jobs.overlay() === null && !talks.isOpen() && !storyCues.playing() && !bubbles.isOpen(),
   screenToTile: (x, y) => scene.screenToTile(x, y),
   canReach: (tile) => view.canReach(tile),
   marker: (tile, refused) => scene.setMarker(tile, refused),
@@ -350,6 +362,7 @@ function frame(now: number) {
   jobs.frame();
   storyCues.frame(now);
   cries.frame(now);
+  bubbles.frame(now);
   input.frame();
   if (inWorld && playerCount !== null) hud.setCompany(playerCount > 1 || view.others() > 0);
   const pointing = talkHintSpot();
@@ -461,6 +474,8 @@ function forgetRoom() {
   stopJobs = () => {};
   stopPlayerSettings();
   stopPlayerSettings = () => {};
+  stopBubbles();
+  stopBubbles = () => {};
   room = null;
   input.release();
   outbox.reset();
@@ -488,6 +503,7 @@ async function leaveWorld() {
   playerSettings.reset();
   speech.stop();
   cries.reset();
+  bubbles.reset();
   await leaving?.leave();
 }
 
@@ -555,6 +571,7 @@ function enterWorld() {
       stopSkills = skills.joined(joined);
       stopJobs = jobs.joined(joined);
       stopPlayerSettings = playerSettings.joined(joined);
+      stopBubbles = bubbles.joined(joined);
       stopFeed = feedWorldView(joined, view, {
         map: (id) => {
           roomMap = id;
@@ -673,6 +690,7 @@ installTestHook({
       ...story.snapshot(),
       ...skills.snapshot(performance.now()),
       ...jobs.snapshot(),
+      ...bubbles.snapshot(),
       spots: scene.drawnSpots(),
       looking: scene.lookingAt,
     };

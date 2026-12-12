@@ -1,3 +1,4 @@
+import type { BubbleTags } from './bubble-tags.ts';
 import type { NameLabel } from './world-scene.ts';
 
 /** A placed tag, in CSS pixels from the page's top left. */
@@ -17,13 +18,14 @@ type Wanted = { readonly id: string; readonly name: string; readonly x: number; 
 const overlaps = (a: TagBox, b: TagBox) => a.x < b.x + b.width + TAG_GAP && b.x < a.x + a.width + TAG_GAP && a.y < b.y + b.height + TAG_GAP && b.y < a.y + a.height + TAG_GAP;
 
 /**
- * Lays tags out so none covers another. Each wants to sit centred on `x` with its bottom on `y`;
- * the lowest on the page keeps its spot, and each one above it that would overlap a placed tag
- * moves up just past it. Ties go by id, so the order holds still from frame to frame.
+ * Lays tags out so none covers another, nor any box already `placed`. Each wants to sit centred
+ * on `x` with its bottom on `y`; the lowest on the page keeps its spot, and each one above it that
+ * would overlap a placed tag moves up just past it. Ties go by id, so the order holds still from
+ * frame to frame. Returns the boxes of `wanted` alone.
  */
-export function stackTags(wanted: readonly Wanted[]): TagBox[] {
+export function stackTags(wanted: readonly Wanted[], around: readonly TagBox[] = []): TagBox[] {
   const order = wanted.toSorted((a, b) => b.y - a.y || a.x - b.x || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const placed: TagBox[] = [];
+  const placed: TagBox[] = [...around];
   for (const tag of order) {
     const box = { id: tag.id, name: tag.name, x: tag.x - tag.width / 2, y: tag.y - tag.height, width: tag.width, height: tag.height };
     // A tag only ever moves up past the tag it hit, so this ends within placed.length moves.
@@ -32,15 +34,19 @@ export function stackTags(wanted: readonly Wanted[]): TagBox[] {
     }
     placed.push(box);
   }
-  return placed;
+  return placed.slice(around.length);
 }
 
-/** Other players' names, as HTML over the canvas so they stay sharp and readable at any zoom. */
-export function createNameTags(root: HTMLElement): NameTags {
+/**
+ * Other players' names, as HTML over the canvas so they stay sharp and readable at any zoom, with
+ * everyone's emote and phrase bubbles placed above them.
+ */
+export function createNameTags(root: HTMLElement, bubbles?: Pick<BubbleTags, 'place'>): NameTags {
   const tags = new Map<string, HTMLSpanElement>();
   let boxes: TagBox[] = [];
   return {
-    place: (labels) => {
+    place: (all) => {
+      const labels = all.filter((label) => !label.self);
       const seen = new Set<string>();
       for (const label of labels) {
         seen.add(label.id);
@@ -77,6 +83,7 @@ export function createNameTags(root: HTMLElement): NameTags {
         const tag = tags.get(box.id);
         if (tag) tag.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`;
       }
+      bubbles?.place(all, boxes);
     },
     boxes: () => boxes,
   };

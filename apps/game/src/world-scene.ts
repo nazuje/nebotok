@@ -1,5 +1,6 @@
 import { PLAYER_SPAWN, frameNames, spriteFor, type Direction, type Point, type WorldMap } from '@nebotok/core';
 import { Scale, Scene, Scenes, Tilemaps, type GameObjects, type Time, type Tweens } from 'phaser';
+import { bubbleMotion, courierMotion } from './bubbles-model.ts';
 import { courierTexture, frameName, walkAnimation } from './couriers.ts';
 import type { LoadedMap } from './map-loader.ts';
 import { STORY } from './story-content.ts';
@@ -73,8 +74,27 @@ const STORM_BAND_ROW_PX = 2;
 /** Over every courier and head mark, under a story cue. */
 const STORM_BAND_DEPTH = 9_000;
 
-/** A name to show above a courier, at a spot on the page in CSS pixels. */
-export type NameLabel = { readonly id: string; readonly name: string; readonly away: boolean; readonly battling: boolean; readonly duelling: boolean; readonly watching: boolean; readonly trophy: boolean; readonly talking: boolean; readonly skill: string; readonly x: number; readonly y: number };
+/**
+ * What to show above a courier, at a spot on the page in CSS pixels: the name of another player,
+ * and the emote or phrase bubble of anyone, your own courier included.
+ */
+export type NameLabel = {
+  readonly id: string;
+  readonly name: string;
+  /** Your own courier, which shows its bubble but no name. */
+  readonly self: boolean;
+  readonly away: boolean;
+  readonly battling: boolean;
+  readonly duelling: boolean;
+  readonly watching: boolean;
+  readonly trophy: boolean;
+  readonly talking: boolean;
+  readonly skill: string;
+  readonly bubble: string;
+  readonly bubbleCount: number;
+  readonly x: number;
+  readonly y: number;
+};
 
 /** How a character looks this frame: the way they face, and the mark over their head. */
 export type NpcLook = { readonly facing: Direction; readonly mark: HeadMark | null };
@@ -215,7 +235,7 @@ export class WorldScene extends Scene {
     const seen = new Set<string>();
     for (const player of shown) {
       seen.add(player.id);
-      this.draw(player, view.stepMs());
+      this.draw(player, view.stepMs(), now);
     }
     for (const [id, sprite] of this.sprites) {
       if (seen.has(id)) continue;
@@ -474,7 +494,7 @@ export class WorldScene extends Scene {
     this.cameras.main.centerOn(this.spawnTile.x * TILE + TILE / 2, this.spawnTile.y * TILE + TILE / 2);
   }
 
-  private draw(player: ShownPlayer, stepMs: number): void {
+  private draw(player: ShownPlayer, stepMs: number, now: number): void {
     const texture = courierTexture(this, player.avatar, stepMs);
     let sprite = this.sprites.get(player.id);
     if (!sprite || sprite.texture.key !== texture) {
@@ -496,7 +516,18 @@ export class WorldScene extends Scene {
     }
     if (player.connected) sprite.setAlpha(1).clearTint();
     else sprite.setAlpha(AWAY_ALPHA).setTint(AWAY_TINT);
+    this.drawEmote(player, sprite, now);
     this.drawAction(player, sprite);
+  }
+
+  /**
+   * An emote's hop or wiggle. The drawing moves about the courier's origin rather than its
+   * position, so the camera, the ring and the name tags hold still.
+   */
+  private drawEmote(player: ShownPlayer, sprite: GameObjects.Sprite, now: number): void {
+    const moving = player.bubbleAt !== null && !reducedMotion();
+    const { lift, angle } = moving ? courierMotion(bubbleMotion(player.bubble), now - player.bubbleAt) : { lift: 0, angle: 0 };
+    sprite.setOrigin(0.5, 0.5 + lift / sprite.height).setAngle(angle);
   }
 
   /** A courier doing a skill shows its action beside them, `actions/<skill>` playing `play`. */
@@ -605,9 +636,10 @@ export class WorldScene extends Scene {
   private labels(): NameLabel[] {
     return this.shownPlayers.flatMap((player) => {
       const sprite = this.sprites.get(player.id);
-      if (player.self || !sprite) return [];
+      if (!sprite) return [];
       const at = this.toScreen(Math.round(sprite.x), Math.round(sprite.y) - TILE / 2);
-      return [{ id: player.id, name: player.name, away: !player.connected, battling: player.inBattle, duelling: player.duelling, watching: player.watching, trophy: player.trophy, talking: player.talking, skill: player.skill, x: at.x, y: at.y }];
+      const { id, name, self, inBattle, duelling, watching, trophy, talking, skill, bubble, bubbleCount } = player;
+      return [{ id, name, self, away: !player.connected, battling: inBattle, duelling, watching, trophy, talking, skill, bubble, bubbleCount, x: at.x, y: at.y }];
     });
   }
 }

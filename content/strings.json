@@ -299,6 +299,7 @@
   "trade.gift": { "en": "A gift", "sl": "Darilo" },
   "trade.done": { "en": "Swapped!", "sl": "Zamenjano!" },
   "trade.close": { "en": "Close", "sl": "Zapri" },
+  "together.close": { "en": "Close", "sl": "Zapri" },
   "trade.firstFriend": { "en": "First friend: {name}", "sl": "Prvo prijateljstvo: {name}" },
   "trade.more": { "en": "One more", "sl": "Eno več" },
   "trade.fewer": { "en": "One fewer", "sl": "Eno manj" },

@@ -67,7 +67,8 @@ changing Phaser code, and use Phaser 4 APIs only.
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of
   your own courier lives in the view model too (`src/self-walker.ts`), not the scene. Names over
-  couriers are HTML (`src/names.ts`).
+  couriers are HTML (`src/names.ts`), and so are the emote and phrase bubbles above them
+  (`src/bubble-tags.ts`), which the bubble button's grid sends (`src/bubbles.ts`).
 - **Art** comes from `content/art/`, bundled by `src/sprites.ts`, which makes each sprite a
   Phaser texture with its frames and animations; `src/tileset-art.ts` draws and animates map
   tilesets. Never hard-code pixels or load an image by URL; add a sprite (`docs/art.md`). HTML

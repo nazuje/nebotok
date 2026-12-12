@@ -93,6 +93,7 @@ describe('the world sounds', () => {
       'world.storm',
       'world.duel.asked',
       ...Object.values(TRADE_SOUNDS),
+      'world.bubble',
       ...(['started', 'step', 'done'] as const).map((change) => questSound({ change })),
       ...(['dip', 'sparkle', 'marker'] as const).flatMap((game) => (['perfect', 'success', 'miss'] as const).map((outcome) => skillSound(game, outcome))),
       toastSound('shrine.rested'),

@@ -24,6 +24,13 @@ describe('name tags over couriers', () => {
     expect(clear(boxes)).toBe(true);
   });
 
+  it('lifts a bubble clear of name tags already placed, and returns the bubble alone', () => {
+    const tags = stackTags([tag('a', 100, 200), tag('b', 110, 170)]);
+    const bubbles = stackTags([tag('a', 100, 180 - TAG_GAP, 60, 30)], tags);
+    expect(bubbles.map((box) => box.id)).toEqual(['a']);
+    expect(clear([...tags, ...bubbles])).toBe(true);
+  });
+
   it('keeps every tag clear of every other however many crowd together', () => {
     const crowd = Array.from({ length: 12 }, (_, at) => tag(`p${at}`, 100 + (at % 4) * 15, 200 + Math.floor(at / 4) * 6, 40 + at * 3));
     expect(clear(stackTags(crowd))).toBe(true);

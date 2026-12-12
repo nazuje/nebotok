@@ -1,7 +1,8 @@
 // Level 4 browser check: starts the real production server serving apps/game/dist, then plays the
 // page in headless Chromium and WebKit on an iPhone (portrait) and an iPad (landscape) in both
 // languages, the way a player would: make a player with a PIN on the number pad, enter the world
-// and see the map and their courier, watch a bot walk past (named, smooth) and drop (away), tap a
+// and see the map and their courier, watch a bot walk past (named, smooth), trade phrases and
+// emotes with it from the bubble grid (scripts/lib/bubble-check.mjs) and see it drop (away), tap a
 // far tile with a real touch and arrive, walk with arrows, WASD and the joystick, reload
 // and come straight back, find sounds on in the settings with taps recorded as `ui.tap`, turn them
 // off (taps record nothing) and on again, switch player, get the PIN wrong, then right. A new player takes the
@@ -88,6 +89,7 @@ import {
   watch,
 } from './lib/game-page.mjs';
 import { battleSave, chooseStarter, playBattles, weatherChipProblems } from './lib/battle-check.mjs';
+import { muteMedia, playBubbles } from './lib/bubble-check.mjs';
 import { learnerSave, playLearning, seeSwapHint } from './lib/learn-check.mjs';
 import { learnerStory, playStory, storySave, storyScreensFit } from './lib/story-check.mjs';
 import { playSkills, skillScreensFit } from './lib/skill-check.mjs';
@@ -443,7 +445,8 @@ async function wildBattle(page, bot, { expect, check, notes }) {
   await meetWildCreature(page, bot, { notes });
   await untilTappingThrough(page, battleIdle, 'the wild battle to offer a choice', 15_000);
   await nextFrames(page);
-  const { battle, progress } = await readState(page);
+  const { battle, progress, together } = await readState(page);
+  expect(!together.button && !(await page.locator('.say-button').isVisible()), 'the bubble button shows over a battle');
   const fighter = battle.team[battle.active];
   expect(fighter?.species === progress?.team[0]?.species, `the wild battle sent out ${fighter?.species}, not the starter ${progress?.team[0]?.species}`);
   expect(battle.drawn?.creatures[0] === fighter?.species && battle.drawn?.creatures[1] === battle.opponent?.species, `the field drew ${JSON.stringify(battle.drawn)}, not the creatures out`);
@@ -598,8 +601,8 @@ async function preparedBoard(page, player, { language, expect, check, notes }) {
   }
 }
 
-/** The bot joins, walks past the page's courier while the page is sampled, then drops. */
-async function meetBot(bot, page, self, { expect, shot }) {
+/** The bot joins, walks past the page's courier while the page is sampled, trades phrases and emotes with it, then drops. */
+async function meetBot(bot, page, self, { language, expect, check, shot, notes }) {
   const room = await joinBot(bot);
   try {
     const landed = botIn(await until(page, (s) => botIn(s)?.connected === true, 'the page to see the bot'));
@@ -646,6 +649,7 @@ async function meetBot(bot, page, self, { expect, shot }) {
     const above = tag && spot ? spot.y - (tag.y + tag.height) : null;
     expect(tag && spot && Math.abs(tag.x + tag.width / 2 - spot.x) < tilePx / 2 && above > 0 && above < tilePx * 2, `the bot’s name is not just above it: ${JSON.stringify(placed)}`);
     await shot('5-others');
+    await playBubbles(page, room, { language, botName: BOT.name, selfName: self.name, expect, check, shot, notes });
 
     room.reconnection.enabled = false;
     void room.leave(false);
@@ -702,6 +706,7 @@ async function checkDevice(browser, browserName, device, language, bot) {
   const context = await browser.newContext({ ...device.descriptor, serviceWorkers: 'allow', extraHTTPHeaders: asDevice(nextAddress()) });
   await context.addInitScript(presetLanguage, language);
   await context.addInitScript(reportCspViolations);
+  await context.addInitScript(muteMedia);
   const page = await context.newPage();
   watch(context, page, problems, { allowedHost, expectStatus: () => wrongPinExpected });
   const shot = async (step) => {
@@ -766,7 +771,7 @@ async function checkDevice(browser, browserName, device, language, bot) {
     expect((await textOf(page, '.badge-text')) === STRINGS['connection.connected'][language], 'the badge does not say connected');
     await targets('world');
     await shot('4-world');
-    if (self) await meetBot(bot, page, self, { expect, shot });
+    if (self) await meetBot(bot, page, self, { language, expect, check, shot, notes });
     if (self) await moveAround(page, browserName, bot, language, { expect, shot, notes });
     if (self) await wildBattle(page, bot, { expect, check, notes });
     if (self && questRun(browserName, device, language)) await questTalk(page, bot, { expect, check, notes, tabs: browserName === 'chromium' });
