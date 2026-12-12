@@ -18,6 +18,8 @@ const factsOf = (player: Player): PlayerFacts => ({
   trophy: player.trophy,
   talking: player.talking,
   skill: player.skill,
+  bubble: player.bubble,
+  bubbleCount: player.bubbleCount,
 });
 
 export type FeedEvents = {

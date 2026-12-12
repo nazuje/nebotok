@@ -132,8 +132,9 @@ export const HOOK = '__nebotok';
 export const readState = (page) => page.evaluate((key) => JSON.parse(window[key].stateAsText()), HOOK);
 // Clear of the connection badge at the top, the toasts at the bottom and the screen's edges.
 const TAP_MARGIN = { side: 40, top: 100, bottom: 90 };
-// Clear of the compass button above the toasts at the bottom right (apps/game/src/bag.css), from the right and bottom edges.
-const COMPASS_CORNER = { right: 96, bottom: 180 };
+// Clear of the compass and bubble buttons above the toasts at the bottom right (apps/game/src/bag.css,
+// bubbles.css), from the right and bottom edges.
+const COMPASS_CORNER = { right: 96, bottom: 256 };
 /** Whether a spot on the page is somewhere a tap reaches the map rather than the interface. */
 export const tappable = (page, spot) => {
   const { width, height } = page.viewportSize();

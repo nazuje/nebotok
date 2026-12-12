@@ -881,6 +881,12 @@ phrases are voiced in the narrator's voice (`together.json <id> text` in the voi
 
 `bubbleCount` changes with every bubble, so a page shows the same emote twice in a row again.
 
+The page (`apps/game/src/bubbles.ts`) keeps its own `say` messages `BUBBLE_GAP_MS` plus a little
+apart, and answers a tap that comes sooner with the `together.wait` toast instead of sending it. It
+shows every bubble in the state over its courier, above the name tag, with the `world.bubble` chirp;
+your own phrase is read to you while sounds are on, and others' phrases with "Read to me". The bubble
+button shows only on the world, so not in a battle or a screen over it.
+
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every

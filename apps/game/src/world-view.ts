@@ -21,6 +21,10 @@ export type PlayerFacts = {
   readonly talking: boolean;
   /** The skill they are doing (`fishing`, `foraging`, `cooking`), or `''`. */
   readonly skill: string;
+  /** The emote or phrase shown over their courier (content/together.json), or `''`. */
+  readonly bubble: string;
+  /** Counts their bubbles, so the same one twice shows again. */
+  readonly bubbleCount: number;
 };
 
 /** One player as the world should draw them right now. */
@@ -36,6 +40,10 @@ export type ShownPlayer = {
   readonly trophy: boolean;
   readonly talking: boolean;
   readonly skill: string;
+  readonly bubble: string;
+  readonly bubbleCount: number;
+  /** When this page first saw the bubble, in page ms, or null with none. */
+  readonly bubbleAt: number | null;
   /** The tile the server last gave, and whether it said the player is moving. */
   readonly tile: Point;
   readonly moving: boolean;
@@ -49,7 +57,7 @@ export type ShownPlayer = {
 export const OTHERS_DELAY_MS = 100;
 const DEFAULT_STEP_MS = 200;
 
-type Entry = { facts: PlayerFacts; track: Track };
+type Entry = { facts: PlayerFacts; track: Track; bubbleAt: number | null };
 
 export type WorldView = {
   /** Forgets everyone, as when a new room is joined or the world is left. */
@@ -132,7 +140,9 @@ export function createWorldView(): WorldView {
       const facing = asDirection(facts.facing);
       const known = players.get(id);
       const track = known ? extendTrack(known.track, tile, facing, now, stepMs) : startTrack(tile, facing);
-      players.set(id, { facts: { ...facts }, track });
+      const sameBubble = known !== undefined && known.facts.bubble === facts.bubble && known.facts.bubbleCount === facts.bubbleCount;
+      const bubbleAt = facts.bubble === '' ? null : sameBubble ? known.bubbleAt : now;
+      players.set(id, { facts: { ...facts }, track, bubbleAt });
     },
     remove: (id) => {
       players.delete(id);
@@ -164,11 +174,11 @@ export function createWorldView(): WorldView {
     predicted: () =>
       prediction && { tile: { x: prediction.walker.x, y: prediction.walker.y }, intent: prediction.walker.intent.kind, moving: prediction.walker.moving, facing: prediction.walker.facing },
     shown: (now) =>
-      [...players].map(([id, { facts, track }]) => {
+      [...players].map(([id, { facts, track, bubbleAt }]) => {
         const self = id === selfId;
         const motion = self && prediction ? predictedMotion(prediction, now) : trackedMotion(track, facts, now);
         const { at, facing, walking } = motion;
-        return { id, name: facts.name, avatar: facts.avatar, self, connected: facts.connected, inBattle: facts.inBattle, duelling: facts.duelling, watching: facts.watching, trophy: facts.trophy, talking: facts.talking, skill: facts.skill, tile: { x: facts.x, y: facts.y }, moving: facts.moving, at, facing, walking };
+        return { id, name: facts.name, avatar: facts.avatar, self, connected: facts.connected, inBattle: facts.inBattle, duelling: facts.duelling, watching: facts.watching, trophy: facts.trophy, talking: facts.talking, skill: facts.skill, bubble: facts.bubble, bubbleCount: facts.bubbleCount, bubbleAt, tile: { x: facts.x, y: facts.y }, moving: facts.moving, at, facing, walking };
       }),
   };
   return view;
