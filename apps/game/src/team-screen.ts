@@ -2,7 +2,7 @@ import { MAX_TEAM, maxHpOf, type CreatureInstance, type Language, type ProgressM
 import { CONTENT } from './battle-content.ts';
 import type { ClientMessage } from './battle-link.ts';
 import { creaturePortrait } from './creature-art.ts';
-import { creatureDetails, creatureSummary, restHint, type CardCreature } from './creature-card.ts';
+import { creatureDetails, creatureSummary, firstFriendLine, restHint, type CardCreature } from './creature-card.ts';
 import { button, el, pictureButton, withPicture } from './dom.ts';
 import { needsRest } from './health-level.ts';
 import { buttonTiles } from './loadout-model.ts';
@@ -121,7 +121,7 @@ export function createTeamScreen(root: HTMLElement, options: TeamScreenOptions):
     pick.setAttribute('aria-pressed', String(selected === index));
     const card = cardOf(creature);
     pick.append(...creatureSummary(card, language, { labelled: true }), ...(needsRest(card.hp, card.maxHp) ? [restHint(32)] : []));
-    const parts: HTMLElement[] = [pick, creatureDetails(creature, language), loadoutButton(creature, t('loadout.title'), () => options.openLoadout(index))];
+    const parts: HTMLElement[] = [pick, ...firstFriendLine(creature.firstFriend, language), creatureDetails(creature, language), loadoutButton(creature, t('loadout.title'), () => options.openLoadout(index))];
     if (atShrine && alone) parts.push(el('p', { className: 'hint team-keep', text: t('storage.keepOne') }));
     else if (atShrine) parts.push(pictureButton('secondary team-store', pictureIcon('arrow', 32), t('storage.store'), () => send({ type: 'storage.swap', payload: { team: index, storage: null } })));
     return el('li', { className: 'team-card' }, parts);
@@ -132,7 +132,7 @@ export function createTeamScreen(root: HTMLElement, options: TeamScreenOptions):
     const language = options.language();
     const take = pictureButton('secondary storage-take', pictureIcon('arrow', 32, { mirrored: true }), t('storage.take'), () => send({ type: 'storage.swap', payload: { team: selected, storage: index } }));
     take.disabled = blocked;
-    return el('li', { className: 'team-card stored' }, [el('div', { className: 'team-pick' }, creatureSummary(cardOf(creature), language, { labelled: true })), creatureDetails(creature, language), take]);
+    return el('li', { className: 'team-card stored' }, [el('div', { className: 'team-pick' }, creatureSummary(cardOf(creature), language, { labelled: true })), ...firstFriendLine(creature.firstFriend, language), creatureDetails(creature, language), take]);
   }
 
   function tabButton(which: TeamTab, label: string, count: number): HTMLElement {

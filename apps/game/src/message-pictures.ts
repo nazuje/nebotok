@@ -34,6 +34,14 @@ const NEWS_PICTURES: Readonly<Partial<Record<StringId, string>>> = {
   'shrine.rested': SHRINE_SPRITE,
   'profile.error.hasPin': spriteFor.picture('lock'),
   'duel.no': spriteFor.picture('cross'),
+  'trade.no': spriteFor.picture('cross'),
+  'trade.ended.cancelled': spriteFor.picture('cross'),
+  'trade.ended.left': spriteFor.picture('leave'),
+  'trade.ended.tooFar': spriteFor.picture('footprints'),
+  'trade.ended.battle': spriteFor.picture('challenge'),
+  'trade.ended.talk': spriteFor.picture('exclamation'),
+  'trade.ended.idle': spriteFor.picture('clock'),
+  'trade.ended.failed': spriteFor.picture('cloud-off'),
 };
 
 const isRefusal = (reason: string): reason is RefusalReason => (REFUSAL_REASONS as readonly string[]).includes(reason);

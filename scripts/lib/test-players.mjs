@@ -47,6 +47,9 @@ export const arenaName = (browserName, where, language, tag) =>
 /** A profile the arena check starts from a prepared save beside a trainer, to fight them from a talk: "Trener" with the browser and device in two letters. */
 export const trainerName = (browserName, device, language, tag) => `Trener ${browserName === 'chromium' ? 'K' : 'W'}${device.startsWith('iphone') ? 'T' : 'P'} ${language === 'sl' ? 'Čž' : 'Ab'} ${tag}`;
 
+/** A profile the trade check starts from a prepared save, to trade with another: "Menja" with the browser and device in two letters. */
+export const tradeName = (browserName, device, language, tag) => `Menja ${browserName === 'chromium' ? 'K' : 'W'}${device.startsWith('iphone') ? 'T' : 'P'} ${language === 'sl' ? 'Čž' : 'Ab'} ${tag}`;
+
 // Without a tag too: runs before tags left their players under the bare names.
-const TEST_PLAYER = /^(?:Bot Oblak|(?:Kro|Web) (?:Tel|Tab) (?:Abc|Čšž)|(?:Zaklep|Dvakrat) (?:Kro|Web)|Dodaj (?:Kro|Web) (?:Abc|Čšž|Ab|Čž)|(?:Boj|Pot|Lov|Oglas|Gumb|Trener) [KW][TP] (?:Ab|Čž)|Otok [KW][TPN] (?:Ab|Čž)|Glas [KW] (?:Ab|Čž)|Uči (?:Kro|Web) (?:Ab|Čž))(?: [A-Z][a-z]{2})?$/;
+const TEST_PLAYER = /^(?:Bot Oblak|(?:Kro|Web) (?:Tel|Tab) (?:Abc|Čšž)|(?:Zaklep|Dvakrat) (?:Kro|Web)|Dodaj (?:Kro|Web) (?:Abc|Čšž|Ab|Čž)|(?:Boj|Pot|Lov|Oglas|Gumb|Trener|Menja) [KW][TP] (?:Ab|Čž)|Otok [KW][TPN] (?:Ab|Čž)|Glas [KW] (?:Ab|Čž)|Uči (?:Kro|Web) (?:Ab|Čž))(?: [A-Z][a-z]{2})?$/;
 export const isTestPlayer = (name) => TEST_PLAYER.test(name);

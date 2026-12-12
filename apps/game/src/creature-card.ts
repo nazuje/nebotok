@@ -50,6 +50,12 @@ export function creatureSummary(creature: CardCreature, language: Language, opti
   return parts;
 }
 
+/** A creature's first friend, the courier who gave it away the first time, as a heart and words; nothing for one never traded. */
+export function firstFriendLine(name: string | null | undefined, language: Language, className = 'first-friend', sizePx = 24): HTMLElement[] {
+  if (!name) return [];
+  return [el('p', { className }, [pictureIcon('heart', sizePx), el('span', { text: format('trade.firstFriend', language, { name }) })])];
+}
+
 /** The creature's weather type and moves, each move in its type's colour. */
 export function creatureDetails(creature: Pick<CardCreature, 'species' | 'moves'>, language: Language): HTMLElement {
   const moves = (creature.moves ?? []).map((move) => el('li', { className: `move-chip type-${moveType(move) ?? 'none'}` }, [...moveTypeIcon(move, language, 16), el('span', { text: moveName(move, language) })]));

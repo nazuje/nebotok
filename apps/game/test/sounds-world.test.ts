@@ -4,6 +4,7 @@ import sounds from '../../../content/sounds.json' with { type: 'json' };
 import { battleEndSound, jobSound, questSound, skillSound, talkSound } from '../src/sounds-world.ts';
 import { createPanelSounds, panelSound, tapSoundOf, toastSound } from '../src/sounds-ui.ts';
 import { STORY } from '../src/talk-content.ts';
+import { TRADE_SOUNDS } from '../src/trade-model.ts';
 import { wildBattle } from './support/battle-messages.ts';
 
 const FILE = SoundsFile.parse(sounds);
@@ -37,6 +38,7 @@ describe('the interface sounds', () => {
   it('gives a toast its own news sound or ui.toast', () => {
     expect(toastSound('shrine.rested')).toBe('world.shrine-rest');
     expect(toastSound('duel.no')).toBe('world.duel.declined');
+    expect(toastSound('trade.no')).toBe(TRADE_SOUNDS.declined);
     expect(toastSound('battle.interrupted')).toBe('ui.toast');
   });
 });
@@ -90,10 +92,12 @@ describe('the world sounds', () => {
       'world.level-up',
       'world.storm',
       'world.duel.asked',
+      ...Object.values(TRADE_SOUNDS),
       ...(['started', 'step', 'done'] as const).map((change) => questSound({ change })),
       ...(['dip', 'sparkle', 'marker'] as const).flatMap((game) => (['perfect', 'success', 'miss'] as const).map((outcome) => skillSound(game, outcome))),
       toastSound('shrine.rested'),
       toastSound('duel.no'),
+      toastSound('trade.no'),
       jobSound({ change: 'done' }),
       talkSound({ npc: 'vetrinka', node: 'test-go' }, STORY),
     ];

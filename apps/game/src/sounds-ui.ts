@@ -31,7 +31,7 @@ export function createPanelSounds(play: (id: string) => void): (screen: Screen) 
 }
 
 /** Toasts whose news has a sound of its own; every other toast plays `ui.toast`. */
-const TOAST_SOUNDS: Partial<Readonly<Record<StringId, string>>> = { 'shrine.rested': 'world.shrine-rest', 'duel.no': 'world.duel.declined' };
+const TOAST_SOUNDS: Partial<Readonly<Record<StringId, string>>> = { 'shrine.rested': 'world.shrine-rest', 'duel.no': 'world.duel.declined', 'trade.no': 'world.trade.declined' };
 
 /** The sound a toast at the bottom of the screen plays as it shows. */
 export const toastSound = (id: StringId): string => TOAST_SOUNDS[id] ?? 'ui.toast';
