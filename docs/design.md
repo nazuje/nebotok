@@ -101,12 +101,21 @@ cooking turns them into treats for befriending, and building will shape your hom
 - One shared world on a server, where everyone sees each other walking around.
 - Each player has their own story progress, as in RuneScape, plus occasional shared world events
   everyone takes part in.
-- Trading.
+- Trading: tap another courier nearby to ask, and they accept or decline with one tap. Each puts up
+  to three things in a tray (creatures from the team or the shrine, and treats, ingredients or
+  materials; never quest items), both tap ready, then both confirm on a big "swap?" screen with
+  the pictures of both trays. Nothing changes hands until both have confirmed, and then everything
+  does at once. A gift is a trade with one tray empty. A traded creature keeps its level, moves and
+  nickname, and remembers the courier who gave it away first as its "first friend", for good. A
+  team always keeps a creature that can still play.
 - Friendly duels: tap another player to ask, and they accept or decline with one tap. Both go to a
   duel island, and others can watch. No treats, nothing lost, and a little XP for both, except
   for a player who gives up in the first round. An even-match setting (on by default) sets every
   creature to the same level, so a younger and an older player can have a fair fight.
-- Talking with preset phrases and emotes in both languages. Free chat may come later.
+- Talking with preset phrases and emotes in both languages: a bubble button opens a grid of
+  pictures, and a tap shows the emote or phrase in a bubble over your courier for a few seconds.
+  Each player reads (and, with "Read to me", hears) a phrase in their own language. Emotes also
+  move the courier a little. Free chat may come later.
 - Each player owns a home island that others can visit when invited.
 
 ## Real world

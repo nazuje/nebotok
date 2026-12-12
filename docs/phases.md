@@ -129,6 +129,13 @@ trainers.
 Trading, preset phrases and emotes, and home islands that others can visit, with the building skill
 to shape them. Friendly duels moved to "Arena battles".
 
+Part 1, trading, phrases and emotes, is built as tickets: the contract (#227: protocol 17, save v9
+with a traded creature's `firstFriend`, `content/together.json`, the `trade` flag of each kind in
+`inventory.json`, the pictures, strings and voice clips, and core's trade rules `applyTrade`,
+tested with properties that nothing is made or lost), then the server's trade desk and bubbles
+(#228), the trade screen (#229) and the bubble button (#230), in parallel, and a playtest (#231).
+Home islands and building come after.
+
 ### Slice G: Real world
 
 Optional quests done away from the screen and proved with a photo or a grown-up's "I saw it", and

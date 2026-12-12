@@ -49,6 +49,10 @@ in the browser later.
   in `src/skill-messages.ts`. `node scripts/skill-sim.mjs` prints the minutes to each level.
   Skills goldens (`fixtures/golden/skills/`) replay against their own frozen content in
   `fixtures/golden/skills/content/`; like story goldens, take a new hash from the failing test.
+- **Together:** trades (`src/trade.ts`: reach, offers and `applyTrade`, the all-or-nothing
+  swap) and their messages (`src/trade-messages.ts`), and phrases and emotes
+  (`src/together-content.ts`, `src/together-messages.ts`). `test/property/trade.property.test.ts`
+  checks that a trade makes and loses nothing.
 - **Content schemas** live in `src/content.ts` (battle, arena and world) and `src/story-content.ts`
   (story), registered by file name in `src/content-files.ts`. The arena checks that span
   `arena.json`, `moves.json` and `species.json` are in `src/arena-links.ts`. The arena goldens'

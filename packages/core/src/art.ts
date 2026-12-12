@@ -32,13 +32,17 @@ export const DEFAULT_COURIER = 'couriers/courier';
  * The picture kit: small pictures that say on screen what words would, for players who cannot read
  * yet. `arrow` points right; the game mirrors it to point left. The arena's pictures follow: a shape
  * picture for each arena shape, a corner mark for each kind, the fight's and duel's buttons, and
- * `digits`, one frame per digit.
+ * `digits`, one frame per digit. Then trading's pictures, and one picture for each emote and phrase of
+ * content/together.json (trading's swap screen uses `swap`).
  */
 export const PICTURES = [
   'check', 'cross', 'heart', 'lock', 'clock', 'trophy', 'arrow', 'again', 'envelope', 'compass', 'footprints', 'bag-full', 'stamp', 'star-burst', 'speaker', 'flag', 'cloud-off', 'exclamation', 'puff', 'plus', 'grown-up',
   'shape-bolt', 'shape-spray', 'shape-cone', 'shape-snare', 'shape-lunge', 'shape-burst', 'shape-puddle', 'shape-shield', 'shape-strike', 'shape-wall', 'shape-freeze', 'shape-zone', 'shape-weather',
   'kind-quick', 'kind-special', 'kind-ultimate',
   'dash', 'treat', 'swap', 'leave', 'turtle', 'digits', 'challenge', 'watch', 'even-match', 'level-badge', 'ring-out',
+  'trade', 'ready', 'gift',
+  'emote-wave', 'emote-laugh', 'emote-dance', 'emote-jump', 'emote-thumbs-up', 'emote-sleepy', 'emote-cheer', 'emote-shrug', 'emote-heart',
+  'phrase-hi', 'phrase-come-here', 'phrase-follow-me', 'phrase-look', 'phrase-help', 'phrase-thank-you', 'phrase-good-game', 'phrase-want-to-trade',
 ] as const;
 export type PictureId = (typeof PICTURES)[number];
 
