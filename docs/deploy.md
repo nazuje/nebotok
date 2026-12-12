@@ -135,16 +135,19 @@ in sidecar mode, the Tailscale identity). `docker compose down` without `-v` is 
 ## Profiles and PINs
 
 Each child picks or makes a profile in the game, optionally with a four-digit PIN. When a PIN is
-forgotten, or a profile has to go, run on the Mac mini from the clone:
+forgotten, a profile has to go, or you want to see who traded what, run on the Mac mini from the
+clone:
 
 ```sh
 scripts/admin.sh list                      # every profile: id, name, avatar, PIN, lock
+scripts/admin.sh trades 50                 # the newest 50 trades (default 20, at most 500): when, who, what each gave
 scripts/admin.sh reset-pin "Name Here"     # a new random PIN, printed once; signs the profile out
 scripts/admin.sh remove-pin "Name Here"    # no PIN any more
 scripts/admin.sh delete "Name Here"        # the profile and its progress, for good
 ```
 
-Names match in any capitals. The script runs `node apps/server/src/admin.ts` inside the running
+Names match in any capitals. The server keeps the newest 500 trades; a deleted profile's trades stay,
+shown as "(deleted profile)". The script runs `node apps/server/src/admin.ts` inside the running
 game container (`docker compose exec app …`), against the same database. Names and the new PIN
 appear only in your terminal, never in the server's log. A reset or deletion takes effect at the
 child's next join: a game already open keeps playing until it reconnects. On a development computer,

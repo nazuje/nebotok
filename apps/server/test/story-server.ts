@@ -103,7 +103,7 @@ export function testStory(battle: BattleContent): StoryContent {
     trainers: {
       trainers: [{ id: 'test-trainer', npc: 'mehurka', creatures: [trainee(1), trainee(2), trainee(3)], mind: 'WILD', reward: { xpPercent: 50, item: { item: 'plain-treat', count: 3 } }, flag: 'test-trainer-won', rematch: 'again' }],
     },
-    inventory: { kinds: { quest: { stack: 1 }, treat: { stack: 99 }, ingredient: { stack: 99 }, material: { stack: 99 } }, order: ['quest', 'treat', 'ingredient', 'material'] },
+    inventory: { kinds: { quest: { stack: 1 }, treat: { stack: 99, trade: true }, ingredient: { stack: 99 }, material: { stack: 99 } }, order: ['quest', 'treat', 'ingredient', 'material'] },
   };
   return loadStoryContent(files, { ...battle, items: new Map(items.map((item) => [item.id, item])) });
 }
@@ -213,7 +213,7 @@ export async function storyServer({ arenaBattles = false, zoneWeather }: StorySe
     stored,
     async reset() {
       await colyseus.cleanup();
-      temp.services.db.exec('DELETE FROM players');
+      temp.services.db.exec('DELETE FROM players; DELETE FROM trades');
       logged.lines.length = 0;
     },
     async close() {

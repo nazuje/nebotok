@@ -20,6 +20,8 @@
 //      until a wild creature starts an arena fight, plays it by script (scripts/lib/arena-bot.mjs)
 //      and checks its result and its save. The real server keeps the setting off, so its grass
 //      still starts the turn battles of 6 and 7.
+//  11. meanwhile the two bots of 6 meet beside the spawn and swap their starters in a trade: ask,
+//      yes, a tray each, both ready and both confirm, and each ends up with the other's.
 //   node scripts/bot-run.mjs [--out <dir>]
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,6 +119,7 @@ async function joinWorld(base, profile, token) {
     battles: { started: [], turns: [], results: [], refused: [] },
     story: { messages: [], nodes: [], ended: [], changes: [], offers: [] },
     jobs: { boards: [], changes: [] },
+    trade: { asked: [], states: [], done: [], ended: [] },
     drops: 0,
     reconnects: 0,
     refusals: 0,
@@ -137,6 +140,11 @@ async function joinWorld(base, profile, token) {
   room.onMessage('skills', () => {});
   room.onMessage('jobs', (message) => bot.jobs.boards.push(message));
   room.onMessage('job.changed', (message) => bot.jobs.changes.push(message));
+  room.onMessage('trade.asked', (message) => bot.trade.asked.push(message));
+  room.onMessage('trade.answered', () => {});
+  room.onMessage('trade.state', (message) => bot.trade.states.push(message));
+  room.onMessage('trade.done', (message) => bot.trade.done.push(message));
+  room.onMessage('trade.ended', (message) => bot.trade.ended.push(message));
   room.onMessage('walk.refused', () => {
     bot.refusals += 1;
   });
@@ -377,6 +385,46 @@ async function storyRun(bot, map, tiles) {
   expect(bot.battles.refused.length === 0, `${bot.profile.name} had requests refused: ${JSON.stringify(bot.battles.refused)}`);
   return { bot: bot.profile.name, played };
 }
+/** Runs `change`, then waits until every one of `bots` has had one more `trade.state`. */
+async function tradeStep(bots, what, change) {
+  const seen = bots.map((bot) => bot.trade.states.length);
+  await change();
+  await until(() => bots.every((bot, index) => bot.trade.states.length > seen[index]), `the trade state after ${what}`);
+}
+
+/**
+ * Meets the other bot beside the spawn, out of the grass, and swaps starters with it in a trade as
+ * two players would: ask, yes, both trays, both ready, both confirm. Checks both teams afterwards.
+ */
+async function tradeRun(bots, map, tiles) {
+  const [asker, answerer] = bots;
+  const spawn = map.spawns[PLAYER_SPAWN];
+  const meeting = [spawn, ...besideTiles(map, tiles, spawn)].filter((tile) => encounterZoneAt(map, tile) === null);
+  await Promise.all(bots.map((bot, index) => goTo(bot, meeting[index])));
+  const refused = bots.map((bot) => bot.battles.refused.length);
+  const before = bots.map((bot) => bot.progress.at(-1).team[0].species);
+  await request(asker, 'trade.ask', { to: answerer.room.sessionId });
+  await until(() => answerer.trade.asked.length > 0, `${answerer.profile.name} to be asked to trade`);
+  await tradeStep(bots, 'the yes', () => request(answerer, 'trade.answer', { yes: true }));
+  const starter = [{ creature: { from: 'team', index: 0 } }];
+  await tradeStep(bots, 'the first tray', () => request(asker, 'trade.offer', { slots: starter }));
+  await tradeStep(bots, 'the second tray', () => request(answerer, 'trade.offer', { slots: starter }));
+  const blocked = asker.trade.states.at(-1).blocked;
+  if (blocked !== null) throw new Error(`the trade of starters is blocked: ${blocked.reason}`);
+  await tradeStep(bots, 'the first ready', () => request(asker, 'trade.ready', { ready: true }));
+  await tradeStep(bots, 'the second ready', () => request(answerer, 'trade.ready', { ready: true }));
+  expect(asker.trade.states.at(-1).step === 'confirm', 'two ready trays did not move the trade to confirm');
+  await tradeStep(bots, 'the first confirm', () => request(asker, 'trade.confirm', {}));
+  const seen = bots.map((bot) => bot.progress.length);
+  await request(answerer, 'trade.confirm', {});
+  await until(() => bots.every((bot, index) => bot.trade.done.length === 1 && bot.progress.length > seen[index]), 'both bots to get trade.done and their progress');
+  const after = bots.map((bot) => bot.progress.at(-1).team.map((creature) => creature.species));
+  expect(after[0].length === 1 && after[0][0] === before[1] && after[1].length === 1 && after[1][0] === before[0], `the starters did not swap: ${JSON.stringify({ before, after })}`);
+  expect(await poll(() => bots.every((bot) => mine(bot)?.trading === false), { deadline: Date.now() + 2_000 }), 'a bot still shows trading after the swap');
+  expect(bots.every((bot) => bot.trade.ended.length === 0), 'a trade.ended came with the swap');
+  expect(bots.every((bot, index) => bot.battles.refused.length === refused[index]), `trade requests were refused: ${JSON.stringify(bots.map((bot) => bot.battles.refused.slice(refused[0])))}`);
+  return { bots: bots.map((bot) => bot.profile.name), swapped: before };
+}
 /** The courier's job: the first delivery a new player can be given, to the first of its characters. */
 function courierJob() {
   const template = [...WORLD.story.skills.templates.values()].find((each) => each.kind === 'deliver' && each.needs.level === 1);
@@ -566,6 +614,7 @@ const intents = { to: 0, hold: 0 };
 const battles = [];
 const stories = [];
 let courier = null;
+let trade = null;
 let tally = null;
 let sideRunning = Promise.resolve({ gatherer: null, arena: null });
 let side = null;
@@ -648,11 +697,13 @@ try {
   battles.push(...outcomes.map((outcome) => outcome.reason));
   step(`two bots got a starter from its character, met wild creatures in the grass at once and finished their battles: ${battles.join(', ')}`);
   const courierBot = await joinWorld(second.base, COURIER, (await login(second.base, COURIER)).token);
-  const [played, delivered] = await Promise.all([Promise.all(back.slice(2).map((bot) => storyRun(bot, map, tiles))), courierRun(courierBot, map, tiles, job)]);
+  const [played, delivered, traded] = await Promise.all([Promise.all(back.slice(2).map((bot) => storyRun(bot, map, tiles))), courierRun(courierBot, map, tiles, job), tradeRun(fighters, map, tiles)]);
   stories.push(...played);
   courier = delivered;
+  trade = traded;
   for (const story of stories) step(`${story.bot} played the story through ${STORY_QUEST}: ${story.played.join(', ')}`);
   step(`${courier.bot} ${courier.opened}; delivered ${courier.delivered}, and ${courier.next} took its place`);
+  step(`${trade.bots.join(' and ')} met beside the spawn and traded their starters: ${trade.swapped.join(' for ')}`);
   side = await sideRunning;
   const { gatherer, arena } = side;
   if (gatherer) step(`${gatherer.bot} gathered and cooked: ${gatherer.outcomes.join(', ')}; skills ${gatherer.skills.join(', ')}`);
@@ -683,6 +734,7 @@ const summary = {
   battles,
   stories,
   courier,
+  trade,
   gatherer: side?.gatherer ?? null,
   arena: side?.arena ?? null,
   sampledPositions: tally?.samples ?? 0,

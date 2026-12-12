@@ -7,6 +7,7 @@ import {
   EncountersFile,
   ShrinesFile,
   StartersFile,
+  TogetherFile,
   WorldSettings,
   encounterProblems,
   loadBattleContent,
@@ -39,6 +40,8 @@ export type WorldContent = {
   readonly starters: StartersFile;
   /** The characters, their dialogue, the quests, the chapters and the bag's stacks. */
   readonly story: StoryContent;
+  /** The emotes and phrases a player may show in a bubble. */
+  readonly together: TogetherFile;
 };
 
 const readJson = (dir: string, file: string): unknown => JSON.parse(readFileSync(join(dir, file), 'utf8'));
@@ -77,7 +80,7 @@ function storyContentOf(dir: string, battle: BattleContent): StoryContent {
   );
 }
 
-/** Reads and checks the start map, walk speed, avatars, everything battles need and the story. Throws on anything content:validate would refuse. */
+/** Reads and checks the start map, walk speed, avatars, everything battles need, the story and the bubbles. Throws on anything content:validate would refuse. */
 export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const settings = WorldSettings.parse(readJson(dir, 'world.json'));
   const avatars = AvatarsFile.parse(readJson(dir, 'avatars.json'));
@@ -88,6 +91,7 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const shrines = ShrinesFile.parse(readJson(dir, 'shrines.json'));
   const starters = StartersFile.parse(readJson(dir, 'starters.json'));
   const story = storyContentOf(dir, battle);
+  const together = TogetherFile.parse(readJson(dir, 'together.json'));
   const problems = [
     ...playabilityProblems(result.map),
     ...mapLinkProblems(result.map, encounters, shrines),
@@ -105,5 +109,6 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
     shrines,
     starters,
     story,
+    together,
   };
 }
