@@ -724,10 +724,16 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
 
     /** A step ended on `tile`: rest at a shrine in reach, reach the marks in reach, then maybe meet a wild creature in tall grass. */
     private arrive(sessionId: string, seat: Seat, tile: Point, facing: Direction) {
+      const before = seat.progress;
       const shrine = shrineAt(map, tile);
       if (shrine !== null && shrine !== seat.restedAt) this.rest(sessionId, seat, shrine);
       seat.restedAt = shrine;
       for (const mark of marksAt(map, tile)) this.applyStory(sessionId, seat, questEvent(seat.progress, { kind: 'reached', mark }, story));
+      // A trader may still walk, and a shrine or a quest can change what they hold: both see the trays afresh and agree again.
+      if (seat.trade && seat.progress !== before) {
+        backToPick(seat.trade, now());
+        this.sendTradeState(seat.trade);
+      }
       // Nobody is ambushed while away: a dropped player's last step can still end in the grass. A
       // talk or a gather stops the walk, but the step under way still ends.
       if (fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.trade || seat.reconnection || !canBattle(seat.progress)) return;
