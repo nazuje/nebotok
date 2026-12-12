@@ -11,7 +11,9 @@
 // an ingredient and marks its tray ready, which the phone's next change clears. Both ready, both
 // see the "swap?" screen side by side, both say yes, the swap plays and both saves hold the new
 // creatures with their first friend, which the tablet's team screen shows. Each step checks the
-// test hook's trade state and the sounds it played. Fails on any console error, failed or outside
+// test hook's trade state and the sounds it played. The bubble button (apps/game/src/bubbles.ts) shows on
+// the world before and after, and it and its grid stay hidden under every card, including an ask that
+// arrives while the tablet has the grid open. Fails on any console error, failed or outside
 // request, small touch target or sideways scrolling.
 //   node scripts/trade-check.mjs --browser chromium|webkit [--out <dir>]
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -23,8 +25,8 @@ import { readConfig } from '../apps/server/src/config.ts';
 import { createLog } from '../apps/server/src/log.ts';
 import { createServices } from '../apps/server/src/services.ts';
 import { PLAYER_SPAWN, TRADE_PAUSE_MS, createSave, defaultSettings, emptyProgress, encounterZoneAt, isWalkable, newCreature } from '../packages/core/src/index.ts';
-import { BROWSERS, DEVICES, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, tilesToScreen, until, watch } from './lib/game-page.mjs';
-import { inTurn, sleep } from './lib/in-turn.mjs';
+import { BROWSERS, DEVICES, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, tappable, tilesToScreen, until, watch } from './lib/game-page.mjs';
+import { inTurn, poll, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort } from './lib/server-process.mjs';
 import { runTag, tradeName } from './lib/test-players.mjs';
 
@@ -159,7 +161,19 @@ async function openPlayer(browser, spec, problems, screenshots) {
   const tap = (selector) => page.locator(selector).first().tap({ timeout: 5_000 });
   const trade = (check, what, timeoutMs = 10_000) => until(page, (s) => check(s.trade, s), `${label}: ${what}`, timeoutMs);
   const played = async (id) => (await readState(page)).sounds.played.some((each) => each.id === id);
-  return { ...player, spec, label, page, shot, fits, signIn, tap, trade, played, close: () => context.close() };
+  /** Whether the bubble button and its grid are both hidden, in the test hook and on the page, within a second: they close on the frame after a card opens. */
+  const bubblesHidden = async () => {
+    const visible = () => page.locator('.say-button:visible, .say-grid:visible').count();
+    const hidden = async () => {
+      const { together } = await readState(page);
+      return !together.button && !together.open && (await visible()) === 0;
+    };
+    if (await poll(hidden, { deadline: Date.now() + 1_000, intervalMs: 50 })) return true;
+    const { screen, together } = await readState(page);
+    problems.push(`${label} on ${screen}: bubble button ${together.button ? 'shown' : 'hidden'}, grid ${together.open ? 'open' : 'closed'}, ${await visible()} visible`);
+    return false;
+  };
+  return { ...player, spec, label, page, shot, fits, signIn, tap, trade, played, bubblesHidden, close: () => context.close() };
 }
 
 const say = (id, language) => STRINGS[id][language];
@@ -171,9 +185,11 @@ async function askFromCard(asker, answerer, expect, { shoot }) {
   const other = shown.players.find((each) => !each.self && each.name === answerer.name);
   if (!other) throw new Error(`${asker.label} does not see ${answerer.name}`);
   const [spot] = await tilesToScreen(asker.page, [{ x: Math.round(other.drawn.x), y: Math.round(other.drawn.y) }]);
+  if (!tappable(asker.page, spot)) throw new Error(`${asker.label}: ${answerer.name}'s courier at ${JSON.stringify(spot)} is under the interface, not tappable`);
   await asker.page.touchscreen.tap(spot.x, spot.y);
   await until(asker.page, (s) => s.duel?.kind === 'menu', `${asker.label}: the player card`, 5_000);
   await nextFrames(asker.page);
+  expect(await asker.bubblesHidden(), 'the bubble button shows over the player card');
   const card = asker.page.locator('#duel');
   expect((await card.locator('.player-trade:visible [data-picture="pictures/trade"]').count()) === 1, 'the player card shows no Trade button with its picture');
   expect((await card.locator('.duel-even-match, .duel-real-levels').count()) === 0, 'the player card offers a duel with arena fights off');
@@ -184,6 +200,7 @@ async function askFromCard(asker, answerer, expect, { shoot }) {
   }
   await asker.tap('#duel .player-trade');
   await asker.trade((t) => t?.kind === 'asking', 'its ask waiting');
+  expect(await asker.bubblesHidden(), 'the bubble button shows over the waiting card');
 }
 
 async function checkTrade(browser) {
@@ -198,6 +215,8 @@ async function checkTrade(browser) {
     await asker.signIn();
     await answerer.signIn();
     await until(asker.page, (s) => s.players.some((each) => !each.self && each.name === answerer.name && each.x === answerer.tile.x && each.y === answerer.tile.y && !each.moving), `${asker.label}: ${answerer.name} standing near`);
+    await until(asker.page, (s) => s.together.button, `${asker.label}: the bubble button on the world`);
+    await asker.shot('0-world');
 
     // An ask, and a no.
     await askFromCard(asker, answerer, expect, { shoot: true });
@@ -210,6 +229,7 @@ async function checkTrade(browser) {
     expect((await asked.locator('.trade-speaker:visible').count()) === 1, 'the asked card has no speaker button, so its line has no clip');
     expect((await asked.locator('.duel-line').textContent())?.includes(say('trade.asked', answerer.spec.language)), 'the asked card does not say trade.asked');
     expect((await asked.locator('.trade-accept [data-picture="pictures/check"]').count()) === 1 && (await asked.locator('.trade-decline [data-picture="pictures/cross"]').count()) === 1, 'the asked card has no tick and cross');
+    expect(await answerer.bubblesHidden(), 'the bubble button shows over the asked card');
     await answerer.fits('the asked card');
     await answerer.shot('2-asked');
     await answerer.tap('#trade .trade-decline');
@@ -219,9 +239,14 @@ async function checkTrade(browser) {
     await asker.shot('3-declined');
 
     // The pair waits after a no; then a yes.
+    // This time the ask arrives while the answerer has the bubble grid open: the grid closes under the asked card.
     await sleep(TRADE_PAUSE_MS + 1_000);
+    await answerer.tap('.say-button');
+    await until(answerer.page, (s) => s.together.open, `${answerer.label}: the bubble grid`);
     await askFromCard(asker, answerer, expect, { shoot: false });
     await answerer.trade((t) => t?.kind === 'asked', 'the second ask');
+    expect(await answerer.bubblesHidden(), 'the bubble grid stays open under the asked card');
+    await answerer.shot('2b-asked-over-grid');
     await answerer.tap('#trade .trade-accept');
     await answerer.trade(openStep('pick'), 'the trade screen');
     await asker.trade(openStep('pick'), 'the trade screen');
@@ -263,6 +288,7 @@ async function checkTrade(browser) {
     expect(await drawn(asker.page.locator('#trade .trade-tray.theirs .trade-ready-mark [data-picture="pictures/check"]')), 'their ready tray shows no tick');
     expect((await asker.page.locator('#trade .trade-tray.theirs .trade-slot .creature').count()) === 1 && (await asker.page.locator('#trade .trade-tray.theirs .trade-slot .level-badge').count()) === 1, 'their tray shows no creature with its level');
     expect((await asker.page.locator('#trade .trade-tray.mine .trade-count').count()) === 1, 'its tray shows no count on the treat');
+    expect((await asker.bubblesHidden()) && (await answerer.bubblesHidden()), 'the bubble button shows over the trade screen');
     await asker.fits('the trade screen');
     await asker.shot('5-trade-screen');
     await answerer.fits('the trade screen');
@@ -281,6 +307,7 @@ async function checkTrade(browser) {
       const sides = player.page.locator('#trade .trade-swap-sides');
       expect((await drawn(sides.locator('.trade-swap-side.give .trade-swap-slot'), 2)) && (await drawn(sides.locator('.trade-swap-side.get .trade-swap-slot'), 2)), `${player.label}'s swap screen does not show two slots each way`);
       expect((await drawn(player.page.locator('#trade .trade-swap [data-picture="pictures/check"]'))) && (await drawn(player.page.locator('#trade .trade-back [data-picture="pictures/cross"]'))), `${player.label}'s swap screen has no big tick and cross`);
+      expect(await player.bubblesHidden(), `${player.label}'s bubble button shows over the swap screen`);
       await player.fits('the swap screen');
       await player.shot('6-swap');
     });
@@ -299,6 +326,8 @@ async function checkTrade(browser) {
     expect(got?.creature.firstFriend === asker.name, `the creature the answerer got has the first friend ${got?.creature.firstFriend}, not ${asker.name}`);
     await asker.trade((t) => t === null, 'the trade screen gone by itself', 5_000);
     await answerer.trade((t) => t === null, 'the trade screen gone by itself', 5_000);
+    await until(asker.page, (s) => s.together.button, `${asker.label}: the bubble button back on the world`);
+    await asker.shot('9-world-again');
 
     // Both saves, and the first friend on the team screen.
     const saved = (player) => services.progress.load(player.id)?.data;
