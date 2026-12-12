@@ -4,14 +4,22 @@
 import { readConfig } from './config.ts';
 import type { ProfileStore } from './profiles.ts';
 import { createServices } from './services.ts';
+import { TRADES_KEPT, type TradedSlot, type TradeStore } from './trade-store.ts';
 
 export const ADMIN_USAGE = `usage: admin.ts <command>
   list               every profile: id, name, avatar, PIN, lock
+  trades [n]         the newest n trades (default 20, at most ${TRADES_KEPT}): when, who and what each gave
   reset-pin <name>   give the profile a new random PIN, printed once, and sign it out everywhere
   remove-pin <name>  take the PIN off, so the profile opens without one
   delete <name>      delete the profile with its progress (only a backup can bring it back)`;
 
+/** How many trades `trades` prints without a number. */
+export const TRADES_SHOWN = 20;
+
 type Output = { out(line: string): void; error(line: string): void };
+
+/** What the admin commands read and change. */
+export type AdminStores = { readonly profiles: ProfileStore; readonly trades: TradeStore };
 
 function listLines(profiles: ProfileStore): string[] {
   const rows = profiles.list();
@@ -23,11 +31,41 @@ function listLines(profiles: ProfileStore): string[] {
   });
 }
 
+const given = (slots: readonly TradedSlot[]): string =>
+  slots.length === 0 ? 'nothing' : slots.map((slot) => ('creature' in slot ? `${slot.creature.species} (level ${slot.creature.level})` : `${slot.count} ${slot.item}`)).join(', ');
+
+function tradeLines(trades: TradeStore, limit: number): string[] {
+  const rows = trades.recent(limit);
+  if (rows.length === 0) return ['no trades yet'];
+  return rows.map(({ at, names, gave }) => {
+    const [a, b] = names.map((name) => name ?? '(deleted profile)');
+    const when = `${new Date(at).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+    return `${when}  ${a} gave ${given(gave[0])}; ${b} gave ${given(gave[1])}`;
+  });
+}
+
+/** The number of trades `trades [n]` asks for, or null when `n` is not a whole number from 1 to TRADES_KEPT. */
+function tradeLimit(rest: readonly string[]): number | null {
+  if (rest.length === 0) return TRADES_SHOWN;
+  const [n] = rest;
+  const limit = rest.length === 1 && n !== undefined && /^\d{1,4}$/.test(n) ? Number(n) : 0;
+  return limit >= 1 && limit <= TRADES_KEPT ? limit : null;
+}
+
 /** Runs one admin command and returns the process exit code. */
-export async function runAdmin(args: readonly string[], profiles: ProfileStore, output: Output): Promise<number> {
+export async function runAdmin(args: readonly string[], { profiles, trades }: AdminStores, output: Output): Promise<number> {
   const [command, ...rest] = args;
   if (command === 'list' && rest.length === 0) {
     for (const line of listLines(profiles)) output.out(line);
+    return 0;
+  }
+  if (command === 'trades') {
+    const limit = tradeLimit(rest);
+    if (limit === null) {
+      output.error(ADMIN_USAGE);
+      return 2;
+    }
+    for (const line of tradeLines(trades, limit)) output.out(line);
     return 0;
   }
   const name = rest.join(' ');
@@ -56,7 +94,7 @@ export async function runAdmin(args: readonly string[], profiles: ProfileStore, 
 if (import.meta.main) {
   const services = createServices(readConfig(process.env));
   try {
-    process.exitCode = await runAdmin(process.argv.slice(2), services.profiles, {
+    process.exitCode = await runAdmin(process.argv.slice(2), services, {
       out: (line) => process.stdout.write(`${line}\n`),
       error: (line) => process.stderr.write(`${line}\n`),
     });

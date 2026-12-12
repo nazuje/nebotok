@@ -1,5 +1,7 @@
+import { createSave, defaultSettings, emptyProgress, newCreature, type SaveFile } from '@nebotok/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runAdmin } from '../src/admin.ts';
+import { TRADES_KEPT } from '../src/trade-store.ts';
 import { tempServices } from './helpers.ts';
 
 let temp: ReturnType<typeof tempServices>;
@@ -12,13 +14,25 @@ beforeEach(() => {
 });
 afterEach(() => temp.dispose());
 
-const admin = (...args: string[]) => runAdmin(args, temp.services.profiles, { out: (line) => lines.push(line), error: (line) => errors.push(line) });
+const admin = (...args: string[]) => runAdmin(args, temp.services, { out: (line) => lines.push(line), error: (line) => errors.push(line) });
 
 async function made(name: string, pin?: string): Promise<number> {
   const result = await temp.services.profiles.create(pin === undefined ? { name, avatar: 'yellow' } : { name, avatar: 'yellow', pin });
   if (!result.ok) throw new Error(result.error);
   return result.value.id;
 }
+
+const saveOf = (name: string): SaveFile =>
+  createSave({ settings: defaultSettings(), name, language: 'en', createdAt: '2026-05-01T09:00:00.000Z', position: { map: temp.services.world.map.id, x: 1, y: 1, facing: 'down' }, ...emptyProgress() });
+
+/** Records a trade in which `a` gave a level 6 glowbun and `treats` plain treats, and `b` gave nothing. */
+function traded(a: number, b: number, at: number, treats = 3) {
+  const glowbun = newCreature('glowbun', 6, temp.services.world.battle);
+  const gave = [{ creature: { species: glowbun.species, level: glowbun.level, nickname: null, firstFriend: 'Test Asker' } }, { item: 'plain-treat', count: treats }];
+  temp.services.trades.commit({ at, players: [a, b], gave: [gave, []] }, [saveOf('Test Asker'), saveOf('Test Answerer')]);
+}
+
+const tradeCount = () => (temp.services.db.prepare('SELECT count(*) AS n FROM trades').get() as { n: number }).n;
 
 describe('admin CLI', () => {
   it('lists profiles, or says there are none', async () => {
@@ -58,5 +72,55 @@ describe('admin CLI', () => {
     expect(await admin('drop', 'tables')).toBe(2);
     expect(await admin()).toBe(2);
     expect(errors.at(-1)).toMatch(/^usage:/);
+  });
+});
+
+describe('admin trades', () => {
+  it('prints the newest trades first: when, who and what each gave, or that there are none', async () => {
+    expect(await admin('trades')).toBe(0);
+    expect(lines).toEqual(['no trades yet']);
+    const a = await made('Test Asker');
+    const b = await made('Test Answerer');
+    traded(a, b, Date.UTC(2026, 4, 1, 9, 0), 3);
+    traded(a, b, Date.UTC(2026, 4, 1, 9, 5), 1);
+    lines = [];
+    expect(await admin('trades')).toBe(0);
+    expect(lines).toEqual([
+      '2026-05-01 09:05 UTC  Test Asker gave glowbun (level 6), 1 plain-treat; Test Answerer gave nothing',
+      '2026-05-01 09:00 UTC  Test Asker gave glowbun (level 6), 3 plain-treat; Test Answerer gave nothing',
+    ]);
+    lines = [];
+    expect(await admin('trades', '1')).toBe(0);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/09:05 UTC/);
+  });
+
+  it('keeps no names in the table, and keeps a deleted profile\'s trades without it', async () => {
+    const a = await made('Test Asker');
+    const b = await made('Test Answerer');
+    traded(a, b, Date.UTC(2026, 4, 1, 9, 0));
+    const row = temp.services.db.prepare('SELECT * FROM trades').get() as Record<string, unknown>;
+    expect(JSON.stringify(row)).not.toMatch(/Test/);
+    expect(await admin('delete', 'Test Asker')).toBe(0);
+    lines = [];
+    expect(await admin('trades')).toBe(0);
+    expect(lines).toEqual(['2026-05-01 09:00 UTC  (deleted profile) gave glowbun (level 6), 3 plain-treat; Test Answerer gave nothing']);
+  });
+
+  it(`keeps only the newest ${TRADES_KEPT}`, async () => {
+    const a = await made('Test Asker');
+    const b = await made('Test Answerer');
+    for (let at = 1; at <= TRADES_KEPT + 2; at += 1) traded(a, b, Date.UTC(2026, 4, 1) + at * 60_000, at);
+    expect(tradeCount()).toBe(TRADES_KEPT);
+    expect(await admin('trades', String(TRADES_KEPT))).toBe(0);
+    expect(lines[0]).toMatch(new RegExp(`${TRADES_KEPT + 2} plain-treat`));
+    expect(lines.at(-1)).toMatch(/ 3 plain-treat/);
+  });
+
+  it('refuses a count that is not a whole number from 1 to the trades kept', async () => {
+    const codes = await Promise.all([['0'], [String(TRADES_KEPT + 1)], ['x'], ['-1'], ['1', '2']].map((bad) => admin('trades', ...bad)));
+    expect(codes).toEqual([2, 2, 2, 2, 2]);
+    expect(errors.at(-1)).toMatch(/^usage:/);
+    expect(lines).toEqual([]);
   });
 });

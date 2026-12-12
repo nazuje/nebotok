@@ -1,6 +1,8 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { Deferred, ErrorCode, OnMessageException, Room, ServerError, validate, type Client, type RoomException, type RoomMethodName } from '@colyseus/core';
 import {
+  BUBBLE_GAP_MS,
+  BUBBLE_MS,
   BattleMoveMessage,
   BattleRunMessage,
   BattleSwitchMessage,
@@ -23,6 +25,7 @@ import {
   MoveChooseMessage,
   PLAYER_SPAWN,
   SERVER_MESSAGES,
+  SayMessage,
   SettingsSetMessage,
   SettingsTurtleMessage,
   SettingsSoundsMessage,
@@ -34,16 +37,25 @@ import {
   TalkNextMessage,
   TalkStartMessage,
   TeamReorderMessage,
+  TRADE_IDLE_MS,
+  TradeAnswerMessage,
+  TradeAskMessage,
+  TradeCancelMessage,
+  TradeConfirmMessage,
+  TradeOfferMessage,
+  TradeReadyMessage,
   WalkHoldMessage,
   WalkStopMessage,
   WalkToMessage,
   ROUNDS,
   answerMove,
+  applyTrade,
   arenaContentOf,
   arenaWildSetup,
   battleView,
   canBattle,
   canDuel,
+  canTrade,
   chooseStarter,
   createRng,
   createSave,
@@ -59,6 +71,8 @@ import {
   healTeam,
   inBounds,
   inDuelReach,
+  inTradeReach,
+  isBubbleId,
   isCompatibleProtocol,
   isWalkable,
   markSeen,
@@ -79,6 +93,7 @@ import {
   talkNodeMessage,
   trainerMind,
   trainerPicks,
+  validOffer,
   wakeAfterFainting,
   wakePoint,
   welcome,
@@ -105,6 +120,7 @@ import {
   type Point,
   type Progress,
   type QuestChanged,
+  type QuestEvent,
   type RefusalReason,
   type Refused,
   type Rng,
@@ -116,6 +132,17 @@ import {
   type StoryMessage,
   type TalkEnded,
   type TalkStep,
+  type TradeAnsweredMessage,
+  type TradeAskedMessage,
+  type TradeDoneMessage,
+  type TradeEndReason,
+  type TradeEndedMessage,
+  type TradeRefusal,
+  type TradeSide,
+  type TradeSlot,
+  type TradeSlotView,
+  type TradeStep,
+  type Trader,
   type Trainer,
   type WakePoint,
   type WalkCommand,
@@ -126,12 +153,15 @@ import {
 import { z } from 'zod';
 import type { FightBook, FightEnd, FightPlan, FightStop } from './fights.ts';
 import { BATTLE_IDLE_MS, abandonBattle, beginBattle, commitStep, nextStep, planRequest, settleBattle, duelOutcomeFor, settleDuel, settleFight, storageRefusal, type BattleRequest, type LiveBattle } from './battles.ts';
-import { createDuelDesk, type AskEnd, type DuelAsk } from './duels.ts';
+import type { AskEnd } from './asks.ts';
+import { createDuelDesk, type DuelAsk } from './duels.ts';
 import type { Log } from './log.ts';
 import { sessionKey, type ProfileStore } from './profiles.ts';
 import type { ProgressStore } from './progress.ts';
 import { boardOpen, jobsJoined } from './jobs.ts';
 import { createRateLimiter } from './rate-limit.ts';
+import type { TradeStore } from './trade-store.ts';
+import { backToPick, createTradeAsks, openTrade, otherSide, readyRefusal, sideOf, tradeRefusal, tradeState, type OpenTrade, type TradeAsk } from './trades.ts';
 import { cookStart, endAttempt, gatherStart, skillCancel, skillFinish, skillSeats, skillsJoined, tickSkills, type AttemptEnd, type SkillRoom, type SkillSeat } from './skills.ts';
 import {
   NO_EXTRAS,
@@ -185,6 +215,8 @@ export type WorldServices = {
   readonly world: WorldContent;
   readonly profiles: ProfileStore;
   readonly progress: ProgressStore;
+  /** Where a swap writes both players' saves and its row, in one transaction. */
+  readonly trades: TradeStore;
   readonly now: () => number;
   /** A fresh 32-bit seed from the server's randomness, for the encounter RNG and each battle. */
   readonly seed?: () => number;
@@ -231,6 +263,13 @@ type Seat = {
   restedAt: string | null;
   /** The player's gather or cook under way and their resting spots, kept by `skills.ts`. */
   skills: SkillSeat;
+  /**
+   * The player's open trade, shared with the other trader's seat, or null. While it lasts nothing
+   * that changes the team, storage or bag is allowed, so the places offered stay right.
+   */
+  trade: OpenTrade | null;
+  /** Until when, by the room's clock, the player's emote or phrase bubble shows; null for none. */
+  bubbleUntil: number | null;
   dirty: boolean;
   /** When this seat was last saved, by the room's clock. */
   savedAt: number;
@@ -284,7 +323,7 @@ function arrivedAt(before: Walker, after: Walker): Point | null {
  * The one shared family world, wired to its services. Colyseus builds rooms itself, so the
  * services ride on the class.
  */
-export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSeed, fights, arenaBattles }: WorldServices) {
+export function worldRoom({ log, world, profiles, progress, trades, now, seed = cryptoSeed, fights, arenaBattles }: WorldServices) {
   const { map, stepMs } = world;
   // Without arena fights no trainer is in the story, so no `canFight` holds and no talk offers one.
   const story = arenaBattles ? world.story : { ...world.story, trainers: new Map() };
@@ -321,6 +360,12 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
     private readonly skillSeatOf = skillSeats();
     /** The duel asks waiting for an answer, and the pauses after a no or a take-back. */
     private readonly duels = createDuelDesk();
+    /** The trade asks waiting for an answer, and the pauses after a no or a take-back. Open trades are on the seats. */
+    private readonly tradeAsks = createTradeAsks();
+    /** The id of the last trade, counted across the room like talks. */
+    private tradeCount = 0;
+    /** One bubble a player every `BUBBLE_GAP_MS`; more are dropped. */
+    private readonly bubbleLimit = createRateLimiter({ limit: 1, windowMs: BUBBLE_GAP_MS, maxKeys: MAX_PLAYERS * 2 });
 
     override messages = {
       [CLIENT_MESSAGES.ping]: validate(z.strictObject({ sentAt: z.number().finite() }), (client: Client, { sentAt }) => {
@@ -355,6 +400,13 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       [CLIENT_MESSAGES.duelAnswer]: validate(DuelAnswerMessage, (client: Client, { yes }) => this.duelAnswer(client, yes)),
       [CLIENT_MESSAGES.duelCancel]: validate(DuelCancelMessage, (client: Client) => this.duelCancel(client)),
       [CLIENT_MESSAGES.duelWatch]: validate(DuelWatchMessage, (client: Client, { who }) => this.duelWatch(client, who)),
+      [CLIENT_MESSAGES.tradeAsk]: validate(TradeAskMessage, (client: Client, { to }) => this.tradeAsk(client, to)),
+      [CLIENT_MESSAGES.tradeAnswer]: validate(TradeAnswerMessage, (client: Client, { yes }) => this.tradeAnswer(client, yes)),
+      [CLIENT_MESSAGES.tradeCancel]: validate(TradeCancelMessage, (client: Client) => this.tradeCancel(client)),
+      [CLIENT_MESSAGES.tradeOffer]: validate(TradeOfferMessage, (client: Client, { slots }) => this.tradeOffer(client, slots)),
+      [CLIENT_MESSAGES.tradeReady]: validate(TradeReadyMessage, (client: Client, { ready }) => this.tradeReady(client, ready)),
+      [CLIENT_MESSAGES.tradeConfirm]: validate(TradeConfirmMessage, (client: Client) => this.tradeConfirm(client)),
+      [CLIENT_MESSAGES.say]: validate(SayMessage, (client: Client, { id }) => this.say(client, id)),
     };
 
     static override async onAuth(token: string, options: unknown): Promise<SeatAuth> {
@@ -411,6 +463,8 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
         talk: null,
         restedAt: null,
         skills: this.skillSeatOf(profile.id),
+        trade: null,
+        bubbleUntil: null,
         dirty: true,
         savedAt: Number.NEGATIVE_INFINITY,
         stopped: false,
@@ -448,6 +502,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
         // room is closing down this is a plain rejected promise rather than a Deferred.
         reconnection.catch(() => {});
         seat.reconnection = reconnection instanceof Deferred ? reconnection : null;
+        this.endTradeOf(seat, 'left');
         this.save(seat);
       }
       log.info('player dropped', { roomId: this.roomId, sessionId: client.sessionId, code });
@@ -487,7 +542,10 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
         this.endSkill(client.sessionId, seat, 'left');
         this.save(seat);
       }
-      if (seat) this.stopWatching(client.sessionId, seat, 'left');
+      if (seat) {
+        this.stopWatching(client.sessionId, seat, 'left');
+        this.endTradeOf(seat, 'left');
+      }
       this.seats.delete(client.sessionId);
       const held = seat && WorldRoom.seated.get(seat.playerId);
       if (seat && held?.room === this && held.sessionId === client.sessionId) WorldRoom.seated.delete(seat.playerId);
@@ -501,6 +559,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       if (WorldRoom.open === this) WorldRoom.open = null;
       for (const [playerId, held] of WorldRoom.seated) if (held.room === this) WorldRoom.seated.delete(playerId);
       this.forEachSeat('onDispose', (sessionId, seat) => {
+        this.endTradeOf(seat, 'left');
         if (seat.replaced) return;
         this.endBattle(sessionId, seat, 'shutdown');
         this.endFight(seat, 'shutdown');
@@ -617,6 +676,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
     private close(sessionId: string, seat: Seat, code: number) {
       seat.closing = true;
       this.stopWatching(sessionId, seat, 'closed');
+      this.endTradeOf(seat, 'left');
       if (seat.reconnection) seat.reconnection.reject(new Error(`seat closed with ${code}`));
       else this.clients.get(sessionId)?.leave(code);
     }
@@ -655,20 +715,28 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
         }
         if (!seat.replaced && !seat.closing) tickSkills(this.skillRoom(sessionId, seat));
         if (seat.trophyUntil !== null && at >= seat.trophyUntil) this.showTrophy(sessionId, seat, null);
+        if (seat.bubbleUntil !== null && at >= seat.bubbleUntil) this.showBubble(sessionId, seat, null);
         this.show(sessionId, seat.walker);
       });
       this.checkAsks(at);
+      this.checkTrades(at);
     }
 
     /** A step ended on `tile`: rest at a shrine in reach, reach the marks in reach, then maybe meet a wild creature in tall grass. */
     private arrive(sessionId: string, seat: Seat, tile: Point, facing: Direction) {
+      const before = seat.progress;
       const shrine = shrineAt(map, tile);
       if (shrine !== null && shrine !== seat.restedAt) this.rest(sessionId, seat, shrine);
       seat.restedAt = shrine;
       for (const mark of marksAt(map, tile)) this.applyStory(sessionId, seat, questEvent(seat.progress, { kind: 'reached', mark }, story));
+      // A trader may still walk, and a shrine or a quest can change what they hold: both see the trays afresh and agree again.
+      if (seat.trade && seat.progress !== before) {
+        backToPick(seat.trade, now());
+        this.sendTradeState(seat.trade);
+      }
       // Nobody is ambushed while away: a dropped player's last step can still end in the grass. A
       // talk or a gather stops the walk, but the step under way still ends.
-      if (fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.reconnection || !canBattle(seat.progress)) return;
+      if (fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.trade || seat.reconnection || !canBattle(seat.progress)) return;
       const zoneId = encounterZoneAt(map, tile);
       const zone = zoneId === null ? undefined : world.encounters.get(zoneId);
       const wild = zone ? rollEncounter(zone, this.encounterRng) : null;
@@ -692,6 +760,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       if (!client) return;
       this.endTalk(sessionId, seat, 'battle');
       this.endSkill(sessionId, seat, 'battle');
+      this.endTradeOf(seat, 'battle');
       const battleSeed = seed();
       let begun: ReturnType<typeof beginBattle>;
       try {
@@ -883,6 +952,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       try {
         this.endTalk(sessionId, seat, 'battle');
         this.endSkill(sessionId, seat, 'battle');
+        this.endTradeOf(seat, 'battle');
         const planned = plan();
         seat.walker = walker;
         seat.fight = fight;
@@ -1038,7 +1108,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       if (!step) return;
       this.applyStory(sessionId, seat, step, this.deliveries(seat, step));
       const player = this.state.players.get(sessionId);
-      if (!step.conversation || !player || !this.clients.get(sessionId) || seat.reconnection || seat.closing || seat.replaced || fighting(seat) || seat.talk || seat.offer) return;
+      if (!step.conversation || !player || !this.clients.get(sessionId) || seat.reconnection || seat.closing || seat.replaced || fighting(seat) || seat.talk || seat.offer || seat.trade) return;
       this.talkCount += 1;
       seat.talk = { id: this.talkCount, conversation: step.conversation, lastInputAt: now() };
       player.talking = true;
@@ -1081,7 +1151,8 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       const seat = this.requestingSeat(client);
       if (!seat) return;
       const current = seat.offer;
-      if (!current) {
+      // Answering changes a team creature's moves, which a trade tray shows: it waits for the trade.
+      if (!current || seat.trade) {
         this.refuse(client, CLIENT_MESSAGES.moveChoose, 'notNow');
         return;
       }
@@ -1108,8 +1179,9 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
     private progressRequest(client: Client, request: string, change: (seat: Seat) => Progress | RefusalReason): boolean {
       const seat = this.requestingSeat(client);
       if (!seat) return false;
-      // Team places name the creature an offer is for, so they stay put until it is answered.
-      const next = fighting(seat) ? 'inBattle' : seat.offer ? 'notNow' : change(seat);
+      // Team places name the creature a move offer is for, and trade trays name creatures by place
+      // too, so they stay put until the offer is answered or the trade is over.
+      const next = fighting(seat) ? 'inBattle' : seat.offer || seat.trade ? 'notNow' : change(seat);
       if (typeof next === 'string') {
         this.refuse(client, request, next);
         return false;
@@ -1161,7 +1233,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
     private setLoadout(client: Client, index: number, loadout: Loadout) {
       const seat = this.requestingSeat(client);
       if (!seat) return;
-      const next = fighting(seat) ? 'inBattle' : (setLoadout(seat.progress, index, loadout, world.battle) ?? 'invalid');
+      const next = fighting(seat) ? 'inBattle' : seat.trade ? 'notNow' : (setLoadout(seat.progress, index, loadout, world.battle) ?? 'invalid');
       if (typeof next === 'string') {
         this.refuse(client, CLIENT_MESSAGES.loadoutSet, next);
         return;
@@ -1171,10 +1243,10 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       client.send(SERVER_MESSAGES.progress, progressMessage(next, world.battle));
     }
 
-    /** Why a seat could not start or watch a duel now: in a fight, or talking, choosing a move, doing a skill, watching or away; null when free. */
+    /** Why a seat could not start or watch a duel now: in a fight, or talking, choosing a move, doing a skill, watching, trading or away; null when free. */
     private duelBusy(seat: Seat): RefusalReason | null {
       if (fighting(seat)) return 'inBattle';
-      return seat.talk || seat.offer || seat.skills.attempt || seat.watching || seat.reconnection || seat.replaced || seat.closing ? 'notNow' : null;
+      return seat.talk || seat.offer || seat.skills.attempt || seat.watching || seat.trade || seat.reconnection || seat.replaced || seat.closing ? 'notNow' : null;
     }
 
     /** Whether a seat is free and has the standing creatures a duel needs. */
@@ -1187,8 +1259,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       if (!other || to === sessionId || other.replaced) return 'invalid';
       const busy = this.duelBusy(seat);
       if (busy !== null) return busy;
-      const asking = this.duels.of(sessionId) ?? this.duels.of(to);
-      if (!arenaContent || asking || !canDuel(seat.progress.team) || !this.canStartDuel(other) || this.duels.paused(seat.playerId, other.playerId, now())) return 'notNow';
+      if (!arenaContent || this.asking(sessionId, to) || !canDuel(seat.progress.team) || !this.canStartDuel(other) || this.duels.paused(seat.playerId, other.playerId, now())) return 'notNow';
       return inDuelReach(seat.walker, other.walker) ? null : 'tooFar';
     }
 
@@ -1278,6 +1349,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
         players.forEach(([sessionId, seat], side) => {
           this.endTalk(sessionId, seat, 'battle');
           this.endSkill(sessionId, seat, 'battle');
+          this.endTradeOf(seat, 'battle');
           seat.walker = withIntent(seat.walker, IDLE);
           seat.fight = { id: fightId, zone: null, duel: true, side: side === 0 ? 0 : 1, trainer: null };
           this.showFighting(sessionId, true, true);
@@ -1324,7 +1396,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       const busy = this.duelBusy(seat);
       if (busy !== null) return busy;
       const fight = duellist.fight;
-      if (!fight?.duel || this.duels.of(sessionId)) return 'notNow';
+      if (!fight?.duel || this.asking(sessionId)) return 'notNow';
       return [...this.seats.values()].filter((each) => each.watching === fight.id).length >= DUEL_WATCHERS ? 'full' : null;
     }
 
@@ -1404,11 +1476,316 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       } satisfies ArenaResultMessage);
     }
 
+    /** Why a seat could not trade now: busy as for a duel (an open trade too), or its save cannot be written; null when free. */
+    private tradeBusy(seat: Seat): RefusalReason | null {
+      return this.duelBusy(seat) ?? (seat.canSave ? null : 'notNow');
+    }
+
+    /** Whether a seat is free and has a creature, as a trade needs. */
+    private canOpenTrade(seat: Seat): boolean {
+      return this.tradeBusy(seat) === null && canTrade(seat.progress);
+    }
+
+    /** Whether any of these sessions made or waits to answer a duel or trade ask. */
+    private asking(...sessionIds: readonly string[]): boolean {
+      return sessionIds.some((sessionId) => this.duels.of(sessionId) !== undefined || this.tradeAsks.of(sessionId) !== undefined);
+    }
+
+    /** Why the player at `sessionId` may not ask the one at `to` to trade now, or null. */
+    private tradeAskRefusal(sessionId: string, seat: Seat, to: string, other: Seat | undefined): RefusalReason | null {
+      if (!other || to === sessionId || other.replaced) return 'invalid';
+      const busy = this.tradeBusy(seat);
+      if (busy !== null) return busy;
+      if (this.asking(sessionId, to) || !canTrade(seat.progress) || !this.canOpenTrade(other) || this.tradeAsks.paused(seat.playerId, other.playerId, now())) return 'notNow';
+      return inTradeReach(seat.walker, other.walker) ? null : 'tooFar';
+    }
+
+    /** `trade.ask`: asks the player at `to`, who gets `trade.asked`. */
+    private tradeAsk(client: Client, to: string) {
+      const seat = this.requestingSeat(client);
+      if (!seat) return;
+      const other = this.seats.get(to);
+      const refusal = this.tradeAskRefusal(client.sessionId, seat, to, other);
+      if (refusal !== null || !other) {
+        this.refuse(client, CLIENT_MESSAGES.tradeAsk, refusal ?? 'invalid');
+        return;
+      }
+      this.tradeAsks.open({ from: client.sessionId, to, fromPlayer: seat.playerId, toPlayer: other.playerId, at: now() });
+      this.clients.get(to)?.send(SERVER_MESSAGES.tradeAsked, { from: client.sessionId } satisfies TradeAskedMessage);
+      log.info('trade asked', { roomId: this.roomId, playerId: seat.playerId, to: other.playerId });
+    }
+
+    /** `trade.answer`: no declines the ask waiting for this player; yes opens the trade when both can still have it. */
+    private tradeAnswer(client: Client, yes: boolean) {
+      const seat = this.requestingSeat(client);
+      if (!seat) return;
+      const ask = this.tradeAsks.waitingFor(client.sessionId);
+      if (!ask) {
+        this.refuse(client, CLIENT_MESSAGES.tradeAnswer, 'notNow');
+        return;
+      }
+      if (!yes) {
+        this.closeTradeAsk(ask, 'declined');
+        return;
+      }
+      const asker = this.seats.get(ask.from);
+      if (!asker || !this.canOpenTrade(asker) || !this.canOpenTrade(seat) || !inTradeReach(asker.walker, seat.walker)) {
+        this.refuse(client, CLIENT_MESSAGES.tradeAnswer, 'notNow');
+        this.closeTradeAsk(ask, 'gone');
+        return;
+      }
+      this.tradeAsks.close(ask, 'accepted', now());
+      this.tellTradeAnswered(ask, true, 'accepted');
+      this.tradeCount += 1;
+      const trade = openTrade(this.tradeCount, ask, now());
+      for (const [sessionId, each] of [
+        [ask.from, asker],
+        [ask.to, seat],
+      ] as const) {
+        each.trade = trade;
+        const player = this.state.players.get(sessionId);
+        if (player) player.trading = true;
+      }
+      log.info('trade opened', { roomId: this.roomId, trade: trade.id, playerId: ask.fromPlayer, to: ask.toPlayer });
+      this.sendTradeState(trade);
+    }
+
+    /** `trade.cancel`: takes back this player's ask, which pauses the pair like a no, or ends their open trade with nothing swapped. */
+    private tradeCancel(client: Client) {
+      const seat = this.requestingSeat(client);
+      if (!seat) return;
+      const ask = this.tradeAsks.madeBy(client.sessionId);
+      if (ask) this.closeTradeAsk(ask, 'cancelled');
+      else if (seat.trade) this.endTrade(seat.trade, 'cancelled');
+      else this.refuse(client, CLIENT_MESSAGES.tradeCancel, 'notNow');
+    }
+
+    /** Ends a trade ask that opened no trade and tells both players. */
+    private closeTradeAsk(ask: TradeAsk, end: Exclude<AskEnd, 'accepted'>) {
+      this.tradeAsks.close(ask, end, now());
+      this.tellTradeAnswered(ask, false, end);
+    }
+
+    private tellTradeAnswered(ask: TradeAsk, yes: boolean, end: AskEnd) {
+      for (const sessionId of [ask.from, ask.to]) this.clients.get(sessionId)?.send(SERVER_MESSAGES.tradeAnswered, { yes } satisfies TradeAnsweredMessage);
+      log.info('trade answered', { roomId: this.roomId, playerId: ask.fromPlayer, to: ask.toPlayer, end });
+    }
+
+    /** The open trade of a sender within its rate limit, with their side in it; without one, or at another `step` when one is given, refused `notNow`. */
+    private requestingTrader(client: Client, request: string, step?: TradeStep): { seat: Seat; trade: OpenTrade; side: TradeSide } | undefined {
+      const seat = this.requestingSeat(client);
+      if (!seat) return undefined;
+      const { trade } = seat;
+      if (!trade || (step !== undefined && trade.step !== step)) {
+        this.refuse(client, request, 'notNow');
+        return undefined;
+      }
+      return { seat, trade, side: sideOf(trade, client.sessionId) };
+    }
+
+    /** `trade.offer`: replaces the sender's tray; both ready marks clear and the trade goes back to picking. */
+    private tradeOffer(client: Client, slots: readonly TradeSlot[]) {
+      const found = this.requestingTrader(client, CLIENT_MESSAGES.tradeOffer);
+      if (!found) return;
+      const { seat, trade, side } = found;
+      if (!validOffer(seat.progress, slots, story)) {
+        this.refuse(client, CLIENT_MESSAGES.tradeOffer, 'invalid');
+        return;
+      }
+      trade.offers[side] = slots;
+      backToPick(trade, now());
+      this.sendTradeState(trade);
+    }
+
+    /**
+     * `trade.ready`: marks the sender's tray ready, refused while the trays as they are would be
+     * refused; once both are, the trade moves on to `confirm`. Not ready takes the mark off, and on
+     * the "swap?" screen goes back to picking.
+     */
+    private tradeReady(client: Client, ready: boolean) {
+      const found = this.requestingTrader(client, CLIENT_MESSAGES.tradeReady);
+      if (!found) return;
+      const { trade, side } = found;
+      const at = now();
+      if (!ready) {
+        if (trade.step === 'confirm') backToPick(trade, at);
+        trade.ready[side] = false;
+        trade.changedAt = at;
+      } else if (trade.step === 'pick') {
+        const refusal = this.tradeRefusalNow(trade);
+        if (refusal) {
+          this.refuse(client, CLIENT_MESSAGES.tradeReady, readyRefusal(refusal, side));
+          return;
+        }
+        trade.ready[side] = true;
+        trade.changedAt = at;
+        if (trade.ready[0] && trade.ready[1]) trade.step = 'confirm';
+      }
+      this.sendTradeState(trade);
+    }
+
+    /** `trade.confirm`: the sender's yes on the "swap?" screen; once both have said it, the swap. A second yes changes nothing. */
+    private tradeConfirm(client: Client) {
+      const found = this.requestingTrader(client, CLIENT_MESSAGES.tradeConfirm, 'confirm');
+      if (!found) return;
+      const { trade, side } = found;
+      if (trade.confirmed[side]) return;
+      trade.confirmed[side] = true;
+      trade.changedAt = now();
+      if (trade.confirmed[otherSide(side)]) this.swap(trade);
+      else this.sendTradeState(trade);
+    }
+
+    /** Both traders' seats, asker first, while the trade is still theirs. */
+    private tradeSeats(trade: OpenTrade): readonly [Seat, Seat] | null {
+      const a = this.seats.get(trade.sessions[0]);
+      const b = this.seats.get(trade.sessions[1]);
+      return a?.trade === trade && b?.trade === trade ? [a, b] : null;
+    }
+
+    private traders([a, b]: readonly [Seat, Seat]): readonly [Trader, Trader] {
+      return [
+        { progress: a.progress, name: a.name },
+        { progress: b.progress, name: b.name },
+      ];
+    }
+
+    /** Why the trays as they are would be refused against both players' progress now; null when they would swap. */
+    private tradeRefusalNow(trade: OpenTrade): TradeRefusal | null {
+      const seats = this.tradeSeats(trade);
+      return seats ? tradeRefusal(trade, this.traders(seats), story, now()) : { reason: 'invalid', side: null };
+    }
+
+    /** Sends `trade.state` to both traders. */
+    private sendTradeState(trade: OpenTrade) {
+      const seats = this.tradeSeats(trade);
+      if (!seats) return;
+      const parties = this.traders(seats);
+      const refusal = tradeRefusal(trade, parties, story, now());
+      trade.sessions.forEach((sessionId, side) => this.clients.get(sessionId)?.send(SERVER_MESSAGES.tradeState, tradeState(trade, side === 0 ? 0 : 1, parties, refusal)));
+    }
+
+    /**
+     * Both confirmed: checks both trays against both players' progress again and swaps everything at
+     * once (core `applyTrade`), or goes back to picking when that is refused now. Both saves and the
+     * trade's row are written in one transaction, and only once it has committed do the seats take
+     * their new progress, so a failed write changes nothing in memory or on disk.
+     */
+    private swap(trade: OpenTrade) {
+      const seats = this.tradeSeats(trade);
+      if (!seats) return;
+      const [a, b] = seats;
+      // Half a trade must never be saved: a save that cannot be written, or a profile deleted from admin.ts meanwhile, fails it.
+      if (!a.canSave || !b.canSave || !profiles.get(a.playerId) || !profiles.get(b.playerId)) {
+        this.endTrade(trade, 'failed');
+        return;
+      }
+      const [traderA, traderB] = this.traders(seats);
+      const swapped = applyTrade(traderA, traderB, trade.offers[0], trade.offers[1], story);
+      if (!swapped.ok) {
+        log.info('trade refused at the swap', { roomId: this.roomId, trade: trade.id, reason: swapped.refusal.reason, side: swapped.refusal.side });
+        backToPick(trade, now());
+        this.sendTradeState(trade);
+        return;
+      }
+      const at = now();
+      try {
+        trades.commit({ at, players: trade.players, gave: swapped.gave }, [this.saveFileOf(a, swapped.a), this.saveFileOf(b, swapped.b)]);
+      } catch (error) {
+        log.warn('trade not saved', { roomId: this.roomId, trade: trade.id, playerId: a.playerId, to: b.playerId, ...errorOf(error) });
+        this.endTrade(trade, 'failed');
+        return;
+      }
+      this.closeTrade(trade);
+      const after = [swapped.a, swapped.b] as const;
+      seats.forEach((seat, index) => {
+        const side: TradeSide = index === 0 ? 0 : 1;
+        const sessionId = trade.sessions[side];
+        const got = swapped.gave[otherSide(side)];
+        const befriended = newlyBefriended(seat.progress, got);
+        seat.progress = after[side];
+        // The transaction saved the seat as it stands, position and settings too.
+        seat.dirty = false;
+        seat.savedAt = at;
+        this.clients.get(sessionId)?.send(SERVER_MESSAGES.tradeDone, { gave: swapped.gave[side], got } satisfies TradeDoneMessage);
+        if (!this.applyStory(sessionId, seat, countEvents(seat.progress, befriended, story))) this.clients.get(sessionId)?.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
+      });
+      log.info('trade swapped', { roomId: this.roomId, trade: trade.id, playerId: a.playerId, to: b.playerId, slots: [swapped.gave[0].length, swapped.gave[1].length] });
+    }
+
+    /** Ends a seat's open trade, if it has one, with nothing swapped. */
+    private endTradeOf(seat: Seat, reason: TradeEndReason) {
+      if (seat.trade) this.endTrade(seat.trade, reason);
+    }
+
+    /** Ends an open trade with nothing swapped and tells both traders why. */
+    private endTrade(trade: OpenTrade, reason: TradeEndReason) {
+      this.closeTrade(trade);
+      for (const sessionId of trade.sessions) this.clients.get(sessionId)?.send(SERVER_MESSAGES.tradeEnded, { reason } satisfies TradeEndedMessage);
+      log.info('trade ended', { roomId: this.roomId, trade: trade.id, playerId: trade.players[0], to: trade.players[1], reason });
+    }
+
+    /** Takes an open trade off both traders' seats and couriers. */
+    private closeTrade(trade: OpenTrade) {
+      for (const sessionId of trade.sessions) {
+        const seat = this.seats.get(sessionId);
+        if (seat?.trade === trade) seat.trade = null;
+        const player = this.state.players.get(sessionId);
+        if (player) player.trading = false;
+      }
+    }
+
+    /**
+     * Each tick: a trade ask left unanswered for `TRADE_ANSWER_MS` declines by itself, and one whose
+     * players can no longer trade ends. An open trade ends when a trader is away or gone, out of
+     * reach, or nothing changed for `TRADE_IDLE_MS`.
+     */
+    private checkTrades(at: number) {
+      for (const ask of this.tradeAsks.expired(at)) this.closeTradeAsk(ask, 'timedOut');
+      for (const ask of this.tradeAsks.all()) {
+        const from = this.seats.get(ask.from);
+        const to = this.seats.get(ask.to);
+        if (!from || !to || this.tradeBusy(from) !== null || this.tradeBusy(to) !== null) this.closeTradeAsk(ask, 'gone');
+      }
+      const open = new Set([...this.seats.values()].flatMap((seat) => (seat.trade ? [seat.trade] : [])));
+      for (const trade of open) {
+        const why = this.tradeEnd(trade, at);
+        if (why !== null) this.endTrade(trade, why);
+      }
+    }
+
+    /** Why an open trade must end now, or null. A battle or talk is refused while trading; should one start anyway, the trade ends. */
+    private tradeEnd(trade: OpenTrade, at: number): TradeEndReason | null {
+      const seats = this.tradeSeats(trade);
+      if (!seats || seats.some((seat) => seat.reconnection || seat.closing || seat.replaced)) return 'left';
+      if (seats.some(fighting)) return 'battle';
+      if (seats.some((seat) => seat.talk)) return 'talk';
+      if (!inTradeReach(seats[0].walker, seats[1].walker)) return 'tooFar';
+      return at - trade.changedAt >= TRADE_IDLE_MS ? 'idle' : null;
+    }
+
+    /** `say`: shows the emote or phrase `id` over the player's courier for everyone, at most once every `BUBBLE_GAP_MS`. */
+    private say(client: Client, id: string) {
+      const seat = this.seats.get(client.sessionId);
+      if (!seat || seat.replaced || seat.closing || !this.bubbleLimit.take(client.sessionId, now())) return;
+      if (fighting(seat)) this.refuse(client, CLIENT_MESSAGES.say, 'inBattle');
+      else if (!isBubbleId(world.together, id)) this.refuse(client, CLIENT_MESSAGES.say, 'invalid');
+      else this.showBubble(client.sessionId, seat, id);
+    }
+
+    /** Shows the bubble `id` over the seat's courier for `BUBBLE_MS`, replacing any before, or takes it off with null. */
+    private showBubble(sessionId: string, seat: Seat, id: string | null) {
+      seat.bubbleUntil = id === null ? null : now() + BUBBLE_MS;
+      const player = this.state.players.get(sessionId);
+      if (!player) return;
+      player.bubble = id ?? '';
+      if (id !== null) player.bubbleCount = (player.bubbleCount + 1) % 65_536;
+    }
     private talkStart(client: Client, npc: string) {
       const seat = this.requestingSeat(client);
       if (!seat) return;
-      // A gather or cook under way keeps the player busy as a talk does.
-      const refusal = talkStartRefusal(npc, seat.walker, { battle: fighting(seat), offer: seat.offer !== null, talking: seat.talk !== null || seat.skills.attempt !== null }, map, story);
+      // A gather or cook under way, or an open trade, keeps the player busy as a talk does.
+      const refusal = talkStartRefusal(npc, seat.walker, { battle: fighting(seat), offer: seat.offer !== null, talking: seat.talk !== null || seat.skills.attempt !== null || seat.trade !== null }, map, story);
       if (refusal) {
         this.refuse(client, CLIENT_MESSAGES.talkStart, refusal);
         return;
@@ -1534,7 +1911,7 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
         },
         get busy() {
           if (fighting(seat)) return 'inBattle';
-          return seat.talk || seat.offer || seat.skills.attempt ? 'notNow' : null;
+          return seat.talk || seat.offer || seat.skills.attempt || seat.trade ? 'notNow' : null;
         },
         get now() {
           return now();
@@ -1626,13 +2003,18 @@ export function worldRoom({ log, world, profiles, progress, now, seed = cryptoSe
       if (!seat.replaced) this.save(seat);
     }
 
+    /** The save of a seat as it stands, with `held` as its creatures, items and story. */
+    private saveFileOf(seat: Seat, held: Progress = seat.progress): SaveFile {
+      const { x, y, facing } = seat.walker;
+      return createSave({ name: seat.name, language: seat.language, createdAt: seat.createdAt, position: { map: map.id, x, y, facing }, settings: seat.settings, ...held });
+    }
+
     private save(seat: Seat) {
       if (!seat.canSave || !seat.dirty) return;
       // Deleted from another process: there is no profile left to save for.
       if (!profiles.get(seat.playerId)) return;
-      const { x, y, facing } = seat.walker;
       try {
-        progress.save(seat.playerId, createSave({ name: seat.name, language: seat.language, createdAt: seat.createdAt, position: { map: map.id, x, y, facing }, settings: seat.settings, ...seat.progress }));
+        progress.save(seat.playerId, this.saveFileOf(seat));
         seat.dirty = false;
         seat.savedAt = now();
       } catch (error) {
@@ -1652,4 +2034,10 @@ function errorOf(error: unknown): { error: string; message: string } {
 /** Sends each message, in order, to a client that may have gone. */
 function sendAll(client: Client | undefined, messages: readonly Outgoing[]) {
   for (const { type, message } of messages) client?.send(type, message);
+}
+
+/** The quest events a trade counts for the player who got `got`: each species they had not befriended before. */
+function newlyBefriended(before: Progress, got: readonly TradeSlotView[]): QuestEvent[] {
+  const species = new Set(got.flatMap((slot) => ('creature' in slot && !before.befriended.includes(slot.creature.species) ? [slot.creature.species] : [])));
+  return [...species].map((each) => ({ kind: 'befriended', species: each }));
 }

@@ -847,6 +847,29 @@ hands or nothing does.
 `progress` and any `quest.changed` (a befriended species counts for quests), to each player. A
 player who drops or leaves ends the trade as `left` for the other.
 
+**On the server** (`apps/server/src/trades.ts`, `world-room.ts`). Asks wait on a desk shared in
+shape with duel asks (`asks.ts`), and a duel ask and a trade ask of the same player wait on each
+other. A player whose save cannot be written (a newer save version than the server's) cannot trade.
+While a trade is open the player is busy, as in a talk: nobody can ask them to duel or trade, wild
+creatures do not appear, and `team.reorder`, `storage.swap`, `starter.choose`, `loadout.set`,
+`move.choose`, `talk.start`, `gather.start`, `cook.start`, the job board and battle starts are
+refused `notNow` (`inBattle` in a fight), so the places in the trays never move. Should a battle
+start anyway (a test's practice fight), the trade ends as `battle`. Each tick ends a trade whose
+players are more than `TRADE_REACH` apart (`tooFar`), away or gone (`left`), or untouched for
+`TRADE_IDLE_MS` (`idle`). A trader may still walk: should a shrine heal their team or a reached mark
+finish a quest step, the trade goes back to picking with a fresh `trade.state`, so both agree to
+the trays as they are now. An offer that no longer fits its player is taken out of the tray, back
+to picking, before the next `trade.state`.
+
+At the swap the server checks both trays against both players' progress in memory again (core
+`applyTrade`). It writes both saves and one row in the `trades` table in one SQLite transaction
+(`trade-store.ts`), and only once that has committed do both players take their new progress, so a
+failed write changes nothing in memory or on disk and ends the trade as `failed` for both. A
+profile deleted meanwhile (`scripts/admin.sh`, another process) also fails it. The row keeps the
+time, both profile ids and what each gave (species and level, or item and count, never a name);
+deleting a profile leaves its trades with no id, and only the newest 500 are kept.
+`scripts/admin.sh trades [n]` prints them (`docs/deploy.md`).
+
 ### Phrases and emotes
 
 `content/together.json` lists the emotes (`{ id, picture, name, motion }`, `motion` `hop`, `wiggle`
@@ -856,9 +879,10 @@ phrases are voiced in the narrator's voice (`together.json <id> text` in the voi
 
 | Type | Direction | Payload | Effect |
 | --- | --- | --- | --- |
-| `say` | client to server | `{ id }`: a content id | Shows the emote or phrase over your courier: sets your `bubble` to the id and adds one to `bubbleCount`, then clears `bubble` after `BUBBLE_MS` (3 s). A new one replaces it. At most one every `BUBBLE_GAP_MS` (1.5 s): extras are dropped without an answer. An id `together.json` does not have (core `isBubbleId`) is refused `invalid` |
+| `say` | client to server | `{ id }`: a content id | Shows the emote or phrase over your courier: sets your `bubble` to the id and adds one to `bubbleCount`, then clears `bubble` after `BUBBLE_MS` (3 s). A new one replaces it. At most one every `BUBBLE_GAP_MS` (1.5 s), counted apart from the room's other requests: extras are dropped without an answer. Refused `inBattle` while you fight, and `invalid` for an id `together.json` does not have (core `isBubbleId`). Allowed while trading |
 
 `bubbleCount` changes with every bubble, so a page shows the same emote twice in a row again.
+
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every

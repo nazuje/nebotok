@@ -40,18 +40,29 @@ export function migrate(db: DatabaseSync, migrations: readonly Migration[]): { r
   const to = migrations.length;
   if (from > to) throw new Error(`the database is at schema version ${from}, newer than this server knows (${to})`);
   if (from === to) return { from, to };
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  inTransaction(db, () => {
     for (const migration of migrations.slice(from)) {
       db.exec(migration.sql);
       db.exec(`PRAGMA user_version = ${migration.version}`);
     }
+  });
+  return { from, to };
+}
+
+/**
+ * Runs `run` in one `BEGIN IMMEDIATE` transaction, which takes the write lock at once: everything it
+ * writes lands together, or, when it throws, none of it does and the error goes on.
+ */
+export function inTransaction<T>(db: DatabaseSync, run: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = run();
     db.exec('COMMIT');
+    return result;
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
   }
-  return { from, to };
 }
 
 /**

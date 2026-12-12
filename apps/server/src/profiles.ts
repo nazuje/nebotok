@@ -12,6 +12,7 @@ import {
   type ProfileError,
   type ProfileSummary,
 } from '@nebotok/core';
+import { inTransaction } from './db.ts';
 import type { Log } from './log.ts';
 import { hashPin, verifyPin } from './pin.ts';
 
@@ -114,18 +115,6 @@ export function createProfileStore({ db, now, avatars, log }: { db: DatabaseSync
   const row = (id: number) => sql.byId.get(id) as Row | undefined;
   const signedOut = (playerId: number) => events.emit('signedOut', playerId);
 
-  function inTransaction<T>(run: () => T): T {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      const result = run();
-      db.exec('COMMIT');
-      return result;
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
-  }
-
   /** The live session a token names, by the hash the database keeps. */
   function liveSession(token: unknown): { playerId: number; hash: Buffer } | null {
     if (typeof token !== 'string' || token.length === 0 || token.length > MAX_TOKEN_LENGTH) return null;
@@ -139,7 +128,7 @@ export function createProfileStore({ db, now, avatars, log }: { db: DatabaseSync
     const token = randomBytes(TOKEN_BYTES).toString('base64url');
     const at = now();
     const expiresAt = at + SESSION_MS;
-    inTransaction(() => {
+    inTransaction(db, () => {
       sql.endSessions.run(playerId, at);
       sql.startSession.run(tokenHash(token), playerId, expiresAt, at);
     });
@@ -248,7 +237,7 @@ export function createProfileStore({ db, now, avatars, log }: { db: DatabaseSync
       const secret = await hashPin(pin);
       // Checked again inside the write: while the PIN was hashed, the session may have ended or
       // another request may have set a PIN first.
-      const added = inTransaction((): Result<Row> => {
+      const added = inTransaction(db, (): Result<Row> => {
         const current = row(session.playerId);
         if (!current || sql.session.get(session.hash, now()) === undefined) return fail('signedOut');
         if (current.pin_hash !== null) return fail('hasPin');
