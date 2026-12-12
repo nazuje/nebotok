@@ -856,8 +856,10 @@ creatures do not appear, and `team.reorder`, `storage.swap`, `starter.choose`, `
 refused `notNow` (`inBattle` in a fight), so the places in the trays never move. Should a battle
 start anyway (a test's practice fight), the trade ends as `battle`. Each tick ends a trade whose
 players are more than `TRADE_REACH` apart (`tooFar`), away or gone (`left`), or untouched for
-`TRADE_IDLE_MS` (`idle`). An offer that no longer fits its player is taken out of the tray, back to
-picking, before the next `trade.state`.
+`TRADE_IDLE_MS` (`idle`). A trader may still walk: should a shrine heal their team or a reached mark
+finish a quest step, the trade goes back to picking with a fresh `trade.state`, so both agree to
+the trays as they are now. An offer that no longer fits its player is taken out of the tray, back
+to picking, before the next `trade.state`.
 
 At the swap the server checks both trays against both players' progress in memory again (core
 `applyTrade`). It writes both saves and one row in the `trades` table in one SQLite transaction

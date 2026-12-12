@@ -1,5 +1,6 @@
 import {
   BUBBLE_GAP_MS,
+  DIRECTIONS,
   PROTOCOL_VERSION,
   BUBBLE_MS,
   TRADE_ANSWER_MS,
@@ -9,6 +10,7 @@ import {
   isWalkable,
   newCreature,
   shrineAt,
+  stepFrom,
   type CreatureInstance,
   type Point,
   type Progress,
@@ -309,6 +311,26 @@ describe('an open trade', () => {
     expect(server.stored(answerer.id)?.team).toHaveLength(1);
     expect(tradeRows()).toBe(0);
     expect(logged('trade refused at the swap')).toHaveLength(1);
+  });
+
+  it('goes back to picking when a trader rests at a shrine on the swap screen, so both agree to the trays again', async () => {
+    const shrine = map().shrines['post-shrine']!;
+    const free = (tile: Point) => isWalkable(map(), tile) && encounterZoneAt(map(), tile) === null;
+    // A tile one step from a resting tile beside the shrine, out of its reach; both start there.
+    const [resting, start] = DIRECTIONS.map((way) => stepFrom(shrine, way))
+      .filter(free)
+      .flatMap((tile) => DIRECTIONS.map((way) => [tile, stepFrom(tile, way)] as const))
+      .find(([, from]) => free(from) && shrineAt(map(), from) === null)!;
+    const asker = await trader('Test Asker', start, { team: [creature('glowbun', 6), { ...creature('puddlepip', 7), hp: 1 }] });
+    const answerer = await trader('Test Answerer', start, { team: [creature('pinwhirl', 8)] });
+    await open(asker, answerer);
+    await offer(asker, [{ creature: { from: 'team', index: 1 } }], asker, answerer);
+    await bothReady(asker, answerer);
+    asker.room.send('walk.to', resting);
+    const [mine, theirs] = await states(asker, answerer);
+    expect(mine).toMatchObject({ step: 'pick', mine: { ready: false, slots: [{ creature: { species: 'puddlepip' } }] }, theirs: { ready: false } });
+    expect(theirs!.step).toBe('pick');
+    expect(asker.box.has('trade.ended')).toBe(false);
   });
 
   it('changes nothing, in memory or on disk, when the swap cannot be saved', async () => {
