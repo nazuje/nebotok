@@ -1,16 +1,20 @@
 {
   "kinds": {
     "quest": {
-      "stack": 1
+      "stack": 1,
+      "trade": false
     },
     "treat": {
-      "stack": 99
+      "stack": 99,
+      "trade": true
     },
     "ingredient": {
-      "stack": 99
+      "stack": 99,
+      "trade": true
     },
     "material": {
-      "stack": 99
+      "stack": 99,
+      "trade": true
     }
   },
   "order": [

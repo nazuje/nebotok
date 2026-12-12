@@ -1,0 +1,29 @@
+{
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "k": "#1b1b2f",
+    "w": "#ffffff",
+    "y": "#ffd94a"
+  },
+  "frames": {
+    "still": [
+      "..kkkkkkkkkkkk..",
+      ".kwwwwwwwwwwwwk.",
+      "kwwwwwkkkkwwwwwk",
+      "kwwwwkyyyykwwwwk",
+      "kwwwkykyykykwwwk",
+      "kwwwkyyyyyykwwwk",
+      "kwwwkkyyyykkwwwk",
+      "kwwwkykkkkykwwwk",
+      "kwwwwkyyyykwwwwk",
+      "kwwwwwkkkkwwwwwk",
+      ".kwwwwwwwwwwwwk.",
+      "..kkwwkkkkkkkk..",
+      "...kwk..........",
+      "..kwk...........",
+      "...k............",
+      "................"
+    ]
+  }
+}

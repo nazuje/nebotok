@@ -149,7 +149,7 @@ export type MoveOffer = { readonly offer: number; readonly index: number; readon
 export type BefriendResult = { readonly battle: string; readonly species: string; readonly placedIn: 'team' | 'storage' };
 
 /** Why the server did not do what a client asked. */
-export const REFUSAL_REASONS = ['notInBattle', 'inBattle', 'notNow', 'noItem', 'notAtShrine', 'full', 'invalid', 'tooFar', 'notTalking', 'resting', 'needsLevel', 'bagFull'] as const;
+export const REFUSAL_REASONS = ['notInBattle', 'inBattle', 'notNow', 'noItem', 'notAtShrine', 'full', 'invalid', 'tooFar', 'notTalking', 'resting', 'needsLevel', 'bagFull', 'noStanding'] as const;
 export type RefusalReason = (typeof REFUSAL_REASONS)[number];
 
 /** `refused`: a request from this list was not done; `request` is its message type. */

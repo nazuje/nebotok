@@ -17,7 +17,7 @@ content follows the `add-content` skill.
 
 Every dialogue `say` and choice, every quest `name`, `summary` and step `hint`, every
 move `name` in `creatures/moves.json`, every job template's `say` in `jobs.json` (at each count
-the board can ask for), and the few `strings.json` lines the game reads aloud
+the board can ask for), every phrase's `text` in `together.json`, and the few `strings.json` lines the game reads aloud
 (`SPOKEN_STRINGS` in `scripts/voice/lines.mjs`, such as `duel.asked`) has a computer-voice clip
 in each language, named by a hash of its exact text. After changing any of them,
 run `npm run voice` on a Mac (`scripts/voice/README.md`) and commit the clips with the manifest;
@@ -55,6 +55,14 @@ Two kinds of sound are made by code from content rather than played as they are:
 
 Keep effects short and soft: they repeat all through play. There is no way to hear a sound in a
 check; a person listens on a real device.
+
+## Phrases and emotes
+
+`together.json` holds the speech-bubble grid (schema: `packages/core/src/together-content.ts`):
+`emotes` (`id`, a picture-kit `picture`, a `name` read from the grid and a `motion` of the
+courier, `hop`, `wiggle` or `none`) and `phrases` (`id`, `picture` and a short `text`, at most
+24 characters, that fits a bubble), up to 12 of each, every id once across both. Phrases have
+voice clips in the narrator's voice, so run `npm run voice` after changing one.
 
 ## Maps
 
@@ -253,7 +261,8 @@ real story later replaces it, resetting each player's quests (`docs/protocol.md`
   `{ "weather" }`, `{ "spot" }`, `{ "station" }` or `{ "picture" }` from the picture kit.
 - `story.json`: the `chapters` in order, each listing its quests (each quest in one chapter) and
   an optional closing flag `endsWith`, and every story `flags` id with what it means.
-- `inventory.json`: how many of one item fit in the bag, by kind (`stack`), and the order of the bag
+- `inventory.json`: how many of one item fit in the bag, by kind (`stack`), whether items of that
+  kind can be traded (`trade`, false unless set; never for `quest`), and the order of the bag
   screen's sections. Items are never discarded.
 - `trainers.json`: characters who fight a best of 3 (`docs/arena.md`, "Trainers"): the `npc`,
   three `creatures` (species, level and a `loadout` of moves learned by then), the `mind`

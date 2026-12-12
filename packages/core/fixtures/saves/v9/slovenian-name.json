@@ -1,0 +1,101 @@
+{
+  "v": 9,
+  "data": {
+    "name": "Bučka Žličnik",
+    "language": "sl",
+    "createdAt": "2026-12-11T08:15:00.000Z",
+    "position": {
+      "map": "post-island",
+      "x": 20,
+      "y": 17,
+      "facing": "down"
+    },
+    "inventory": [
+      {
+        "item": "plain-treat",
+        "count": 3
+      }
+    ],
+    "lastShrine": null,
+    "story": {
+      "active": [],
+      "done": [],
+      "flags": []
+    },
+    "skills": [],
+    "jobs": null,
+    "team": [
+      {
+        "species": "puddlepip",
+        "level": 13,
+        "xp": 12,
+        "hp": 42,
+        "moves": [
+          "drip-drop",
+          "rain-tap",
+          "gale-tap",
+          "rain-call"
+        ],
+        "nickname": "Žabica",
+        "loadout": [
+          "rain-tap",
+          null,
+          "rain-call"
+        ]
+      },
+      {
+        "species": "boltkit",
+        "level": 7,
+        "xp": 3,
+        "hp": 25,
+        "moves": [
+          "storm-tap",
+          "cloud-clap",
+          "bloom-tap",
+          "storm-call"
+        ],
+        "nickname": "Šiška",
+        "loadout": [
+          "static-zap",
+          "cloud-clap",
+          null
+        ]
+      },
+      {
+        "species": "snowsnoot",
+        "level": 3,
+        "xp": 0,
+        "hp": 17,
+        "moves": [
+          "snow-puff",
+          "icicle-poke",
+          "rain-tap",
+          "frost-call"
+        ],
+        "loadout": [
+          "snow-puff",
+          null,
+          null
+        ],
+        "firstFriend": "Čmrljček Šumež",
+        "nickname": "Ščepec"
+      }
+    ],
+    "storage": [],
+    "seen": [
+      "puddlepip",
+      "boltkit",
+      "snowsnoot"
+    ],
+    "befriended": [
+      "puddlepip",
+      "boltkit",
+      "snowsnoot"
+    ],
+    "settings": {
+      "readToMe": true,
+      "turtle": false,
+      "sounds": false
+    }
+  }
+}

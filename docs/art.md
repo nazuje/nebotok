@@ -114,6 +114,10 @@ A **PNG sprite** is real art; see "How real art replaces a placeholder" below.
   decline are the check and the cross. Shapes are drawn in grey in the tint keys `l`, `b` and `d`
   (light, main, dark), which `abilityIcon(moveId, sizePx)` swaps for the move's type `colours` in
   `content/creatures/weather.json`, with the kind's mark in the corner.
+- **Together pictures** (docs/design.md, "Together"): trade (two swapping parcels), ready (a
+  green tick in a circle) and gift (a wrapped present); the swap screen uses the arena's swap. Each
+  emote of `content/together.json` has an `emote-<id>` picture, and each phrase a
+  `phrase-<id>` picture: a white speech bubble with a small sign inside.
 - **Spots and stations** stand on their map tile like a character. A spot shows `ready`, or
   `resting` while it rests for this player (a bare bush, still water). The `actions` animation of
   a skill plays beside the courier of anyone doing it, so courier sprites need no gathering

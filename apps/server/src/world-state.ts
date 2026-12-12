@@ -26,6 +26,12 @@ export const Player = schema(
     talking: t.boolean().default(false),
     /** `''`, or the skill the player is doing (`foraging`, `fishing`, `cooking`), for the pose others see. Everything else about it goes only to them. */
     skill: t.string().default(''),
+    /** True while the player has a trade open. What is in the trays goes only to the two traders, as messages. */
+    trading: t.boolean().default(false),
+    /** `''`, or the id of the emote or phrase (content/together.json) shown above the player's courier for `BUBBLE_MS`. */
+    bubble: t.string().default(''),
+    /** Counts every bubble the player shows (wrapping at 65,535), so the same bubble twice shows again. */
+    bubbleCount: t.uint16().default(0),
   },
   'Player',
 );

@@ -25,6 +25,7 @@ export const REFUSAL_PICTURES: Readonly<Record<RefusalReason, string>> = {
   resting: spriteFor.picture('clock'),
   needsLevel: spriteFor.picture('lock'),
   bagFull: spriteFor.picture('bag-full'),
+  noStanding: spriteFor.picture('heart'),
 };
 
 /** The other short messages and their pictures. */
