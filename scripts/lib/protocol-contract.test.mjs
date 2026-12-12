@@ -37,6 +37,13 @@ const CLIENT_SCHEMAS = {
   DuelAnswerMessage: core.DuelAnswerMessage,
   DuelCancelMessage: core.DuelCancelMessage,
   DuelWatchMessage: core.DuelWatchMessage,
+  TradeAskMessage: core.TradeAskMessage,
+  TradeAnswerMessage: core.TradeAnswerMessage,
+  TradeCancelMessage: core.TradeCancelMessage,
+  TradeOfferMessage: core.TradeOfferMessage,
+  TradeReadyMessage: core.TradeReadyMessage,
+  TradeConfirmMessage: core.TradeConfirmMessage,
+  SayMessage: core.SayMessage,
 };
 
 // Who may ask whom for a duel, and how long an ask and a decline last: a client that offers asks
@@ -49,6 +56,22 @@ const DUEL_RULES = {
   DUEL_WATCHERS: core.DUEL_WATCHERS,
   DUEL_GIVE_UP_MS: core.DUEL_GIVE_UP_MS,
   DUEL_TROPHY_MS: core.DUEL_TROPHY_MS,
+};
+
+// Who may ask whom for a trade, how long an ask, a decline and a quiet trade last, what a tray holds,
+// how a trade ends or is blocked, and how long and how often a bubble shows: a client that offers
+// what the server refuses, or shows a bubble longer, gets in the way.
+const TOGETHER_RULES = {
+  TRADE_SLOTS: core.TRADE_SLOTS,
+  TRADE_REACH: core.TRADE_REACH,
+  TRADE_ANSWER_MS: core.TRADE_ANSWER_MS,
+  TRADE_PAUSE_MS: core.TRADE_PAUSE_MS,
+  TRADE_IDLE_MS: core.TRADE_IDLE_MS,
+  TRADE_STEPS: core.TRADE_STEPS,
+  TRADE_REFUSALS: core.TRADE_REFUSALS,
+  TRADE_END_REASONS: core.TRADE_END_REASONS,
+  BUBBLE_MS: core.BUBBLE_MS,
+  BUBBLE_GAP_MS: core.BUBBLE_GAP_MS,
 };
 
 // The timing rules a skill attempt is judged by: a client that times its taps differently is judged wrong.
@@ -75,6 +98,7 @@ const contract = {
   schemas: Object.fromEntries(Object.entries(CLIENT_SCHEMAS).map(([name, schema]) => [name, z.toJSONSchema(schema)])),
   attempts: ATTEMPT_RULES,
   duels: DUEL_RULES,
+  together: TOGETHER_RULES,
   // The fields of `welcome`, which the page reads before anything else.
   welcome: Object.keys(core.welcome({ name: 'sky' }, 1)).toSorted(),
   server: { STARTER_NEEDS_TALK, SKILLS_NEED_STARTER },

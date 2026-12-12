@@ -3,9 +3,10 @@ import { ContentId, LanguageSchema } from './content.ts';
 import { DirectionSchema } from './grid.ts';
 import { defaultLoadout, type LoadoutContent } from './loadout.ts';
 import { MapId } from './map.ts';
+import { CourierName } from './profile.ts';
 
 /** The version `createSave` writes. Raise it only together with a migration from the version before. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 /** How many creatures a player's storage holds, besides the team of up to 6. */
 export const STORAGE_LIMIT = 200;
@@ -172,7 +173,20 @@ const SettingsV8 = z.strictObject({ readToMe: z.boolean(), turtle: z.boolean(), 
 /** v8 adds the sounds setting. */
 const SaveDataV8 = z.strictObject({ ...SaveDataV7.shape, settings: SettingsV8 });
 
-export const CreatureInstance = CreatureV7;
+/**
+ * One creature a player owns, as v9 saves it: v7's, with its `firstFriend`, the name of the courier
+ * who gave it away the first time it was traded. It is set once and never changed (core `applyTrade`).
+ */
+const CreatureV9 = z.strictObject({ ...CreatureV7.shape, firstFriend: CourierName.optional() });
+
+/** v9 lets a creature remember its first friend. */
+const SaveDataV9 = z.strictObject({
+  ...SaveDataV8.shape,
+  team: z.array(CreatureV9).max(6),
+  storage: z.array(CreatureV9).max(STORAGE_LIMIT),
+});
+
+export const CreatureInstance = CreatureV9;
 export type CreatureInstance = z.infer<typeof CreatureInstance>;
 export const Loadout = LoadoutV7;
 export type Loadout = z.infer<typeof Loadout>;
@@ -187,7 +201,7 @@ export const JobsProgress = JobsV5;
 export type JobsProgress = z.infer<typeof JobsProgress>;
 export const PlayerSettings = SettingsV8;
 export type PlayerSettings = z.infer<typeof PlayerSettings>;
-export const SaveData = SaveDataV8;
+export const SaveData = SaveDataV9;
 export type SaveData = z.infer<typeof SaveData>;
 export type SaveFile = { readonly v: typeof SAVE_VERSION; readonly data: SaveData };
 
@@ -201,6 +215,7 @@ export const SAVE_SCHEMAS: Readonly<Record<number, z.ZodType>> = {
   6: SaveDataV6,
   7: SaveDataV7,
   8: SaveDataV8,
+  9: SaveDataV9,
 };
 
 /** A migration reads the content it needs, such as which moves suit which arena button, as an argument. */
@@ -230,6 +245,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
     const old = data as z.infer<typeof SaveDataV7>;
     return { ...old, settings: { ...old.settings, sounds: true } };
   },
+  // No creature has been traded yet, so none has a first friend: a v8 save is a v9 save as it is.
+  8: (data) => data as z.infer<typeof SaveDataV8>,
 };
 
 /** A new player's settings: nothing is read aloud unless they ask, fights are not made easier, and game sounds are on. */

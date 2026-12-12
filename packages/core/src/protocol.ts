@@ -25,8 +25,12 @@ import type { PlayerSettings } from './save.ts';
  * state, giving up a duel with `leave` (`DUEL_GIVE_UP_MS`), and `duelling`, `watching` and `trophy`
  * on each player.
  * 16: the sounds setting: `settings.sounds` and `sounds` in `settings`.
+ * 17: trading, phrases and emotes: `trade.ask`, `trade.answer`, `trade.cancel`, `trade.offer`,
+ * `trade.ready`, `trade.confirm` and `say`; `trade.asked`, `trade.answered`, `trade.state`,
+ * `trade.done` and `trade.ended`; their rules (`TRADE_*`, `BUBBLE_*`); the refusal `noStanding`;
+ * and `trading`, `bubble` and `bubbleCount` on each player.
  */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 /**
  * The client-server contract each protocol version stands for, as hashed by
@@ -44,6 +48,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   14: '1e9eadd51b162d',
   15: '0beb26a352577f',
   16: '1a61c246104a08',
+  17: '0c016f839672f9',
 };
 
 export type WorldInfo = {
@@ -81,7 +86,7 @@ export function isCompatibleProtocol(clientProtocol: number): boolean {
   return clientProtocol === PROTOCOL_VERSION;
 }
 
-/** Messages a client sends to the world room, by type. See docs/protocol.md; the payload schemas are in messages.ts (battle and team), story-messages.ts (talking), skill-messages.ts (skills and jobs) and duel-messages.ts (duels). */
+/** Messages a client sends to the world room, by type. See docs/protocol.md; the payload schemas are in messages.ts (battle and team), story-messages.ts (talking), skill-messages.ts (skills and jobs), duel-messages.ts (duels), trade-messages.ts (trades) and together-messages.ts (bubbles). */
 export const CLIENT_MESSAGES = {
   ping: 'ping',
   walkTo: 'walk.to',
@@ -111,6 +116,13 @@ export const CLIENT_MESSAGES = {
   duelAnswer: 'duel.answer',
   duelCancel: 'duel.cancel',
   duelWatch: 'duel.watch',
+  tradeAsk: 'trade.ask',
+  tradeAnswer: 'trade.answer',
+  tradeCancel: 'trade.cancel',
+  tradeOffer: 'trade.offer',
+  tradeReady: 'trade.ready',
+  tradeConfirm: 'trade.confirm',
+  say: 'say',
 } as const;
 
 /** Messages the world room sends to a client, by type. Each goes only to the player it is about. */
@@ -141,6 +153,11 @@ export const SERVER_MESSAGES = {
   arenaResult: 'arena.result',
   duelAsked: 'duel.asked',
   duelAnswered: 'duel.answered',
+  tradeAsked: 'trade.asked',
+  tradeAnswered: 'trade.answered',
+  tradeState: 'trade.state',
+  tradeDone: 'trade.done',
+  tradeEnded: 'trade.ended',
 } as const;
 
 /** Messages the arena room sends to its players. Its input stream is `ARENA_INPUT_FIELDS` and `arena.pick` is in `ARENA_CLIENT_MESSAGES` (arena-messages.ts). */

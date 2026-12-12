@@ -3,8 +3,9 @@
 How the browser talks to the server: an HTTP API for profiles and sessions, then one Colyseus room,
 `world`, for the shared island, and one `arena` room per real-time fight (see "Arena fights"). The shapes live in `packages/core` (`src/protocol.ts`,
 `src/profile.ts`, `src/messages.ts` for battles and teams, `src/story-messages.ts` for talks and
-`src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels), so client and server import the
-same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **16**),
+`src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels, `src/trade-messages.ts` for trades and
+`src/together-messages.ts` for phrases and emotes), so client and server import the
+same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **17**),
 including a change to what the server accepts or requires with the same messages: protocol 7 is
 protocol 6 with the starter only through a talk, protocol 8 adds skills and the job board,
 protocol 9 judges the tiny games exactly as they are drawn, protocol 10 adds the player's
@@ -14,10 +15,11 @@ and its messages, protocol 13 duels (`duel.*` and `arena` in `welcome`), protoco
 three for a best of 3 (`arena.pick` and the arena room's `picking` and `between` phases), and
 protocol 15 the duel island and watching (`duel.watch`, giving up, the duel marks on players and
 `watching` in `arena.started`), and protocol 16 the sounds setting (`settings.sounds` and `sounds` in
-`settings`).
+`settings`), and protocol 17 trading, phrases and emotes (`trade.*`, `say`, the refusal
+`noStanding`, and `trading`, `bubble` and `bubbleCount` on players; see "Trading, phrases and emotes").
 `scripts/lib/protocol-contract.test.mjs` hashes the message names, the client message schemas, the
 attempt timing constants, server switches such as `STARTER_NEEDS_TALK` and `SKILLS_NEED_STARTER`,
-and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
+the duel, trade and bubble rules, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
 
 Everything is same-origin: the page, the API, the maps and the WebSocket all come from the server
 that served the page. In development Vite proxies `/colyseus/*` to the server and strips the prefix,
@@ -113,6 +115,9 @@ Player
   duelling           boolean  true while the player fights a duel (with inBattle); others may watch
   watching           boolean  true while the player watches a duel, standing still
   trophy             boolean  true for 60 s after the player won a duel
+  trading            boolean  true while the player has a trade open (protocol 17)
+  bubble             string   '' or the emote or phrase id shown over the courier (protocol 17)
+  bubbleCount        uint16   one more for every bubble shown, wrapping, so a repeat shows again
 ```
 
 The key of `players` is the Colyseus `sessionId`; your own is `room.sessionId`. Nothing else about a
@@ -550,8 +555,8 @@ lead, corrections a second, the mean error and snaps, also in the test hook (`ar
   default, so a move forgotten in a turn battle can come back; `turtle` starts false. The save
   repair replaces a loadout move that is not learned, of the wrong kind or on a locked button with
   that default.
-- **v8** (#160): drops `moves`. Nothing else is lost, and learned moves are worked out from the
-  level, so moves forgotten with the old prompt come back.
+- **v8** (#202): only adds `settings.sounds` (see "Saves" below). Dropping `moves` (#160) is
+  still to come, and will take the next free version.
 
 ### Protocol versions
 
@@ -794,6 +799,66 @@ count is reached: its rewards go in at once, within stack limits, and the next j
 straight away. There is no accept, collect or swap step and no currency. Quest steps `gather`,
 `cook` and `finishJobs` count the same events.
 
+## Trading, phrases and emotes
+
+Since protocol 17. The payload schemas are in `packages/core/src/trade-messages.ts` and
+`together-messages.ts`, the rules in `trade.ts` (asks, offers and the swap, core `applyTrade`) and
+`together-content.ts` (the bubbles and `content/together.json`'s schema). The contract came first
+(#227); the server's trade desk and bubbles are #228, the trade screen #229 and the bubble button
+#230. The design is "Together" in `docs/design.md`.
+
+### Trading
+
+What is in the trays goes **only to the two traders**, as messages; the room state shows others
+just `trading` on both players. A player asks another within `TRADE_REACH` (4) tiles, either way
+and diagonally (core `inTradeReach`). Both must be free (not in a battle, talk, skill attempt, duel,
+another ask or another trade) and have a creature (core `canTrade`).
+
+Client to server:
+
+| Type | Payload | When | Effect |
+| --- | --- | --- | --- |
+| `trade.ask` | `{ to }`: the other player's key in `players` (1 to 32 characters) | Both free, within reach | Sends `trade.asked` to the other player. Refused `invalid` for yourself or a key nobody has, `inBattle` while you fight, `tooFar`, and `notNow` for anything else: either busy or without a creature, an ask of either waiting, or the same pair within 30 s (`TRADE_PAUSE_MS`) of a no, no answer or take-back, either way round |
+| `trade.answer` | `{ yes }` | A `trade.asked` waits for you | Yes opens the trade when both can still have it (else refused `notNow` and the ask ends): both get `trade.answered` with `yes` and a `trade.state`. No declines. No answer in 20 s (`TRADE_ANSWER_MS`) declines by itself. Refused `notNow` when no ask waits for you |
+| `trade.cancel` | `{}` | Your ask waits, or a trade is open | Takes the ask back (the pair then waits `TRADE_PAUSE_MS`, as after a no), or ends the open trade as `cancelled` with nothing swapped. Refused `notNow` when you have neither |
+| `trade.offer` | `{ slots }`: up to `TRADE_SLOTS` (3), each `{ creature: { from: 'team' \| 'storage', index } }` or `{ item, count }`, each creature place and item once | A trade is open, picking | Replaces everything in your tray, clears both ready marks and sends `trade.state` to both. Refused `invalid` when it does not fit you now (core `validOffer`: a place with no creature, more of an item than you carry, or an item whose kind `inventory.json` does not mark `trade`; quest items never), `notNow` with no trade open or on the "swap?" screen |
+| `trade.ready` | `{ ready }` | A trade is open, picking | Marks your tray ready or not. Refused `noStanding`, `full` or `bagFull` while `blocked` is about your side, and `notNow` while `blocked` is about theirs or both trays are empty. When both are ready the trade moves to the `confirm` step |
+| `trade.confirm` | `{}` | The `confirm` step | Your yes on the "swap?" screen. When both have confirmed, the server checks the trays against both players' progress again and swaps them all at once (core `applyTrade`), saves both players and sends `trade.done` then `progress` to each; if the swap is refused now, both go back to picking with a fresh `trade.state`. Refused `notNow` before the `confirm` step |
+
+Server to client:
+
+| Type | Payload | When |
+| --- | --- | --- |
+| `trade.asked` | `{ from }`: the asker's key in `players` | Someone asks you |
+| `trade.answered` | `{ yes }` | To both, once the ask is over: accepted (`trade.state` follows), declined, declined by itself, taken back, or ended because one of you left, started something else or could no longer trade |
+| `trade.state` | `TradeStateMessage`: `{ with, step, mine, theirs, blocked }`. `step` is `pick` or `confirm`; each tray is `{ slots, ready, confirmed }`, each slot a creature `{ species, level, nickname, firstFriend }` or `{ item, count }`, and `mine` also has `offer`, your slots as you sent them. `blocked` is null, or `{ reason, mine }` when the trays as they are would be refused: `empty`, `noStanding` (a team would have no creature that can still play), `full` (more creatures than team and storage hold) or `bagFull` (more of an item than its stack) | To both after the trade opens and after every change |
+| `trade.done` | `{ gave, got }`: the slots each way, each creature as the player who has it now holds it (with its first friend) | The swap happened; `progress` follows |
+| `trade.ended` | `{ reason }`: `cancelled`, `left` (the other player left, was replaced or the room closed), `tooFar`, `battle`, `talk`, `idle` (nothing changed for `TRADE_IDLE_MS`, 3 minutes) or `failed` (the server could not save the swap) | The open trade is over with nothing swapped |
+
+**The swap.** Both sides give before either receives, so a player can give their whole team for
+standing creatures and an item in both trays never overflows a stack on the way. A received
+creature keeps everything it had (level, XP, health, moves, loadout and nickname), goes onto the end
+of the team or else into storage, and marks its species seen and befriended. It remembers the
+courier who gave it away the first time as its `firstFriend`, and never another after that. A gift
+is a trade with one tray empty; two empty trays are never swapped. Either all of both trays change
+hands or nothing does.
+
+**Order.** On a yes: `trade.answered`, then `trade.state` to both. After a swap: `trade.done`, then
+`progress` and any `quest.changed` (a befriended species counts for quests), to each player. A
+player who drops or leaves ends the trade as `left` for the other.
+
+### Phrases and emotes
+
+`content/together.json` lists the emotes (`{ id, picture, name, motion }`, `motion` `hop`, `wiggle`
+or `none`) and phrases (`{ id, picture, text }`) of the speech-bubble grid, each id once across
+both. The server sends only the id, so each player reads and hears a phrase in their own language;
+phrases are voiced in the narrator's voice (`together.json <id> text` in the voice manifest).
+
+| Type | Direction | Payload | Effect |
+| --- | --- | --- | --- |
+| `say` | client to server | `{ id }`: a content id | Shows the emote or phrase over your courier: sets your `bubble` to the id and adds one to `bubbleCount`, then clears `bubble` after `BUBBLE_MS` (3 s). A new one replaces it. At most one every `BUBBLE_GAP_MS` (1.5 s): extras are dropped without an answer. An id `together.json` does not have (core `isBubbleId`) is refused `invalid` |
+
+`bubbleCount` changes with every bubble, so a page shows the same emote twice in a row again.
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every
@@ -833,7 +898,7 @@ before `welcome` does, and may already count a player who joined in between.
 
 ## Saves
 
-The server saves each player (save format v7, `packages/core/src/save.ts`) when they leave or
+The server saves each player (save format v9, `packages/core/src/save.ts`) when they leave or
 their seat expires, every 30 seconds for players who moved, when a battle starts, when they change
 a setting, and when it shuts down. A save holds the
 position and, since v3, the team (up to 6 creatures: species, level, xp, hp, one to four moves and
@@ -882,6 +947,10 @@ empty button (core `gainXp`).
 Since v8 `settings` also hold `sounds`, the player's sound effects and haptics. A v7 save gets
 `sounds: true`, as a new player does: effects are part of the game, and the speaker in the
 settings turns them off. "Read to me" stays off until asked.
+
+Since v9 a creature may also hold `firstFriend`, the name of the courier who gave it away in its
+first trade (1 to 16 characters, the rules of a profile name; see "Trading, phrases and emotes").
+A v8 save's creatures have none, and `sanitizeProgress` keeps it as it is.
 
 **The Slice B story is a placeholder.** When the real story replaces it, a new save version resets
 every player's `story` to empty, so everyone starts it from the beginning, and keeps their

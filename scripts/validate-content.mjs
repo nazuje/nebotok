@@ -12,7 +12,7 @@
 // items, npcs, story cues, spots, stations, skills, their games and maps need, and every weather type
 // the colours that tint its moves' pictures; each tileset image must be what `npm run tiles`
 // draws from its art, and each real-art PNG must be used and the right size. Every line players hear
-// (talk lines, choices and quest text) must have its voice clip, and no clip or manifest entry may be
+// (talk lines, choices, quest text and together.json's phrases) must have its voice clip, and no clip or manifest entry may be
 // left over (scripts/voice/clips.mjs; `npm run voice` makes them).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -111,7 +111,7 @@ const BATTLE_FILES = {
   arena: 'creatures/arena.json',
 };
 const WORLD_FILES = ['encounters.json', 'shrines.json', 'starters.json', 'creatures/renamed.json'];
-const STORY_FILES = ['npcs.json', 'quests.json', 'story.json', 'inventory.json', 'trainers.json'];
+const STORY_FILES = ['npcs.json', 'quests.json', 'story.json', 'inventory.json', 'trainers.json', 'together.json'];
 const SKILL_FILES = { skills: 'skills.json', spots: 'spots.json', recipes: 'recipes.json', stations: 'stations.json', jobs: 'jobs.json' };
 const missing = [...Object.values(BATTLE_FILES), ...WORLD_FILES].filter((file) => !all.includes(file));
 if (missing.length) fail('creatures/', missing.map((file) => `content/${file} is missing; the game needs it`));
@@ -163,7 +163,7 @@ function checkStory(battle, maps, encounters, shrines) {
   const storyWorld = { maps, zones: encounters.zones.map((zone) => zone.id), shrines: shrines.shrines.map((shrine) => shrine.id) };
   const mapProblems = storyMapProblems(loadStoryContent(storyFiles, battle), storyWorld);
   if (mapProblems.length) fail('story', mapProblems);
-  checkVoice({ ...storyFiles, moves: parsed.get(BATTLE_FILES.moves), strings: parsed.get('strings.json') });
+  checkVoice({ ...storyFiles, moves: parsed.get(BATTLE_FILES.moves), strings: parsed.get('strings.json'), together: parsed.get('together.json') });
 }
 
 function checkVoice(storyFiles) {

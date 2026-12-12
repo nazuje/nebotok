@@ -20,12 +20,11 @@ export function nameKey(name: string): string {
   return normalizeName(name).toLowerCase();
 }
 
-/** 1 to 16 letters (English and Slovenian, with č, š, ž, ć, đ) and single spaces, after normalizing. */
-export const ProfileName = z
-  .string()
-  .max(64)
-  .transform(normalizeName)
-  .pipe(z.string().min(1).max(PROFILE_NAME_MAX).regex(NAME_SHAPE));
+/** A courier's name as it is stored and shown: 1 to 16 letters (English and Slovenian, with č, š, ž, ć, đ) and single spaces. */
+export const CourierName = z.string().min(1).max(PROFILE_NAME_MAX).regex(NAME_SHAPE);
+
+/** A name as a player types it: normalized, then a `CourierName`. */
+export const ProfileName = z.string().max(64).transform(normalizeName).pipe(CourierName);
 
 export const Pin = z.string().regex(/^\d{4}$/);
 

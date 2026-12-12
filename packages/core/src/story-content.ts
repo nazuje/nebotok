@@ -394,8 +394,11 @@ export type Trainer = z.infer<typeof Trainer>;
 export const TrainersFile = z.strictObject({ trainers: z.array(Trainer).max(50) }).superRefine(({ trainers }, ctx) => noRepeatedIds(trainers, 'trainers', ctx));
 export type TrainersFile = z.infer<typeof TrainersFile>;
 
-/** How many of one item fit in a stack of the bag; extra is not taken. The save allows 999 at most. */
-const KindRule = z.strictObject({ stack: z.number().int().min(1).max(999) });
+/**
+ * How many of one item fit in a stack of the bag (extra is not taken; the save allows 999 at most),
+ * and whether players may trade items of the kind (core `isTradeable`). Without `trade`, they may not.
+ */
+const KindRule = z.strictObject({ stack: z.number().int().min(1).max(999), trade: z.boolean().default(false) });
 
 /** The bag's rules for each item kind (ITEM_KINDS in content.ts), and the order its sections show in. */
 export const InventoryFile = z
@@ -403,5 +406,6 @@ export const InventoryFile = z
     kinds: z.strictObject({ quest: KindRule, treat: KindRule, ingredient: KindRule, material: KindRule }),
     order: z.array(z.enum(ITEM_KINDS)).length(ITEM_KINDS.length),
   })
-  .refine(({ order }) => new Set(order).size === order.length, 'order lists each kind once');
+  .refine(({ order }) => new Set(order).size === order.length, 'order lists each kind once')
+  .refine(({ kinds }) => !kinds.quest.trade, { message: 'quest items are never traded', path: ['kinds', 'quest', 'trade'] });
 export type InventoryFile = z.infer<typeof InventoryFile>;

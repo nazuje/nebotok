@@ -186,6 +186,21 @@ describe('save migrations', () => {
     }
   });
 
+  it('gives a v8 player\'s creatures no first friend, keeps a v9 traded creature\'s first friend through the repair, and refuses one that is not a courier\'s name', () => {
+    for (const name of ['basic.json', 'slovenian-name.json']) {
+      const data = migrate(fixture('v8', name)).data;
+      expect([...data.team, ...data.storage].filter((creature) => 'firstFriend' in creature)).toEqual([]);
+    }
+    const { progress } = loaded(join(SAVES_DIR, 'v9', 'slovenian-name.json'));
+    expect(progress.team.map((creature) => creature.firstFriend)).toEqual([undefined, undefined, 'Čmrljček Šumež']);
+    expect(loaded(join(SAVES_DIR, 'v9', 'basic.json')).progress.storage[0]?.firstFriend).toBe('Test Friend');
+    const v9 = fixture('v9', 'slovenian-name.json') as { v: 9; data: { team: Record<string, unknown>[] } };
+    const [first] = v9.data.team;
+    for (const firstFriend of ['', 'A courier with a very long name', 42, '<b>Hi</b>']) {
+      expect(() => migrate({ v: 9, data: { ...v9.data, team: [{ ...first, firstFriend }] } })).toThrow(SaveError);
+    }
+  });
+
   it('replaces a loaded loadout move that is not learned, of the wrong kind or on a locked button with the default', () => {
     const v7 = fixture('v7', 'basic.json') as { v: 7; data: { team: Record<string, unknown>[] } };
     const [glowbun, pinwhirl] = v7.data.team;

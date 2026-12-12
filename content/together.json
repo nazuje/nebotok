@@ -1,0 +1,23 @@
+{
+  "emotes": [
+    { "id": "wave", "picture": "emote-wave", "name": { "en": "Wave", "sl": "Mahanje" }, "motion": "wiggle" },
+    { "id": "laugh", "picture": "emote-laugh", "name": { "en": "Laugh", "sl": "Smeh" }, "motion": "wiggle" },
+    { "id": "dance", "picture": "emote-dance", "name": { "en": "Dance", "sl": "Ples" }, "motion": "wiggle" },
+    { "id": "jump", "picture": "emote-jump", "name": { "en": "Jump", "sl": "Skok" }, "motion": "hop" },
+    { "id": "thumbs-up", "picture": "emote-thumbs-up", "name": { "en": "Thumbs up", "sl": "Palec gor" }, "motion": "none" },
+    { "id": "sleepy", "picture": "emote-sleepy", "name": { "en": "Sleepy", "sl": "Zaspano" }, "motion": "none" },
+    { "id": "cheer", "picture": "emote-cheer", "name": { "en": "Cheer", "sl": "Navijanje" }, "motion": "hop" },
+    { "id": "shrug", "picture": "emote-shrug", "name": { "en": "Shrug", "sl": "Skomig" }, "motion": "none" },
+    { "id": "heart", "picture": "emote-heart", "name": { "en": "Heart", "sl": "Srce" }, "motion": "hop" }
+  ],
+  "phrases": [
+    { "id": "hi", "picture": "phrase-hi", "text": { "en": "Hi!", "sl": "Živjo!" } },
+    { "id": "come-here", "picture": "phrase-come-here", "text": { "en": "Come here!", "sl": "Pridi sem!" } },
+    { "id": "follow-me", "picture": "phrase-follow-me", "text": { "en": "Follow me!", "sl": "Pojdi za mano!" } },
+    { "id": "look", "picture": "phrase-look", "text": { "en": "Look!", "sl": "Poglej!" } },
+    { "id": "help", "picture": "phrase-help", "text": { "en": "Help!", "sl": "Na pomoč!" } },
+    { "id": "thank-you", "picture": "phrase-thank-you", "text": { "en": "Thank you!", "sl": "Hvala!" } },
+    { "id": "good-game", "picture": "phrase-good-game", "text": { "en": "Good game!", "sl": "Dobra igra!" } },
+    { "id": "want-to-trade", "picture": "phrase-want-to-trade", "text": { "en": "Want to trade?", "sl": "Menjava?" } }
+  ]
+}
