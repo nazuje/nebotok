@@ -299,6 +299,7 @@
   "trade.gift": { "en": "A gift", "sl": "Darilo" },
   "trade.done": { "en": "Swapped!", "sl": "Zamenjano!" },
   "trade.close": { "en": "Close", "sl": "Zapri" },
+  "together.close": { "en": "Close", "sl": "Zapri" },
   "trade.firstFriend": { "en": "First friend: {name}", "sl": "Prvo prijateljstvo: {name}" },
   "trade.blocked.empty": { "en": "Put something in a tray.", "sl": "Nekaj daj na pladenj." },
   "trade.blocked.noStanding": { "en": "Each team needs a creature that can still play.", "sl": "Vsaka ekipa potrebuje bitje, ki še lahko igra." },

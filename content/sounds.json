@@ -379,6 +379,13 @@
       ]
     },
     {
+      "id": "world.bubble",
+      "volume": 28,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 100, "envelope": { "attackMs": 4, "releaseMs": 90 }, "wave": "sine", "steps": [{ "hz": 988, "ms": 50 }, { "hz": 1319, "ms": 90 }], "glide": true }
+      ]
+    },
+    {
       "id": "world.trainer.challenge",
       "volume": 46,
       "layers": [

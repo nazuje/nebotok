@@ -335,6 +335,7 @@ export const REQUIRED_STRING_IDS = [
   'together.emotes',
   'together.phrases',
   'together.wait',
+  'together.close',
 ] as const;
 export type StringId = (typeof REQUIRED_STRING_IDS)[number];
 
