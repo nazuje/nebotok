@@ -16,7 +16,7 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
  * The few strings.json lines the game reads aloud besides the story: the duel card's line, the
  * turtle setting and the loadout picker's "new move". Each is said in the narrator's voice.
  */
-export const SPOKEN_STRINGS = ['duel.asked', 'arena.turtle', 'loadout.newMove'];
+export const SPOKEN_STRINGS = ['duel.asked', 'arena.turtle', 'loadout.newMove', 'trade.asked', 'trade.blocked.noStanding', 'trade.blocked.full', 'trade.blocked.bagFull'];
 
 /** npcs.json, quests.json, creatures/moves.json, strings.json, skills.json and jobs.json (as `skills`), together.json, and every dialogue file, by character, as raw JSON. */
 export function readStoryFiles(dir = CONTENT_DIR) {

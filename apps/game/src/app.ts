@@ -7,6 +7,7 @@ import { createBattles } from './battles.ts';
 import { createBubbles } from './bubbles.ts';
 import { createClipPlayer } from './clip-player.ts';
 import { createDuels } from './duels.ts';
+import { createTrades } from './trades.ts';
 import { connect, type ConnectionStatus, type WorldConnection, type WorldRoom } from './connection.ts';
 import { initialControls, otherControls, saveControls, type Controls } from './controls-choice.ts';
 import { element } from './dom.ts';
@@ -64,6 +65,7 @@ let stopFeed: () => void = () => {};
 let stopBattles: () => void = () => {};
 let stopArena: () => void = () => {};
 let stopDuels: () => void = () => {};
+let stopTrades: () => void = () => {};
 let stopStory: () => void = () => {};
 let stopTalks: () => void = () => {};
 let stopCues: () => void = () => {};
@@ -155,6 +157,22 @@ const duels = createDuels(element<HTMLElement>('#duel'), {
   language: () => language,
   couriers: () => view.shown(performance.now()),
   standing: () => view.predicted()?.tile ?? null,
+  requests,
+  speech,
+  toast: (id) => hud.toast(id, 'news'),
+  changed: () => {
+    input.release();
+    if (scene.mapId !== null) scene.setMarker(null);
+    showScreen();
+  },
+  sound,
+  trade: (to) => trades.ask(to),
+});
+const trades = createTrades(element<HTMLElement>('#trade'), {
+  language: () => language,
+  couriers: () => view.shown(performance.now()),
+  progress: () => battles.progress(),
+  storage: () => battles.storage(),
   requests,
   speech,
   toast: (id) => hud.toast(id, 'news'),
@@ -316,7 +334,7 @@ const input = createInput({
   joystick: { base: element<HTMLElement>('.joystick'), knob: element<HTMLElement>('.joystick-knob') },
   outbox,
   controls: () => controls,
-  active: () => inWorld && room !== null && connection === 'connected' && !settings.isOpen() && !pinSetup.isOpen() && !creaturesUp() && duels.overlay() === null && story.overlay() === null && skills.overlay() === null && jobs.overlay() === null && !talks.isOpen() && !storyCues.playing() && !bubbles.isOpen(),
+  active: () => inWorld && room !== null && connection === 'connected' && !settings.isOpen() && !pinSetup.isOpen() && !creaturesUp() && duels.overlay() === null && trades.overlay() === null && story.overlay() === null && skills.overlay() === null && jobs.overlay() === null && !talks.isOpen() && !storyCues.playing() && !bubbles.isOpen(),
   screenToTile: (x, y) => scene.screenToTile(x, y),
   canReach: (tile) => view.canReach(tile),
   marker: (tile, refused) => scene.setMarker(tile, refused),
@@ -337,6 +355,7 @@ function frame(now: number) {
   battles.frame(now);
   arena.frame(now);
   duels.frame(now);
+  trades.frame(now);
   talks.frame(now);
   story.frame();
   skills.frame(now);
@@ -373,7 +392,7 @@ function setLanguage(next: Language) {
 }
 
 function screen(): Screen {
-  return !inWorld ? profiles.state().view : pinSetup.isOpen() ? 'pinSetup' : (arena.overlay() ?? battles.overlay() ?? duels.overlay() ?? story.overlay() ?? skills.overlay() ?? jobs.overlay() ?? 'world');
+  return !inWorld ? profiles.state().view : pinSetup.isOpen() ? 'pinSetup' : (arena.overlay() ?? battles.overlay() ?? duels.overlay() ?? trades.overlay() ?? story.overlay() ?? skills.overlay() ?? jobs.overlay() ?? 'world');
 }
 
 function showScreen() {
@@ -441,6 +460,8 @@ function forgetRoom() {
   stopArena = () => {};
   stopDuels();
   stopDuels = () => {};
+  stopTrades();
+  stopTrades = () => {};
   stopStory();
   stopStory = () => {};
   stopTalks();
@@ -473,6 +494,7 @@ async function leaveWorld() {
   arena.reset();
   duels.reset();
   duels.setArena(false);
+  trades.reset();
   story.reset();
   talks.reset();
   skills.reset();
@@ -542,6 +564,7 @@ function enterWorld() {
       stopBattles = battles.joined(joined);
       stopArena = arena.joined(joined);
       stopDuels = duels.joined(joined);
+      stopTrades = trades.joined(joined);
       stopStory = story.joined(joined);
       stopTalks = talks.joined(joined);
       stopCues = storyCues.joined(joined);
@@ -663,6 +686,7 @@ installTestHook({
       ...battles.snapshot(performance.now()),
       ...arena.snapshot(),
       ...duels.snapshot(performance.now()),
+      ...trades.snapshot(performance.now()),
       ...story.snapshot(),
       ...skills.snapshot(performance.now()),
       ...jobs.snapshot(),

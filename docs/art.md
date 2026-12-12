@@ -103,7 +103,8 @@ A **PNG sprite** is real art; see "How real art replaces a placeholder" below.
   left), a try-again loop, an envelope, a compass, footprints (too far), a full bag, a stamp (done),
   a star burst, a speaker (read aloud), a flag (the shrine you wake at), an unplugged cloud
   (connection lost), an exclamation mark (quests, like the mark over a character with a new one),
-  a puff of smoke (a move to forget), a plus (something new, such as a new player) and a grown-up
+  a puff of smoke (a move to forget), a plus (something new, such as a new player), a minus (one
+  fewer, such as an item taken out of a trade tray) and a grown-up
   beside a child (a grown-up does this, such as typing a name). Each is one outlined shape that reads on its own at 16
   by 16. `pictureIcon(id, sizePx)` and `weatherIcon(type, sizePx)` in `apps/game/src/pictures.ts`
   paint them into HTML; a new picture is an id in `PICTURES` and its sprite.

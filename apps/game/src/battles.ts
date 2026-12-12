@@ -65,6 +65,8 @@ export type Battles = {
   overlay(): BattleOverlay | null;
   /** Your creatures, treats and whether you still need a starter, as the server last sent them. */
   progress(): ProgressMessage | null;
+  /** The creatures at the shrine the courier stands by, when the server sent them. */
+  storage(): StorageMessage | null;
   /** Forgets every battle and team, as when the player leaves the world. */
   reset(): void;
   /** Toasts the moves an arena fight's end taught at once, as a battle's end does. */
@@ -291,6 +293,7 @@ export function createBattles(options: BattlesOptions): Battles {
     },
     overlay: () => overlay,
     progress: () => model.progress(),
+    storage: () => model.storage(),
     reset: forgetEverything,
     learned: (moves) => newMoves.learned(withSpecies(moves)),
     snapshot: (now) => {

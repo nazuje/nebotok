@@ -59,6 +59,10 @@ changing Phaser code, and use Phaser 4 APIs only.
   every frame and uses its events only for flashes. The stick, buttons, keys and Leave are HTML
   (`arena-controls.ts`), each button at least 64px. `scripts/arena-check.mjs` plays a real fight
   in both browsers at verify level 4.
+- **Trades** (`src/trades.ts`, with `src/trade-model.ts` and `src/trade-cards.ts`): asked from the
+  player card in `src/duels.ts`, which offers Trade first and a duel only while arena fights are on.
+  The server decides every slot, ready mark and swap; the screen draws its latest trade state.
+  `scripts/trade-check.mjs` plays a whole trade in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of

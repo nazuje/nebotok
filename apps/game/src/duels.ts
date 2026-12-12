@@ -1,4 +1,4 @@
-import { CLIENT_MESSAGES, DUEL_ANSWER_MS, SERVER_MESSAGES, inDuelReach, type DuelAnsweredMessage, type DuelAskedMessage, type DuelCreature, type Language, type Point, type Refused, type StringId } from '@nebotok/core';
+import { CLIENT_MESSAGES, DUEL_ANSWER_MS, SERVER_MESSAGES, inDuelReach, inTradeReach, type DuelAnsweredMessage, type DuelAskedMessage, type DuelCreature, type Language, type Point, type Refused, type StringId } from '@nebotok/core';
 import { levelBadge } from './arena/arena-buttons.ts';
 import { avatarPortrait } from './avatars.ts';
 import { speciesName } from './battle-content.ts';
@@ -15,7 +15,7 @@ import type { ShownPlayer } from './world-view.ts';
 
 export type DuelOverlay = 'duel';
 
-/** The duel card up, for the test hook: the menu, your ask waiting, an ask to answer, or a duel to watch. */
+/** The duel card up, for the test hook: the player card (`menu`), your ask waiting, an ask to answer, or a duel to watch. */
 export type TestDuel = { kind: Shown['kind']; with: string; even: boolean | null; creatures: DuelCreature[]; leftMs: number };
 
 export type DuelsOptions = {
@@ -31,14 +31,16 @@ export type DuelsOptions = {
   changed(): void;
   /** Plays the call of another courier asking you to duel. */
   sound: Pick<SoundPlayer, 'play'>;
+  /** The player card's Trade button: asks the courier with key `to` to trade (src/trades.ts). */
+  trade(to: string): void;
 };
 
 export type Duels = {
   /** Listens to a joined room. Returns a function that stops. */
   joined(room: WorldRoom): () => void;
-  /** Whether the server has arena fights on, from `welcome`: duels are offered only then. */
+  /** Whether the server has arena fights on, from `welcome`: the player card offers duels only then. */
   setArena(on: boolean): void;
-  /** A tap on `tile`: opens the duel menu, or the watch card for a courier in a duel, and returns true when another courier near enough stands there. */
+  /** A tap on `tile`: opens the player card, or the watch card for a courier in a duel, and returns true when another courier near enough stands there. */
   tapped(tile: Point): boolean;
   /** Called every frame. */
   frame(now: number): void;
@@ -54,16 +56,17 @@ type Shown =
   | { readonly kind: 'asking'; readonly with: string; readonly even: boolean }
   | { readonly kind: 'asked'; readonly with: string; readonly even: boolean; readonly creatures: readonly DuelCreature[]; readonly until: number };
 
-const LABELS: Readonly<Record<Shown['kind'], StringId>> = { menu: 'duel.challenge', watch: 'duel.watchTitle', asking: 'duel.challenge', asked: 'duel.asked' };
+const LABELS: Readonly<Record<Shown['kind'], StringId>> = { menu: 'trade.button', watch: 'duel.watchTitle', asking: 'duel.challenge', asked: 'duel.asked' };
 
 /** Whether the duel is an even match or at real levels, as a picture and words. */
 const evenPicture = (even: boolean, language: Language) =>
   el('p', { className: 'duel-even' }, [pictureIcon(even ? 'even-match' : 'level-badge', 32), el('span', { text: text(even ? 'duel.evenMatch' : 'duel.realLevels', language) })]);
 
 /**
- * Friendly duels between couriers (docs/arena.md, "Duels"; docs/protocol.md "Arena fights"). A tap
- * on another courier within DUEL_REACH tiles opens a picture menu: an even match first, then real
- * levels. The one asked gets a card with the asker's courier, their first three creatures and a
+ * The player card and friendly duels between couriers (docs/arena.md, "Duels"; docs/protocol.md
+ * "Arena fights"). A tap on another courier within TRADE_REACH tiles opens the player card: their
+ * courier and name, Trade (src/trades.ts) and, while the server has arena fights on and they stand
+ * within DUEL_REACH, a duel at an even match or at real levels. The one asked gets a card with the asker's courier, their first three creatures and a
  * big tick and cross, gone after DUEL_ANSWER_MS as the server declines by itself; "Read to me"
  * reads its line. A yes starts the duel with `arena.join`, which the arena screen takes from there.
  * A tap on a courier showing the duel mark, from any distance, offers to watch it: `duel.watch`
@@ -119,12 +122,27 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     ];
   }
 
+  function trade(to: string) {
+    set(null);
+    options.trade(to);
+  }
+
+  /** The player card: who they are, Trade, and a duel while arena fights are on and they stand near enough. */
   function menu(to: string, language: Language): Node[] {
+    const player = courier(to);
+    const from = options.standing();
+    const duel = arena && from !== null && player !== null && inDuelReach(from, player.tile);
     return [
-      el('div', { className: 'duel-faces' }, [...portrait(to), pictureIcon('challenge', 48)]),
-      el('h2', { className: 'duel-title', text: text('duel.challenge', language) }),
-      pictureButton('primary duel-even-match', pictureIcon('even-match', 48), text('duel.evenMatch', language), () => ask(to, true)),
-      pictureButton('secondary duel-real-levels', pictureIcon('level-badge', 48), text('duel.realLevels', language), () => ask(to, false)),
+      el('div', { className: 'duel-faces' }, portrait(to)),
+      ...(player ? [el('h2', { className: 'duel-title player-name', text: player.name })] : []),
+      pictureButton('primary player-trade', pictureIcon('trade', 48), text('trade.button', language), () => trade(to)),
+      ...(duel
+        ? [
+            el('p', { className: 'duel-even player-duel' }, [pictureIcon('challenge', 32), el('span', { text: text('duel.challenge', language) })]),
+            pictureButton('secondary duel-even-match', pictureIcon('even-match', 48), text('duel.evenMatch', language), () => ask(to, true)),
+            pictureButton('secondary duel-real-levels', pictureIcon('level-badge', 48), text('duel.realLevels', language), () => ask(to, false)),
+          ]
+        : []),
       pictureButton('secondary duel-close', pictureIcon('cross', 32), text('duel.close', language), () => set(null)),
     ];
   }
@@ -168,12 +186,12 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     const language = options.language();
     root.hidden = shown === null;
     if (shown?.kind === 'asked') bar.style.width = `${((Math.max(0, shown.until - now) / DUEL_ANSWER_MS) * 100).toFixed(1)}%`;
-    const next = JSON.stringify([language, shown, shown ? (courier(shown.with)?.avatar ?? null) : null]);
+    const next = JSON.stringify([language, shown, arena, shown ? (courier(shown.with)?.avatar ?? null) : null]);
     if (next === key) return;
     key = next;
     if (!shown) return root.replaceChildren();
     root.dataset.kind = shown.kind;
-    root.setAttribute('aria-label', text(LABELS[shown.kind], language));
+    root.setAttribute('aria-label', (shown.kind === 'menu' ? courier(shown.with)?.name : undefined) ?? text(LABELS[shown.kind], language));
     root.replaceChildren(el('div', { className: 'duel-card' }, cardOf(shown, language)));
     root.querySelector<HTMLElement>('.primary')?.focus();
   }
@@ -224,9 +242,9 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     },
     tapped: (tile) => {
       const from = options.standing();
-      if (!arena || !from || shown) return false;
+      if (!from || shown) return false;
       const other = options.couriers().find((player) => !player.self && player.connected && (!player.inBattle || player.duelling) && Math.round(player.at.x) === tile.x && Math.round(player.at.y) === tile.y);
-      if (!other || (!other.duelling && !inDuelReach(from, other.tile))) return false;
+      if (!other || (other.duelling ? !arena : !inTradeReach(from, other.tile))) return false;
       set({ kind: other.duelling ? 'watch' : 'menu', with: other.id });
       return true;
     },

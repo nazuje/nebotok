@@ -379,6 +379,42 @@
       ]
     },
     {
+      "id": "world.trade.asked",
+      "volume": 38,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 100, "envelope": { "attackMs": 5, "releaseMs": 150 }, "wave": "triangle", "steps": [{ "hz": 659, "ms": 110 }, { "hz": 784, "ms": 110 }, { "hz": 659, "ms": 180 }], "glide": false }
+      ]
+    },
+    {
+      "id": "world.trade.declined",
+      "volume": 32,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 100, "envelope": { "attackMs": 10, "releaseMs": 160 }, "wave": "triangle", "steps": [{ "hz": 587, "ms": 120 }, { "hz": 440, "ms": 240 }], "glide": true }
+      ]
+    },
+    {
+      "id": "world.trade.slot",
+      "volume": 28,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 100, "envelope": { "attackMs": 3, "releaseMs": 70 }, "wave": "sine", "steps": [{ "hz": 698, "ms": 50 }, { "hz": 932, "ms": 90 }], "glide": true }
+      ]
+    },
+    {
+      "id": "world.trade.ready",
+      "volume": 32,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 100, "envelope": { "attackMs": 4, "releaseMs": 120 }, "wave": "triangle", "steps": [{ "hz": 784, "ms": 80 }, { "hz": 1047, "ms": 160 }], "glide": false }
+      ]
+    },
+    {
+      "id": "world.trade.done",
+      "volume": 40,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 5, "releaseMs": 220 }, "wave": "triangle", "steps": [{ "hz": 523, "ms": 100 }, { "hz": 784, "ms": 100 }, { "hz": 659, "ms": 100 }, { "hz": 1047, "ms": 300 }], "glide": false },
+        { "kind": "tone", "startMs": 0, "volume": 40, "envelope": { "attackMs": 5, "releaseMs": 260 }, "wave": "sine", "steps": [{ "hz": 262, "ms": 600 }], "glide": false }
+      ]
+    },
+    {
       "id": "world.bubble",
       "volume": 28,
       "layers": [
