@@ -3,6 +3,7 @@ import {
   SERVER_MESSAGES,
   TRADE_ANSWER_MS,
   TRADE_SLOTS,
+  maxHpOf,
   type CreatureInstance,
   type ItemCount,
   type Language,
@@ -23,28 +24,32 @@ import {
 } from '@nebotok/core';
 import { levelBadge } from './arena/arena-buttons.ts';
 import { avatarPortrait } from './avatars.ts';
-import { itemName, speciesName } from './battle-content.ts';
+import { CONTENT, itemName, speciesName } from './battle-content.ts';
 import { itemIcon } from './bag-screen.ts';
 import type { WorldRoom } from './connection.ts';
 import { creaturePortrait } from './creature-art.ts';
 import { button, el, pictureButton } from './dom.ts';
-import { pictureIcon } from './pictures.ts';
+import { pictureIcon, shrineIcon } from './pictures.ts';
 import type { RequestPacer } from './request-pacer.ts';
 import { speakerButton } from './speaker-button.ts';
 import type { SoundPlayer } from './sound.ts';
 import type { Speech } from './speech.ts';
 import { STORY } from './story-content.ts';
 import { format, text } from './strings.ts';
-import { firstFriendLine } from './creature-card.ts';
+import { firstFriendLine, restHint } from './creature-card.ts';
 import { SPOKEN_BLOCKS, blockedNotice, emptySlot, pictureHeading, slotLabel, slotParts, swapSide } from './trade-cards.ts';
-import { BLOCKED_LINES, ENDED_LINES, TRADE_SOUNDS, slotKey, tradeableItems, withCount, withCreature, withItem, withoutSlot } from './trade-model.ts';
+import { BLOCKED_LINES, ENDED_LINES, TRADE_SOUNDS, friendShown, slotKey, storedOnArrival, tradeableItems, withCount, withCreature, withItem, withoutSlot } from './trade-model.ts';
 import type { ShownPlayer } from './world-view.ts';
 
 export type TradeOverlay = 'trade';
 export type TradeTab = 'team' | 'storage' | 'bag';
 
-/** How long the swap shows before the screen closes by itself. */
+/** How long the swap shows before the screen closes by itself, and longer when a creature got went to storage. */
 export const SWAP_SHOW_MS = 2400;
+export const SWAP_STORED_SHOW_MS = 4400;
+
+/** How long the "back to choosing" notice shows after the "swap?" screen went back to picking. */
+export const BACK_SHOW_MS = 5000;
 
 /** The trade up, for the test hook: your ask waiting, an ask to answer, the open trade, or the swap that just happened. */
 export type TestTrade = {
@@ -56,8 +61,12 @@ export type TestTrade = {
   mine: (TradeTray & { offer: readonly TradeSlot[] }) | null;
   theirs: TradeTray | null;
   blocked: TradeBlock | null;
+  /** The "swap?" screen went back to picking a moment ago, and the picking screen says so. */
+  backToPick: boolean;
   gave: readonly TradeSlotView[];
   got: readonly TradeSlotView[];
+  /** How many creatures got went to storage, the team being full. */
+  stored: number;
 };
 
 export type TradesOptions = {
@@ -68,6 +77,8 @@ export type TradesOptions = {
   progress(): ProgressMessage | null;
   /** The creatures at the shrine you stand by, when the server sent them. */
   storage(): StorageMessage | null;
+  /** A move offer that came mid-trade is up (it sits under this screen): the trade hides until it is answered. */
+  covered(): boolean;
   requests: RequestPacer;
   speech: Pick<Speech, 'onHint' | 'say' | 'has'>;
   toast(id: StringId): void;
@@ -93,7 +104,7 @@ type Shown =
   | { readonly kind: 'asking'; readonly with: string }
   | { readonly kind: 'asked'; readonly with: string; readonly until: number }
   | { readonly kind: 'open'; readonly with: string; readonly state: TradeStateMessage }
-  | { readonly kind: 'done'; readonly with: string; readonly gave: readonly TradeSlotView[]; readonly got: readonly TradeSlotView[]; readonly until: number };
+  | { readonly kind: 'done'; readonly with: string; readonly gave: readonly TradeSlotView[]; readonly got: readonly TradeSlotView[]; readonly stored: number; readonly until: number };
 
 const LABELS: Readonly<Record<Shown['kind'], StringId>> = { asking: 'trade.button', asked: 'trade.asked', open: 'trade.title', done: 'trade.done' };
 
@@ -113,6 +124,8 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
   let draft: readonly TradeSlot[] = [];
   let key = '';
   let spokenBlock = '';
+  // Until when, in page ms, the picking screen says the "swap?" screen went back to picking.
+  let backUntil = 0;
   const bar = el('span', { className: 'duel-time-fill' });
 
   const set = (next: Shown | null) => {
@@ -125,6 +138,8 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
     if (to) options.requests.send(() => to.send(type, payload));
   };
   const courier = (id: string) => options.couriers().find((player) => player.id === id) ?? null;
+  /** Your own courier's name, so a creature you traded away and got back shows no first friend. */
+  const viewer = () => options.couriers().find((player) => player.self)?.name ?? null;
   const portrait = (id: string) => {
     const player = courier(id);
     return player ? [avatarPortrait(player.avatar)] : [];
@@ -180,10 +195,10 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
       const slot = side.slots[at];
       const sent = state.mine.offer[at];
       if (!slot) return el('li', { className: 'trade-slot empty' }, [emptySlot()]);
-      if (!mine || !sent) return el('li', { className: 'trade-slot', attrs: { 'aria-label': slotLabel(slot, language) } }, slotParts(slot, language));
+      if (!mine || !sent) return el('li', { className: 'trade-slot', attrs: { 'aria-label': slotLabel(slot, language) } }, slotParts(slot, language, viewer()));
       const back = button('trade-slot-button', '', () => offer(withoutSlot(draft, slotKey(sent))));
       back.setAttribute('aria-label', `${slotLabel(slot, language)}: ${text('trade.takeBack', language)}`);
-      back.append(...slotParts(slot, language));
+      back.append(...slotParts(slot, language, viewer()));
       return el('li', { className: 'trade-slot' }, [back]);
     });
     const readyMark = side.ready
@@ -204,15 +219,21 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
     return made;
   }
 
+  /** A creature to put in the tray. A fainted one is dimmed with the team screen's arrow to the shrine, so it is plain why a team of only those is refused. */
   function creatureChoice(creature: CreatureInstance, from: 'team' | 'storage', index: number, language: Language): HTMLElement {
     const inTray = draft.some((slot) => 'creature' in slot && slot.creature.from === from && slot.creature.index === index);
     const name = creature.nickname ?? speciesName(creature.species, language);
+    const fainted = creature.hp <= 0;
     const parts = [
       el('span', { className: 'trade-art' }, [creaturePortrait(creature.species), el('span', { className: 'level-badge', text: String(creature.level) })]),
       el('span', { className: 'trade-name', text: name }),
-      ...firstFriendLine(creature.firstFriend, language, 'trade-friend', 16),
+      ...(fainted ? [restHint(16)] : []),
+      ...firstFriendLine(friendShown(creature.firstFriend, viewer()), language, 'trade-friend', 16),
     ];
-    return el('li', {}, [choiceButton(`${from}:${index}`, parts, `${name}, ${levelBadge(creature.level, language)}`, inTray, () => offer(withCreature(draft, from, index)))]);
+    const health = fainted ? `, ${format('battle.health', language, { hp: 0, max: maxHpOf(creature, CONTENT) })}` : '';
+    const made = choiceButton(`${from}:${index}`, parts, `${name}, ${levelBadge(creature.level, language)}${health}`, inTray, () => offer(withCreature(draft, from, index)));
+    made.dataset.fainted = String(fainted);
+    return el('li', {}, [made]);
   }
 
   function itemChoice({ item, count }: ItemCount, language: Language): HTMLElement {
@@ -257,7 +278,13 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
     ]);
   }
 
-  function pickScreen(state: TradeStateMessage, language: Language): Node[] {
+  /** The "swap?" screen went back to picking: a picture and a short line, read aloud with "Read to me". */
+  function backNotice(language: Language): HTMLElement {
+    const line = text('trade.backToPick', language);
+    return el('p', { className: 'trade-back-notice', attrs: { role: 'status' } }, [pictureIcon('again', 32), el('span', { text: line }), ...speaker(language)(line)]);
+  }
+
+  function pickScreen(state: TradeStateMessage, language: Language, back: boolean): Node[] {
     const ready = pictureButton(`${state.mine.ready ? 'secondary' : 'primary'} trade-ready`, pictureIcon('ready', 32), text('trade.ready', language), () => send(CLIENT_MESSAGES.tradeReady, { ready: !state.mine.ready }));
     ready.setAttribute('aria-pressed', String(state.mine.ready));
     ready.disabled = !state.mine.ready && state.blocked !== null;
@@ -269,6 +296,7 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
         pictureButton('secondary trade-close', pictureIcon('cross', 24), text('trade.close', language), cancel),
       ]),
       el('div', { className: 'trade-trays' }, [tray(state, true, language), el('span', { className: 'trade-arrows', attrs: { 'aria-hidden': 'true' } }, [pictureIcon('swap', 32)]), tray(state, false, language)]),
+      ...(back ? [backNotice(language)] : []),
       ...(state.blocked ? [blockedNotice(state.blocked, language, speaker(language))] : []),
       picker(language),
       el('footer', { className: 'trade-foot' }, [ready]),
@@ -286,7 +314,7 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
         ];
     return [
       pictureHeading('h2', 'trade-title', 'swap', 'trade.swapTitle', language),
-      el('div', { className: 'trade-swap-sides' }, [swapSide('give', 'trade.give', state.mine.slots, language), pictureIcon('swap', 48, { className: 'trade-swap-arrows' }), swapSide('get', 'trade.get', state.theirs.slots, language)]),
+      el('div', { className: 'trade-swap-sides' }, [swapSide('give', 'trade.give', state.mine.slots, language, viewer()), pictureIcon('swap', 48, { className: 'trade-swap-arrows' }), swapSide('get', 'trade.get', state.theirs.slots, language, viewer())]),
       ...answers,
     ];
   }
@@ -294,19 +322,20 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
   function doneScreen(done: Extract<Shown, { kind: 'done' }>, language: Language): Node[] {
     return [
       pictureHeading('h2', 'trade-title', 'star-burst', 'trade.done', language),
-      el('div', { className: 'trade-swap-sides swapping' }, [swapSide('give', 'trade.give', done.gave, language), pictureIcon('swap', 48, { className: 'trade-swap-arrows' }), swapSide('get', 'trade.get', done.got, language)]),
+      el('div', { className: 'trade-swap-sides swapping' }, [swapSide('give', 'trade.give', done.gave, language, viewer()), pictureIcon('swap', 48, { className: 'trade-swap-arrows' }), swapSide('get', 'trade.get', done.got, language, viewer(), done.stored)]),
+      ...(done.stored > 0 ? [el('p', { className: 'trade-stored', attrs: { role: 'status' } }, [shrineIcon(32), el('span', { text: text('trade.toStorage', language) })])] : []),
       pictureButton('primary trade-done-close', pictureIcon('check', 32), text('trade.close', language), () => set(null)),
     ];
   }
 
-  function cardOf(card: Shown, language: Language): Node[] {
+  function cardOf(card: Shown, language: Language, back: boolean): Node[] {
     switch (card.kind) {
       case 'asking':
         return asking(card.with, language);
       case 'asked':
         return asked(card.with, language);
       case 'open':
-        return card.state.step === 'pick' ? pickScreen(card.state, language) : confirmScreen(card.state, language);
+        return card.state.step === 'pick' ? pickScreen(card.state, language, back) : confirmScreen(card.state, language);
       default:
         return doneScreen(card, language);
     }
@@ -321,10 +350,11 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
 
   function draw(now: number) {
     const language = options.language();
-    root.hidden = shown === null;
+    root.hidden = shown === null || (shown.kind === 'open' && options.covered());
     if (shown?.kind === 'asked') bar.style.width = `${((Math.max(0, shown.until - now) / TRADE_ANSWER_MS) * 100).toFixed(1)}%`;
     const kind = shown?.kind === 'open' ? `open-${shown.state.step}` : (shown?.kind ?? '');
-    const next = JSON.stringify([language, shown, tab, draft, shown ? (courier(shown.with)?.avatar ?? null) : null, options.progress()?.inventory ?? null, options.storage()?.shrine ?? null]);
+    const back = now < backUntil;
+    const next = JSON.stringify([language, shown, tab, draft, back, viewer(), shown ? (courier(shown.with)?.avatar ?? null) : null, options.progress()?.inventory ?? null, options.storage()]);
     if (next === key) return;
     const turned = root.dataset.kind !== kind;
     key = next;
@@ -335,7 +365,7 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
     const scrolled = ['.trade-sheet', '.trade-choices'].map((selector) => (turned ? 0 : (root.querySelector<HTMLElement>(selector)?.scrollTop ?? 0)));
     root.dataset.kind = kind;
     root.setAttribute('aria-label', text(LABELS[shown.kind], language));
-    root.replaceChildren(el('div', { className: shown.kind === 'open' || shown.kind === 'done' ? 'trade-sheet' : 'duel-card trade-card' }, cardOf(shown, language)));
+    root.replaceChildren(el('div', { className: shown.kind === 'open' || shown.kind === 'done' ? 'trade-sheet' : 'duel-card trade-card' }, cardOf(shown, language, back)));
     ['.trade-sheet', '.trade-choices'].forEach((selector, at) => {
       const scroller = root.querySelector<HTMLElement>(selector);
       if (scroller) scroller.scrollTop = scrolled[at] ?? 0;
@@ -362,6 +392,13 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
     if (!was || was.with !== state.with) {
       tab = 'team';
       spokenBlock = '';
+      backUntil = 0;
+    }
+    // A "No, thanks" on the "swap?" screen, from either side, or a change that has both agree again.
+    if (was?.with === state.with && was.step === 'confirm' && state.step === 'pick') {
+      backUntil = performance.now() + BACK_SHOW_MS;
+      options.sound.play(TRADE_SOUNDS.declined);
+      options.speech.onHint(text('trade.backToPick', options.language()));
     }
     const readied = (state.mine.ready && !was?.mine.ready) || (state.theirs.ready && !was?.theirs.ready);
     if (readied) options.sound.play(TRADE_SOUNDS.ready);
@@ -371,14 +408,27 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
 
   function onDone(message: TradeDoneMessage) {
     const was = shown;
+    // `progress` comes after `trade.done`, so the team is still as it was before the swap.
+    const stored = storedOnArrival(options.progress()?.team.length ?? 0, open()?.mine.offer ?? [], message.got);
     options.sound.play(TRADE_SOUNDS.done, 'keep');
-    set({ kind: 'done', with: was?.with ?? '', gave: message.gave, got: message.got, until: performance.now() + SWAP_SHOW_MS });
+    set({ kind: 'done', with: was?.with ?? '', gave: message.gave, got: message.got, stored, until: performance.now() + (stored > 0 ? SWAP_STORED_SHOW_MS : SWAP_SHOW_MS) });
   }
 
   function onEnded(message: TradeEndedMessage) {
     if (shown?.kind !== 'open') return;
     set(null);
     options.toast(ENDED_LINES[message.reason]);
+  }
+
+  /**
+   * The server ends the trade and asks of a player whose connection drops, and what it said then
+   * was lost: an ask card or trade screen still up can no longer be answered, so it goes.
+   */
+  function onReconnected() {
+    const was = shown?.kind;
+    if (was !== 'asking' && was !== 'asked' && was !== 'open') return;
+    set(null);
+    if (was === 'open') options.toast(ENDED_LINES.cancelled);
   }
 
   function onRefused(message: Refused) {
@@ -399,8 +449,10 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
         joined.onMessage(SERVER_MESSAGES.tradeEnded, onEnded),
         joined.onMessage(SERVER_MESSAGES.refused, onRefused),
       ];
+      joined.onReconnect(onReconnected);
       return () => {
         for (const stop of stops) stop();
+        joined.onReconnect.remove(onReconnected);
         if (room === joined) room = null;
         if (shown) set(null);
       };
@@ -427,8 +479,10 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
         mine: shown.kind === 'open' ? shown.state.mine : null,
         theirs: shown.kind === 'open' ? shown.state.theirs : null,
         blocked: shown.kind === 'open' ? shown.state.blocked : null,
+        backToPick: shown.kind === 'open' && now < backUntil,
         gave: shown.kind === 'done' ? shown.gave : [],
         got: shown.kind === 'done' ? shown.got : [],
+        stored: shown.kind === 'done' ? shown.stored : 0,
       },
     }),
   };

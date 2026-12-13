@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answerMove, chooseMove, emptyProgress, gainXp, learnMoves, learnTeamMoves, newCreature, xpToNextLevel, type CreatureInstance } from '../../src/index.ts';
+import { answerMove, chooseMove, offerFits, emptyProgress, gainXp, learnMoves, learnTeamMoves, newCreature, xpToNextLevel, type CreatureInstance } from '../../src/index.ts';
 import { battleContent, goldenBattleContent } from '../support/battle-content.ts';
 
 const glowbun = battleContent.species.get('glowbun')!;
@@ -63,7 +63,7 @@ describe('learning moves', () => {
     const after = [grownTo(roomy, first!.level), grownTo(full, first!.level), still, befriended];
     const taught = learnTeamMoves(before, after, battleContent);
     expect(taught.learned).toEqual([{ index: 0, move: first!.move }]);
-    expect(taught.offers).toEqual([{ index: 1, move: first!.move }]);
+    expect(taught.offers).toEqual([{ index: 1, move: first!.move, species: 'glowbun' }]);
     expect(taught.team.map((creature) => creature.moves)).toEqual([[...glowbun.moves.slice(0, 2), first!.move], glowbun.moves, glowbun.moves, glowbun.moves]);
     expect(taught.team[2]).toBe(still);
     expect(taught.team[3]).toBe(befriended);
@@ -87,8 +87,16 @@ describe('choosing a move', () => {
 
   it('answers for the team creature at a place, and refuses a place with nobody', () => {
     const progress = { ...emptyProgress(), team: [newCreature('puddlepip', 5, battleContent), glowbunAt(first!.level)] };
-    expect(answerMove(progress, { index: 1, move: first!.move }, 0)?.team[1]?.moves[0]).toBe(first!.move);
-    expect(answerMove(progress, { index: 1, move: first!.move }, null)).toBe(progress);
-    expect(answerMove(progress, { index: 2, move: first!.move }, 0)).toBeNull();
+    expect(answerMove(progress, { index: 1, move: first!.move, species: 'glowbun' }, 0)?.team[1]?.moves[0]).toBe(first!.move);
+    expect(answerMove(progress, { index: 1, move: first!.move, species: 'glowbun' }, null)).toBe(progress);
+    expect(answerMove(progress, { index: 2, move: first!.move, species: 'glowbun' }, 0)).toBeNull();
+  });
+
+  it('refuses when the place now holds a creature of another species, as after a trade', () => {
+    const progress = { ...emptyProgress(), team: [newCreature('puddlepip', 5, battleContent), glowbunAt(first!.level)] };
+    const offered = { index: 0, move: first!.move, species: 'glowbun' };
+    expect(offerFits(progress, offered)).toBe(false);
+    expect(answerMove(progress, offered, 0)).toBeNull();
+    expect(answerMove(progress, offered, null)).toBeNull();
   });
 });

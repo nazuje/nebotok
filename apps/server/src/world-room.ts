@@ -49,6 +49,7 @@ import {
   WalkToMessage,
   ROUNDS,
   answerMove,
+  offerFits,
   applyTrade,
   arenaContentOf,
   arenaWildSetup,
@@ -503,6 +504,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         reconnection.catch(() => {});
         seat.reconnection = reconnection instanceof Deferred ? reconnection : null;
         this.endTradeOf(seat, 'left');
+        this.endAsksOf(client.sessionId);
         this.save(seat);
       }
       log.info('player dropped', { roomId: this.roomId, sessionId: client.sessionId, code });
@@ -1127,7 +1129,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
 
     /** What `move.offer` says about `offer`, or null when its creature is no longer there. */
     private offerMessage(seat: Seat, offer: OutstandingOffer): MoveOffer | null {
-      const creature = seat.progress.team[offer.index];
+      const creature = offerFits(seat.progress, offer) ? seat.progress.team[offer.index] : undefined;
       return creature ? { offer: offer.id, index: offer.index, species: creature.species, move: offer.move, moves: creature.moves } : null;
     }
 
@@ -1135,7 +1137,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     private offerNext(sessionId: string, seat: Seat) {
       const client = this.clients.get(sessionId);
       let pending = seat.offers.shift();
-      while (pending && !seat.progress.team[pending.index]) pending = seat.offers.shift();
+      while (pending && !offerFits(seat.progress, pending)) pending = seat.offers.shift();
       if (pending) {
         this.offerCount += 1;
         seat.offer = { ...pending, id: this.offerCount, sentAt: now() };
@@ -1151,9 +1153,14 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       const seat = this.requestingSeat(client);
       if (!seat) return;
       const current = seat.offer;
-      // Answering changes a team creature's moves, which a trade tray shows: it waits for the trade.
-      if (!current || seat.trade) {
+      if (!current) {
         this.refuse(client, CLIENT_MESSAGES.moveChoose, 'notNow');
+        return;
+      }
+      if (current.id === offer && !offerFits(seat.progress, current)) {
+        // Its team place holds another creature now, so the offer can never be answered: it goes.
+        this.refuse(client, CLIENT_MESSAGES.moveChoose, 'invalid');
+        this.settleOffer(client.sessionId, seat, seat.progress, 'stale');
         return;
       }
       const next = current.id === offer ? answerMove(seat.progress, current, forget) : null;
@@ -1164,15 +1171,24 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       this.settleOffer(client.sessionId, seat, next, forget === null ? 'skipped' : 'learned');
     }
 
-    /** Closes the outstanding offer with the progress after it, saves at once, and sends the next offer and `progress`. */
-    private settleOffer(sessionId: string, seat: Seat, next: Progress, how: 'learned' | 'skipped' | 'timedOut') {
+    /**
+     * Closes the outstanding offer with the progress after it, saves at once, and sends the next offer
+     * and `progress`. A trader may answer one that came mid-trade: a move learned changes what the
+     * trays show, so the trade goes back to picking.
+     */
+    private settleOffer(sessionId: string, seat: Seat, next: Progress, how: 'learned' | 'skipped' | 'timedOut' | 'stale') {
       const { offer } = seat;
       if (!offer) return;
+      const changed = next !== seat.progress;
       seat.offer = null;
       seat.progress = next;
       this.changed(seat);
       log.info('move offer settled', { roomId: this.roomId, playerId: seat.playerId, offer: offer.id, index: offer.index, move: offer.move, how });
       this.offerNext(sessionId, seat);
+      if (seat.trade && changed) {
+        backToPick(seat.trade, now());
+        this.sendTradeState(seat.trade);
+      }
     }
 
     /** Applies a team, starter or storage change the player asked for, or refuses it. Returns whether it was done. */
@@ -1293,9 +1309,10 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         return;
       }
       const asker = this.seats.get(ask.from);
-      if (!asker || !this.canStartDuel(asker) || !this.canStartDuel(seat)) {
+      const askerFree = asker !== undefined && this.canStartDuel(asker);
+      if (!asker || !askerFree || !this.canStartDuel(seat)) {
         this.refuse(client, CLIENT_MESSAGES.duelAnswer, 'notNow');
-        this.closeAsk(ask, 'gone');
+        this.closeAsk(ask, askerFree ? 'gone' : 'cancelled');
         return;
       }
       // Closed at once, so a second yes on the way finds no ask while the duel's room is made.
@@ -1323,14 +1340,27 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       log.info('duel answered', { roomId: this.roomId, playerId: ask.fromPlayer, to: ask.toPlayer, end });
     }
 
-    /** Each tick: an ask left unanswered for \`DUEL_ANSWER_MS\` declines by itself; one whose players can no longer duel ends. */
+    /**
+     * Each tick: an ask left unanswered for DUEL_ANSWER_MS declines by itself; one whose players can no
+     * longer duel ends. When the asker is the one who left or got busy, it ends as taken back, so the
+     * pair waits as after a no and the card cannot pop up again and again.
+     */
     private checkAsks(at: number) {
       for (const ask of this.duels.expired(at)) this.closeAsk(ask, 'timedOut');
       for (const ask of this.duels.all()) {
         const from = this.seats.get(ask.from);
         const to = this.seats.get(ask.to);
-        if (!from || !to || this.duelBusy(from) !== null || this.duelBusy(to) !== null) this.closeAsk(ask, 'gone');
+        if (!from || this.duelBusy(from) !== null) this.closeAsk(ask, 'cancelled');
+        else if (!to || this.duelBusy(to) !== null) this.closeAsk(ask, 'gone');
       }
+    }
+
+    /** Ends every duel and trade ask the player at this session made (as taken back) or waits to answer (as gone). */
+    private endAsksOf(sessionId: string) {
+      const duel = this.duels.of(sessionId);
+      if (duel) this.closeAsk(duel, duel.from === sessionId ? 'cancelled' : 'gone');
+      const trade = this.tradeAsks.of(sessionId);
+      if (trade) this.closeTradeAsk(trade, trade.from === sessionId ? 'cancelled' : 'gone');
     }
 
     /**
@@ -1529,9 +1559,10 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         return;
       }
       const asker = this.seats.get(ask.from);
-      if (!asker || !this.canOpenTrade(asker) || !this.canOpenTrade(seat) || !inTradeReach(asker.walker, seat.walker)) {
+      const askerFree = asker !== undefined && this.canOpenTrade(asker);
+      if (!asker || !askerFree || !this.canOpenTrade(seat) || !inTradeReach(asker.walker, seat.walker)) {
         this.refuse(client, CLIENT_MESSAGES.tradeAnswer, 'notNow');
-        this.closeTradeAsk(ask, 'gone');
+        this.closeTradeAsk(ask, askerFree ? 'gone' : 'cancelled');
         return;
       }
       this.tradeAsks.close(ask, 'accepted', now());
@@ -1612,6 +1643,11 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         trade.ready[side] = false;
         trade.changedAt = at;
       } else if (trade.step === 'pick') {
+        // A move offer that came mid-trade names a team place, so the trays wait until it is answered.
+        if (this.offerWaiting(trade)) {
+          this.refuse(client, CLIENT_MESSAGES.tradeReady, 'notNow');
+          return;
+        }
         const refusal = this.tradeRefusalNow(trade);
         if (refusal) {
           this.refuse(client, CLIENT_MESSAGES.tradeReady, readyRefusal(refusal, side));
@@ -1634,6 +1670,11 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       trade.changedAt = now();
       if (trade.confirmed[otherSide(side)]) this.swap(trade);
       else this.sendTradeState(trade);
+    }
+
+    /** Whether either trader has a move offer waiting for an answer. */
+    private offerWaiting(trade: OpenTrade): boolean {
+      return this.tradeSeats(trade)?.some((seat) => seat.offer !== null) ?? false;
     }
 
     /** Both traders' seats, asker first, while the trade is still theirs. */
@@ -1682,8 +1723,8 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       }
       const [traderA, traderB] = this.traders(seats);
       const swapped = applyTrade(traderA, traderB, trade.offers[0], trade.offers[1], story);
-      if (!swapped.ok) {
-        log.info('trade refused at the swap', { roomId: this.roomId, trade: trade.id, reason: swapped.refusal.reason, side: swapped.refusal.side });
+      if (!swapped.ok || this.offerWaiting(trade)) {
+        log.info('trade refused at the swap', { roomId: this.roomId, trade: trade.id, reason: swapped.ok ? 'offerWaiting' : swapped.refusal.reason, side: swapped.ok ? null : swapped.refusal.side });
         backToPick(trade, now());
         this.sendTradeState(trade);
         return;
@@ -1698,17 +1739,24 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       }
       this.closeTrade(trade);
       const after = [swapped.a, swapped.b] as const;
-      seats.forEach((seat, index) => {
-        const side: TradeSide = index === 0 ? 0 : 1;
-        const sessionId = trade.sessions[side];
-        const got = swapped.gave[otherSide(side)];
-        const befriended = newlyBefriended(seat.progress, got);
-        seat.progress = after[side];
+      // Both seats take what was saved before anything is sent or the story runs, so a throw in either
+      // cannot leave one seat holding its old progress for a later save to write back.
+      const befriended = seats.map((seat, side) => newlyBefriended(seat.progress, swapped.gave[otherSide(side === 0 ? 0 : 1)]));
+      seats.forEach((seat, side) => {
+        seat.progress = after[side === 0 ? 0 : 1];
         // The transaction saved the seat as it stands, position and settings too.
         seat.dirty = false;
         seat.savedAt = at;
-        this.clients.get(sessionId)?.send(SERVER_MESSAGES.tradeDone, { gave: swapped.gave[side], got } satisfies TradeDoneMessage);
-        if (!this.applyStory(sessionId, seat, countEvents(seat.progress, befriended, story))) this.clients.get(sessionId)?.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
+      });
+      seats.forEach((seat, index) => {
+        const side: TradeSide = index === 0 ? 0 : 1;
+        const sessionId = trade.sessions[side];
+        const client = this.clients.get(sessionId);
+        client?.send(SERVER_MESSAGES.tradeDone, { gave: swapped.gave[side], got: swapped.gave[otherSide(side)] } satisfies TradeDoneMessage);
+        if (!this.applyStory(sessionId, seat, countEvents(seat.progress, befriended[index] ?? [], story))) client?.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
+        // The places in storage moved, and the page shows storage only at a shrine.
+        const shrine = shrineAt(map, seat.walker);
+        if (shrine !== null) client?.send(SERVER_MESSAGES.storage, { shrine, storage: seat.progress.storage } satisfies StorageMessage);
       });
       log.info('trade swapped', { roomId: this.roomId, trade: trade.id, playerId: a.playerId, to: b.playerId, slots: [swapped.gave[0].length, swapped.gave[1].length] });
     }
@@ -1745,7 +1793,9 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       for (const ask of this.tradeAsks.all()) {
         const from = this.seats.get(ask.from);
         const to = this.seats.get(ask.to);
-        if (!from || !to || this.tradeBusy(from) !== null || this.tradeBusy(to) !== null) this.closeTradeAsk(ask, 'gone');
+        // As for duel asks: the asker's own doing counts as taking the ask back.
+        if (!from || this.tradeBusy(from) !== null) this.closeTradeAsk(ask, 'cancelled');
+        else if (!to || this.tradeBusy(to) !== null) this.closeTradeAsk(ask, 'gone');
       }
       const open = new Set([...this.seats.values()].flatMap((seat) => (seat.trade ? [seat.trade] : [])));
       for (const trade of open) {

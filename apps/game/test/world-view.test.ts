@@ -63,6 +63,7 @@ const facts = (x: number, y: number, extra: Partial<PlayerFacts> = {}): PlayerFa
   watching: false,
   trophy: false,
   talking: false,
+  trading: false,
   skill: '',
   bubble: '',
   bubbleCount: 0,

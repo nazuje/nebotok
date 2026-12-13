@@ -29,8 +29,11 @@ import type { PlayerSettings } from './save.ts';
  * `trade.ready`, `trade.confirm` and `say`; `trade.asked`, `trade.answered`, `trade.state`,
  * `trade.done` and `trade.ended`; their rules (`TRADE_*`, `BUBBLE_*`); the refusal `noStanding`;
  * and `trading`, `bubble` and `bubbleCount` on each player.
+ * 18: a move offered mid-trade: `move.choose` is taken while trading and sends the trade back to
+ * picking, `trade.ready` is refused while a move offer waits, and an offer whose team place now
+ * holds another species is refused `invalid`. Same messages, so the contract hash is 17's.
  */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 /**
  * The client-server contract each protocol version stands for, as hashed by
@@ -49,6 +52,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   15: '0beb26a352577f',
   16: '1a61c246104a08',
   17: '0c016f839672f9',
+  18: '0c016f839672f9',
 };
 
 export type WorldInfo = {

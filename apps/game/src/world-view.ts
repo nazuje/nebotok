@@ -19,6 +19,8 @@ export type PlayerFacts = {
   /** Won a duel a short while ago. */
   readonly trophy: boolean;
   readonly talking: boolean;
+  /** In an open trade with someone. */
+  readonly trading: boolean;
   /** The skill they are doing (`fishing`, `foraging`, `cooking`), or `''`. */
   readonly skill: string;
   /** The emote or phrase shown over their courier (content/together.json), or `''`. */
@@ -39,6 +41,7 @@ export type ShownPlayer = {
   readonly watching: boolean;
   readonly trophy: boolean;
   readonly talking: boolean;
+  readonly trading: boolean;
   readonly skill: string;
   readonly bubble: string;
   readonly bubbleCount: number;
@@ -178,7 +181,7 @@ export function createWorldView(): WorldView {
         const self = id === selfId;
         const motion = self && prediction ? predictedMotion(prediction, now) : trackedMotion(track, facts, now);
         const { at, facing, walking } = motion;
-        return { id, name: facts.name, avatar: facts.avatar, self, connected: facts.connected, inBattle: facts.inBattle, duelling: facts.duelling, watching: facts.watching, trophy: facts.trophy, talking: facts.talking, skill: facts.skill, bubble: facts.bubble, bubbleCount: facts.bubbleCount, bubbleAt, tile: { x: facts.x, y: facts.y }, moving: facts.moving, at, facing, walking };
+        return { id, name: facts.name, avatar: facts.avatar, self, connected: facts.connected, inBattle: facts.inBattle, duelling: facts.duelling, watching: facts.watching, trophy: facts.trophy, talking: facts.talking, trading: facts.trading, skill: facts.skill, bubble: facts.bubble, bubbleCount: facts.bubbleCount, bubbleAt, tile: { x: facts.x, y: facts.y }, moving: facts.moving, at, facing, walking };
       }),
   };
   return view;

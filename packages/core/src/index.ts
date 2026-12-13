@@ -309,7 +309,7 @@ export {
 } from './creatures.ts';
 export { isRepaired, knowableMoves, sanitizeProgress, type ProgressRepairs } from './save-repair.ts';
 export { xpForWin, xpToNextLevel, gainXp, sentOut, awardXp } from './growth.ts';
-export { learnedMoves, learnMoves, learnTeamMoves, chooseMove, answerMove, type MoveLearning, type PendingMove } from './learning.ts';
+export { learnedMoves, learnMoves, learnTeamMoves, chooseMove, answerMove, offerFits, type MoveLearning, type PendingMove, type TeamMove } from './learning.ts';
 export { buttonUnlocked, learnedBy, defaultLoadout, loadoutFits, repairLoadout, grownLoadout, type LoadoutContent } from './loadout.ts';
 export {
   BattleMoveMessage,

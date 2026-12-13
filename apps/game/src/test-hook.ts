@@ -76,6 +76,8 @@ export type TestPlayer = {
   trophy: boolean;
   /** Talking to a character, so the world shows a speech mark on their name. */
   talking: boolean;
+  /** In an open trade, so the player card greys out Trade. */
+  trading: boolean;
   /** The skill they are doing, or `''`: the world draws its action beside them. */
   skill: string;
   x: number;

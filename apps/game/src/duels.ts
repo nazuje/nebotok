@@ -88,6 +88,11 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     if (to) options.requests.send(() => to.send(type, payload));
   };
   const courier = (id: string) => options.couriers().find((player) => player.id === id) ?? null;
+  /** Whether the courier with key `id` is in a trade, battle, talk or duel, so the server would answer an ask "Not now". */
+  const busy = (id: string) => {
+    const player = courier(id);
+    return player !== null && (player.trading || player.inBattle || player.talking || player.duelling);
+  };
   const portrait = (id: string) => {
     const player = courier(id);
     return player ? [avatarPortrait(player.avatar)] : [];
@@ -127,20 +132,25 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     options.trade(to);
   }
 
-  /** The player card: who they are, Trade, and a duel while arena fights are on and they stand near enough. */
+  /** The player card: who they are, Trade, and a duel while arena fights are on and they stand near enough. Asks are greyed out while they are busy. */
   function menu(to: string, language: Language): Node[] {
     const player = courier(to);
     const from = options.standing();
     const duel = arena && from !== null && player !== null && inDuelReach(from, player.tile);
+    const free = !busy(to);
+    const asks = (made: HTMLButtonElement) => {
+      made.disabled = !free;
+      return made;
+    };
     return [
       el('div', { className: 'duel-faces' }, portrait(to)),
       ...(player ? [el('h2', { className: 'duel-title player-name', text: player.name })] : []),
-      pictureButton('primary player-trade', pictureIcon('trade', 48), text('trade.button', language), () => trade(to)),
+      asks(pictureButton('primary player-trade', pictureIcon('trade', 48), text('trade.button', language), () => trade(to))),
       ...(duel
         ? [
             el('p', { className: 'duel-even player-duel' }, [pictureIcon('challenge', 32), el('span', { text: text('duel.challenge', language) })]),
-            pictureButton('secondary duel-even-match', pictureIcon('even-match', 48), text('duel.evenMatch', language), () => ask(to, true)),
-            pictureButton('secondary duel-real-levels', pictureIcon('level-badge', 48), text('duel.realLevels', language), () => ask(to, false)),
+            asks(pictureButton('secondary duel-even-match', pictureIcon('even-match', 48), text('duel.evenMatch', language), () => ask(to, true))),
+            asks(pictureButton('secondary duel-real-levels', pictureIcon('level-badge', 48), text('duel.realLevels', language), () => ask(to, false))),
           ]
         : []),
       pictureButton('secondary duel-close', pictureIcon('cross', 32), text('duel.close', language), () => set(null)),
@@ -186,14 +196,14 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     const language = options.language();
     root.hidden = shown === null;
     if (shown?.kind === 'asked') bar.style.width = `${((Math.max(0, shown.until - now) / DUEL_ANSWER_MS) * 100).toFixed(1)}%`;
-    const next = JSON.stringify([language, shown, arena, shown ? (courier(shown.with)?.avatar ?? null) : null]);
+    const next = JSON.stringify([language, shown, arena, shown ? (courier(shown.with)?.avatar ?? null) : null, shown?.kind === 'menu' && busy(shown.with)]);
     if (next === key) return;
     key = next;
     if (!shown) return root.replaceChildren();
     root.dataset.kind = shown.kind;
     root.setAttribute('aria-label', (shown.kind === 'menu' ? courier(shown.with)?.name : undefined) ?? text(LABELS[shown.kind], language));
     root.replaceChildren(el('div', { className: 'duel-card' }, cardOf(shown, language)));
-    root.querySelector<HTMLElement>('.primary')?.focus();
+    root.querySelector<HTMLElement>('.primary:not(:disabled)')?.focus();
   }
 
   function cardOf(card: Shown, language: Language): Node[] {
@@ -222,6 +232,11 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     if (!message.yes && was.kind === 'asking') options.toast('duel.no');
   }
 
+  /** An answer sent while the connection was down is lost, and the server ends the asks of a player who drops: any card goes. */
+  function reconnected() {
+    if (shown) set(null);
+  }
+
   function onRefused(message: Refused) {
     // The refusal's own toast says why; the card waiting on the request goes.
     if (message.request === CLIENT_MESSAGES.duelAsk && shown?.kind === 'asking') set(null);
@@ -231,8 +246,10 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     joined: (joined) => {
       room = joined;
       const stops = [joined.onMessage(SERVER_MESSAGES.duelAsked, onAsked), joined.onMessage(SERVER_MESSAGES.duelAnswered, onAnswered), joined.onMessage(SERVER_MESSAGES.refused, onRefused)];
+      joined.onReconnect(reconnected);
       return () => {
         for (const stop of stops) stop();
+        joined.onReconnect.remove(reconnected);
         if (room === joined) room = null;
         if (shown) set(null);
       };

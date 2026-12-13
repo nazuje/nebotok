@@ -5,7 +5,7 @@ How the browser talks to the server: an HTTP API for profiles and sessions, then
 `src/profile.ts`, `src/messages.ts` for battles and teams, `src/story-messages.ts` for talks and
 `src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels, `src/trade-messages.ts` for trades and
 `src/together-messages.ts` for phrases and emotes), so client and server import the
-same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **17**),
+same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **18**),
 including a change to what the server accepts or requires with the same messages: protocol 7 is
 protocol 6 with the starter only through a talk, protocol 8 adds skills and the job board,
 protocol 9 judges the tiny games exactly as they are drawn, protocol 10 adds the player's
@@ -16,7 +16,9 @@ three for a best of 3 (`arena.pick` and the arena room's `picking` and `between`
 protocol 15 the duel island and watching (`duel.watch`, giving up, the duel marks on players and
 `watching` in `arena.started`), and protocol 16 the sounds setting (`settings.sounds` and `sounds` in
 `settings`), and protocol 17 trading, phrases and emotes (`trade.*`, `say`, the refusal
-`noStanding`, and `trading`, `bubble` and `bubbleCount` on players; see "Trading, phrases and emotes").
+`noStanding`, and `trading`, `bubble` and `bubbleCount` on players; see "Trading, phrases and emotes"),
+and protocol 18 a move offered mid-trade (`move.choose` taken while trading, `trade.ready` refused
+while a move offer waits, and a stale offer refused `invalid`).
 `scripts/lib/protocol-contract.test.mjs` hashes the message names, the client message schemas, the
 attempt timing constants, server switches such as `STARTER_NEEDS_TALK` and `SKILLS_NEED_STARTER`,
 the duel, trade and bubble rules, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
@@ -225,7 +227,10 @@ Duels and arena fights do not use these messages: see "Arena fights" below.
 A message that does not match its schema closes the connection (4002), as with walking. A message
 that matches but is not allowed now (not in a battle, an illegal move, a treat the player has not
 got, `storage.swap` away from a shrine, `move.choose` with no offer waiting (`notNow`) or for
-another offer (`invalid`)) is answered with `refused`, and nothing changes. The client
+another offer (`invalid`)) is answered with `refused`, and nothing changes. An offer remembers the
+species it was made to: should its team place hold another creature by the answer (after a
+trade), `move.choose` is refused `invalid` and the offer is dropped, as if skipped, with the next
+offer and `progress` after it. The client
 shows `refused.<reason>` from `content/strings.json`.
 
 ### Server to client
@@ -821,8 +826,8 @@ Client to server:
 | `trade.ask` | `{ to }`: the other player's key in `players` (1 to 32 characters) | Both free, within reach | Sends `trade.asked` to the other player. Refused `invalid` for yourself or a key nobody has, `inBattle` while you fight, `tooFar`, and `notNow` for anything else: either busy or without a creature, an ask of either waiting, or the same pair within 30 s (`TRADE_PAUSE_MS`) of a no, no answer or take-back, either way round |
 | `trade.answer` | `{ yes }` | A `trade.asked` waits for you | Yes opens the trade when both can still have it (else refused `notNow` and the ask ends): both get `trade.answered` with `yes` and a `trade.state`. No declines. No answer in 20 s (`TRADE_ANSWER_MS`) declines by itself. Refused `notNow` when no ask waits for you |
 | `trade.cancel` | `{}` | Your ask waits, or a trade is open | Takes the ask back (the pair then waits `TRADE_PAUSE_MS`, as after a no), or ends the open trade as `cancelled` with nothing swapped. Refused `notNow` when you have neither |
-| `trade.offer` | `{ slots }`: up to `TRADE_SLOTS` (3), each `{ creature: { from: 'team' \| 'storage', index } }` or `{ item, count }`, each creature place and item once | A trade is open, picking | Replaces everything in your tray, clears both ready marks and sends `trade.state` to both. Refused `invalid` when it does not fit you now (core `validOffer`: a place with no creature, more of an item than you carry, or an item whose kind `inventory.json` does not mark `trade`; quest items never), `notNow` with no trade open or on the "swap?" screen |
-| `trade.ready` | `{ ready }` | A trade is open, picking | Marks your tray ready or not. Refused `noStanding`, `full` or `bagFull` while `blocked` is about your side, and `notNow` while `blocked` is about theirs or both trays are empty. When both are ready the trade moves to the `confirm` step |
+| `trade.offer` | `{ slots }`: up to `TRADE_SLOTS` (3), each `{ creature: { from: 'team' \| 'storage', index } }` or `{ item, count }`, each creature place and item once | A trade is open | Replaces everything in your tray, clears both ready marks, goes back to picking (also from the "swap?" screen, though the page sends trays only while picking) and sends `trade.state` to both. A storage creature may be offered from anywhere, not only at a shrine: storage is yours wherever you stand, and the page just shows it only at one. Refused `invalid` when it does not fit you now (core `validOffer`: a place with no creature, more of an item than you carry, or an item whose kind `inventory.json` does not mark `trade`; quest items never), `notNow` with no trade open |
+| `trade.ready` | `{ ready }` | A trade is open | Marks your tray ready or not. Refused `noStanding`, `full` or `bagFull` while `blocked` is about your side, and `notNow` while `blocked` is about theirs, both trays are empty or either trader has a `move.offer` waiting. When both are ready the trade moves to the `confirm` step. `{ ready: false }` on the "swap?" screen is its "No, thanks": both go back to picking, ready marks off, with a fresh `trade.state` |
 | `trade.confirm` | `{}` | The `confirm` step | Your yes on the "swap?" screen. When both have confirmed, the server checks the trays against both players' progress again and swaps them all at once (core `applyTrade`), saves both players and sends `trade.done` then `progress` to each; if the swap is refused now, both go back to picking with a fresh `trade.state`. Refused `notNow` before the `confirm` step |
 
 Server to client:
@@ -844,22 +849,35 @@ is a trade with one tray empty; two empty trays are never swapped. Either all of
 hands or nothing does.
 
 **Order.** On a yes: `trade.answered`, then `trade.state` to both. After a swap: `trade.done`, then
-`progress` and any `quest.changed` (a befriended species counts for quests), to each player. A
-player who drops or leaves ends the trade as `left` for the other.
+`progress` and any `quest.changed` (a befriended species counts for quests), then `storage` to a
+player standing at a shrine (the places in it may have moved), to each player. A player who drops
+or leaves ends the trade as `left` for the other, and their asks end too. What the server said
+meanwhile is lost to the dropped page, so on reconnecting it takes down any trade screen (with
+"The trade is off.") and ask card, duel cards too.
+
+**Asks and the pause.** An ask that ends without a yes because the asker took it back, left,
+dropped or started something that keeps them busy (a talk, a battle) pauses the pair for
+`TRADE_PAUSE_MS`, as a no does, so one player cannot pop the card up again and again; so does a yes
+the asker can no longer have. Only one that ends because of the one asked does not. Duel asks
+(`DUEL_PAUSE_MS`) work the same way.
 
 **On the server** (`apps/server/src/trades.ts`, `world-room.ts`). Asks wait on a desk shared in
 shape with duel asks (`asks.ts`), and a duel ask and a trade ask of the same player wait on each
 other. A player whose save cannot be written (a newer save version than the server's) cannot trade.
 While a trade is open the player is busy, as in a talk: nobody can ask them to duel or trade, wild
 creatures do not appear, and `team.reorder`, `storage.swap`, `starter.choose`, `loadout.set`,
-`move.choose`, `talk.start`, `gather.start`, `cook.start`, the job board and battle starts are
-refused `notNow` (`inBattle` in a fight), so the places in the trays never move. Should a battle
+`talk.start`, `gather.start`, `cook.start`, the job board and battle starts are refused `notNow`
+(`inBattle` in a fight), so the places in the trays never move. Should a battle
 start anyway (a test's practice fight), the trade ends as `battle`. Each tick ends a trade whose
 players are more than `TRADE_REACH` apart (`tooFar`), away or gone (`left`), or untouched for
 `TRADE_IDLE_MS` (`idle`). A trader may still walk: should a shrine heal their team or a reached mark
 finish a quest step, the trade goes back to picking with a fresh `trade.state`, so both agree to
 the trays as they are now. An offer that no longer fits its player is taken out of the tray, back
-to picking, before the next `trade.state`.
+to picking, before the next `trade.state`. Should such a quest step's experience offer a move
+(`move.offer`), the trader answers it over the trade screen: `move.choose` works while trading,
+a move learned sends the trade back to picking, and neither tray can be marked ready (nor the swap
+happen) while either trader has an offer waiting, so an offer never outlives a swap that moves its
+team place.
 
 At the swap the server checks both trays against both players' progress in memory again (core
 `applyTrade`). It writes both saves and one row in the `trades` table in one SQLite transaction

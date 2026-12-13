@@ -303,6 +303,8 @@
   "trade.firstFriend": { "en": "First friend: {name}", "sl": "Prvo prijateljstvo: {name}" },
   "trade.more": { "en": "One more", "sl": "Eno več" },
   "trade.fewer": { "en": "One fewer", "sl": "Eno manj" },
+  "trade.backToPick": { "en": "Not yet! Back to choosing.", "sl": "Še ne! Nazaj na izbiranje." },
+  "trade.toStorage": { "en": "Your team is full, so the rest wait at the shrine.", "sl": "Ekipa je polna, zato ostalo počaka v svetišču." },
   "trade.blocked.empty": { "en": "Put something in a tray.", "sl": "Nekaj daj na pladenj." },
   "trade.blocked.noStanding": { "en": "Each team needs a creature that can still play.", "sl": "Vsaka ekipa potrebuje bitje, ki še lahko igra." },
   "trade.blocked.full": { "en": "No room for more creatures.", "sl": "Ni prostora za več bitij." },

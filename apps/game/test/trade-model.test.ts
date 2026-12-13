@@ -1,7 +1,7 @@
 import { TRADE_SLOTS, type TradeSlot } from '@nebotok/core';
 import { describe, expect, it } from 'vitest';
 import { STORY } from '../src/story-content.ts';
-import { slotKey, tradeableItems, withCount, withCreature, withItem, withoutSlot } from '../src/trade-model.ts';
+import { friendShown, slotKey, storedOnArrival, tradeableItems, withCount, withCreature, withItem, withoutSlot } from '../src/trade-model.ts';
 
 const treat: TradeSlot = { item: 'plain-treat', count: 2 };
 const first: TradeSlot = { creature: { from: 'team', index: 0 } };
@@ -43,5 +43,24 @@ describe('what the bag can trade', () => {
     const inventory = [...tradeable.slice(0, 2), ...(quest ? [quest] : [])].map((item) => ({ item: item.id, count: 2 }));
     const offered = tradeableItems([...inventory, { item: 'no-such-item', count: 1 }], STORY).map((entry) => entry.item);
     expect(offered.toSorted()).toEqual(tradeable.slice(0, 2).map((item) => item.id).toSorted());
+  });
+});
+
+const creature = (species: string) => ({ creature: { species, level: 5, nickname: null, firstFriend: null } });
+
+describe('after the swap', () => {
+  it('counts the creatures got that the full team sends to storage', () => {
+    expect(storedOnArrival(2, [], [creature('glowbun')])).toBe(0);
+    expect(storedOnArrival(6, [], [creature('glowbun'), { item: 'plain-treat', count: 1 }])).toBe(1);
+    expect(storedOnArrival(5, [], [creature('glowbun'), creature('puddlepip')])).toBe(1);
+    expect(storedOnArrival(6, [first], [creature('glowbun'), creature('puddlepip')])).toBe(1);
+    expect(storedOnArrival(6, [{ creature: { from: 'storage', index: 0 } }], [creature('glowbun')])).toBe(1);
+  });
+
+  it('hides a first friend that is the player themself', () => {
+    expect(friendShown('Mia', 'Mia')).toBeNull();
+    expect(friendShown('Mia', 'Ana')).toBe('Mia');
+    expect(friendShown(null, 'Ana')).toBeNull();
+    expect(friendShown('Mia', null)).toBe('Mia');
   });
 });
