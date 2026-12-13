@@ -50,6 +50,10 @@ export const SWAP_STORED_SHOW_MS = 4400;
 
 /** How long the "back to choosing" notice shows after the "swap?" screen went back to picking. */
 export const BACK_SHOW_MS = 5000;
+/** How long after a reconnection the page waits for fresh progress to learn whether a swap it said yes to went through. */
+export const AFTER_DROP_WAIT_MS = 5000;
+
+const belongings = (progress: ProgressMessage | null) => JSON.stringify([progress?.team ?? [], progress?.inventory ?? []]);
 
 /** The trade up, for the test hook: your ask waiting, an ask to answer, the open trade, or the swap that just happened. */
 export type TestTrade = {
@@ -126,6 +130,9 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
   let spokenBlock = '';
   // Until when, in page ms, the picking screen says the "swap?" screen went back to picking.
   let backUntil = 0;
+  // The progress you had when you said yes on the "swap?" screen; after a drop, what you had then and until when to wait for fresh progress.
+  let atYes: ProgressMessage | null = null;
+  let afterDrop: { readonly progress: ProgressMessage | null; readonly had: string; readonly until: number } | null = null;
   const bar = el('span', { className: 'duel-time-fill' });
 
   const set = (next: Shown | null) => {
@@ -309,7 +316,10 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
       : [
           el('div', { className: 'duel-answers trade-answers' }, [
             pictureButton('secondary trade-back', pictureIcon('cross', 48), text('trade.decline', language), () => send(CLIENT_MESSAGES.tradeReady, { ready: false })),
-            pictureButton('primary trade-swap', pictureIcon('check', 48), text('trade.swap', language), () => send(CLIENT_MESSAGES.tradeConfirm, {})),
+            pictureButton('primary trade-swap', pictureIcon('check', 48), text('trade.swap', language), () => {
+              atYes = options.progress();
+              send(CLIENT_MESSAGES.tradeConfirm, {});
+            }),
           ]),
         ];
     return [
@@ -422,13 +432,29 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
 
   /**
    * The server ends the trade and asks of a player whose connection drops, and what it said then
-   * was lost: an ask card or trade screen still up can no longer be answered, so it goes.
+   * was lost: an ask card or trade screen still up can no longer be answered, so it goes. After your
+   * yes on the "swap?" screen the swap may have happened just before the drop, so the toast waits
+   * for the progress the server sends on the reconnection to say which.
    */
   function onReconnected() {
     const was = shown?.kind;
     if (was !== 'asking' && was !== 'asked' && was !== 'open') return;
+    const state = open();
+    if (state?.step === 'confirm' && state.mine.confirmed) {
+      afterDrop = { progress: atYes, had: belongings(atYes), until: performance.now() + AFTER_DROP_WAIT_MS };
+    } else if (was === 'open') {
+      options.toast(ENDED_LINES.cancelled);
+    }
     set(null);
-    if (was === 'open') options.toast(ENDED_LINES.cancelled);
+  }
+
+  /** Says whether the swap went through once fresh progress came after a drop, or that it is off if none comes. */
+  function settleAfterDrop(now: number) {
+    if (!afterDrop) return;
+    const progress = options.progress();
+    if (progress === afterDrop.progress && now < afterDrop.until) return;
+    options.toast(progress !== afterDrop.progress && belongings(progress) !== afterDrop.had ? 'trade.done' : ENDED_LINES.cancelled);
+    afterDrop = null;
   }
 
   function onRefused(message: Refused) {
@@ -463,6 +489,7 @@ export function createTrades(root: HTMLElement, options: TradesOptions): Trades 
     },
     frame: (now) => {
       if ((shown?.kind === 'asked' || shown?.kind === 'done') && now >= shown.until) set(null);
+      settleAfterDrop(now);
       draw(now);
     },
     overlay: () => (shown ? 'trade' : null),
