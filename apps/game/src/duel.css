@@ -132,3 +132,9 @@
 .duel-card .duel-cancel {
   min-height: var(--tap);
 }
+
+/* The player card while the other courier is busy (trading, fighting, talking or in a duel): its asks are greyed out. */
+.duel-card button:disabled {
+  opacity: 0.45;
+  filter: grayscale(1);
+}

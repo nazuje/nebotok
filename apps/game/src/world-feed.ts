@@ -17,6 +17,7 @@ const factsOf = (player: Player): PlayerFacts => ({
   watching: player.watching,
   trophy: player.trophy,
   talking: player.talking,
+  trading: player.trading,
   skill: player.skill,
   bubble: player.bubble,
   bubbleCount: player.bubbleCount,

@@ -23,16 +23,40 @@
   align-items: stretch;
 }
 
-/* Picking: the sheet fills the screen and scrolls as one, with Ready always at its foot. */
+/*
+ * Picking: the sheet fills the screen, and the picker's choices scroll between the trays and Ready,
+ * so Close and Ready always show. On a screen too short for even that, the sheet scrolls as one,
+ * its head and foot held at the top and bottom.
+ */
 .trade[data-kind='open-pick'] .trade-sheet {
   justify-self: center;
   height: 100%;
 }
 
+.trade[data-kind='open-pick'] .trade-picker {
+  flex: 1 1 auto;
+  min-height: 9rem;
+}
+
+.trade[data-kind='open-pick'] .trade-choices {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .trade-head {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-top: -12px;
+  padding-top: 12px;
+  background: white;
 }
 
 .trade-title {
@@ -222,17 +246,32 @@
   font-weight: 800;
 }
 
-.trade-blocked {
+/* A refusal and the "back to choosing" notice: one compact line, so the picker keeps its room. */
+.trade-blocked,
+.trade-back-notice,
+.trade-stored {
   flex: none;
   margin: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 2px 4px 2px 8px;
   border: 3px solid var(--wait);
   border-radius: 14px;
   background: #fff4e5;
+  font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1.2;
+}
+
+.trade-back-notice,
+.trade-stored {
+  border-color: var(--accent);
+  background: #eef5ff;
+}
+
+.trade-stored {
+  min-height: var(--tap);
 }
 
 .trade-blocked[data-reason='empty'] {
@@ -325,6 +364,18 @@
 
 .trade-choice:disabled {
   opacity: 0.5;
+}
+
+/* A fainted creature: dimmed, with the team screen's arrow to the shrine. */
+.trade-choice[data-fainted='true'] .trade-art,
+.trade-choice[data-fainted='true'] .trade-name {
+  opacity: 0.55;
+  filter: grayscale(1);
+}
+
+.trade-choice .rest-hint {
+  display: inline-flex;
+  align-items: center;
 }
 
 .trade-choice-check {
@@ -440,6 +491,15 @@
   justify-content: center;
 }
 
+.trade-swap-slot.stored {
+  outline: 3px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.trade-stored-mark {
+  flex: none;
+}
+
 .trade-answers button,
 .trade-done-close {
   min-height: 64px;
@@ -484,15 +544,44 @@
   }
 }
 
-/* A phone held upright: smaller names in the trays, and names under the pictures on the "swap?" screen, so both sides fit. */
+/*
+ * A phone held upright: lower trays (one empty slot each, smaller pictures and names, no first
+ * friend, which the picker and the "swap?" screen show), so the picker has room, and names under
+ * the pictures on the "swap?" screen, so both sides fit.
+ */
 @media (max-width: 480px) {
-  .trade-tray,
+  .trade-tray {
+    gap: 4px;
+    padding: 4px 6px 6px;
+  }
+
   .trade-slot-button {
-    padding: 6px;
+    padding: 2px 4px;
+  }
+
+  .trade-slots {
+    gap: 4px;
+  }
+
+  .trade-slot,
+  .trade-slot-button {
+    min-height: 52px;
+  }
+
+  .trade-slot.empty ~ .trade-slot.empty,
+  .trade-tray .trade-friend {
+    display: none;
+  }
+
+  .trade-tray .trade-art,
+  .trade-tray .trade-art .creature,
+  .trade-tray .trade-art canvas.item-icon {
+    width: 40px;
+    height: 40px;
   }
 
   .trade-tray .trade-name {
-    font-size: 0.85rem;
+    font-size: 0.8rem;
   }
 
   .trade-swap-slot {
@@ -541,17 +630,14 @@
     align-self: start;
   }
 
+  .trade-back-notice {
+    grid-area: blocked;
+    align-self: end;
+  }
+
   .trade-picker {
     grid-area: picker;
     min-height: 0;
-  }
-
-  .trade-choices {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
 
   .trade-foot {

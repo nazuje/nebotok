@@ -7,10 +7,15 @@
 // no, which the phone hears as a toast with its cross. After the 30 s pause the phone asks again and
 // the tablet says yes. On the trade screen the phone puts its whole team in its tray and sees the
 // refusal's picture (a team needs a creature that can still play) with Ready off, takes one back by
-// tapping its slot, and adds two of a treat with the picker's plus; the tablet adds a creature and
-// an ingredient and marks its tray ready, which the phone's next change clears. Both ready, both
-// see the "swap?" screen side by side, both say yes, the swap plays and both saves hold the new
-// creatures with their first friend, which the tablet's team screen shows. Each step checks the
+// tapping its slot, and adds two of a treat with the picker's plus; its fainted creature is dimmed with
+// the arrow to the shrine, and on the phone Close and Ready stay on the screen. The tablet adds a
+// creature and an ingredient and marks its tray ready, which the phone's next change clears. Both
+// ready, both see the "swap?" screen side by side; the phone says "No, thanks" and both are back to
+// choosing with its picture and line; both ready again, both say yes, the swap plays and both saves
+// hold the new creatures with their first friend, which the tablet's team screen shows. Then the
+// phone's connection drops twice, once while choosing and once after its yes on the swap screen:
+// the tablet hears the trade is off, the phone's screen clears when it is back, nothing is swapped,
+// and the two can trade again. Each step checks the
 // test hook's trade state and the sounds it played. The bubble button (apps/game/src/bubbles.ts) shows on
 // the world before and after, and it and its grid stay hidden under every card, including an ask that
 // arrives while the tablet has the grid open. Fails on any console error, failed or outside
@@ -94,7 +99,7 @@ const answererTile = offsets.map(([dx, dy]) => ({ x: spawn.x + dx, y: spawn.y + 
 if (!answererTile) throw new Error('trade-check: nowhere to stand near the spawn');
 
 const TEAMS = {
-  asker: () => [newCreature(STARTERS[0], 6, world.battle), newCreature(STARTERS[1], 5, world.battle)],
+  asker: () => [newCreature(STARTERS[0], 6, world.battle), newCreature(STARTERS[1], 5, world.battle), { ...newCreature(STARTERS[1], 4, world.battle), hp: 0 }],
   answerer: () => [newCreature(STARTERS[2], 7, world.battle), newCreature(STARTERS[0], 3, world.battle)],
 };
 const BAGS = { asker: [{ item: TREAT, count: 3 }], answerer: [{ item: INGREDIENT, count: 4 }] };
@@ -108,7 +113,7 @@ async function preparePlayer(spec) {
   const position = { map: world.map.id, x: at.x, y: at.y, facing: 'down' };
   const progress = { ...emptyProgress(), team: TEAMS[spec.role](), inventory: BAGS[spec.role] };
   services.progress.save(made.value.id, createSave({ settings: defaultSettings(), name, language: spec.language, createdAt: new Date().toISOString(), position, ...progress }));
-  return { id: made.value.id, name, tile: at };
+  return { id: made.value.id, name, tile: at, teamSize: progress.team.length };
 }
 
 const smallTargets = (page) =>
@@ -129,6 +134,17 @@ const drawn = (locator, wanted = 1) =>
       async () => (await locator.count()) === wanted,
       () => false,
     );
+/** Whether every element `selector` matches lies wholly on the screen, so it shows without scrolling. */
+const onScreen = (page, selector) =>
+  page.locator(selector).evaluateAll(
+    (items) =>
+      items.length > 0 &&
+      items.every((item) => {
+        const box = item.getBoundingClientRect();
+        const { clientWidth, clientHeight } = document.documentElement;
+        return box.width > 0 && box.top >= 0 && box.left >= 0 && box.bottom <= clientHeight + 0.5 && box.right <= clientWidth + 0.5;
+      }),
+  );
 const sideways = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 
 /** One player's page on its device and language, with what it found wrong and its screenshots. */
@@ -141,6 +157,23 @@ async function openPlayer(browser, spec, problems, screenshots) {
   const page = await context.newPage();
   const label = `${chosen.name}-${spec.where}-${spec.language}`;
   watch(context, page, problems, { allowedHost });
+  // Every socket goes through here, so `drop` can cut the connection and refuse new ones for a while, as a phone losing the network does.
+  const sockets = [];
+  let offlineUntil = 0;
+  await context.routeWebSocket(
+    () => true,
+    (socket) => {
+      if (Date.now() < offlineUntil) {
+        socket.close({ code: 4010, reason: 'trade-check offline' }).catch(() => {});
+        return;
+      }
+      sockets.push({ socket, server: socket.connectToServer() });
+    },
+  );
+  const drop = async (ms) => {
+    offlineUntil = Date.now() + ms;
+    await Promise.all(sockets.splice(0).flatMap(({ socket, server }) => [server.close({ code: 1001 }).catch(() => {}), socket.close({ code: 4010, reason: 'trade-check drop' }).catch(() => {})]));
+  };
   const shot = async (step) => {
     await nextFrames(page);
     const path = join(shots, `${label}-${step}.png`);
@@ -156,7 +189,7 @@ async function openPlayer(browser, spec, problems, screenshots) {
     await page.goto(`${base}/?test=1`);
     await until(page, (s) => s.screen === 'profiles', `${label}: the profile list`);
     await page.locator(`.profile-card[data-profile-id="${player.id}"]`).tap();
-    await until(page, (s) => s.screen === 'world' && s.connection === 'connected' && s.progress?.team.length === 2, `${label}: the world`);
+    await until(page, (s) => s.screen === 'world' && s.connection === 'connected' && s.progress?.team.length === player.teamSize, `${label}: the world`);
   };
   const tap = (selector) => page.locator(selector).first().tap({ timeout: 5_000 });
   const trade = (check, what, timeoutMs = 10_000) => until(page, (s) => check(s.trade, s), `${label}: ${what}`, timeoutMs);
@@ -173,7 +206,7 @@ async function openPlayer(browser, spec, problems, screenshots) {
     problems.push(`${label} on ${screen}: bubble button ${together.button ? 'shown' : 'hidden'}, grid ${together.open ? 'open' : 'closed'}, ${await visible()} visible`);
     return false;
   };
-  return { ...player, spec, label, page, shot, fits, signIn, tap, trade, played, bubblesHidden, close: () => context.close() };
+  return { ...player, spec, label, page, shot, fits, signIn, tap, trade, played, bubblesHidden, drop, close: () => context.close() };
 }
 
 const say = (id, language) => STRINGS[id][language];
@@ -203,12 +236,51 @@ async function askFromCard(asker, answerer, expect, { shoot }) {
   expect(await asker.bubblesHidden(), 'the bubble button shows over the waiting card');
 }
 
+/**
+ * The asker's connection drops while choosing (`pick`) or after its yes on the swap screen (`swap`):
+ * the answerer's trade ends with "left", and the asker's screen, whose end message was lost, clears
+ * with "the trade is off" once it is back.
+ */
+async function dropMidTrade(asker, answerer, expect, when) {
+  await askFromCard(asker, answerer, expect, { shoot: false });
+  await answerer.trade((t) => t?.kind === 'asked', `the ask before a drop mid-${when}`);
+  await answerer.tap('#trade .trade-accept');
+  await asker.trade(openStep('pick'), `the trade screen before a drop mid-${when}`);
+  await answerer.trade(openStep('pick'), `the trade screen before a drop mid-${when}`);
+  await asker.tap('#trade .tab-team');
+  await asker.tap('#trade .trade-choice[data-place="team:0"]');
+  await asker.trade((t) => t?.mine?.offer.length === 1, `a creature in its tray before a drop mid-${when}`);
+  if (when === 'swap') {
+    await answerer.tap('#trade .tab-bag');
+    await answerer.tap(`#trade .trade-choice[data-place="item:${INGREDIENT}"]`);
+    await answerer.trade((t) => t?.mine?.offer.length === 1, 'an ingredient in its tray before the drop');
+    await answerer.tap('#trade .trade-ready');
+    await answerer.trade((t) => t?.mine?.ready === true, 'its tray ready before the drop');
+    await asker.tap('#trade .trade-ready');
+    await asker.trade(openStep('confirm'), 'the swap screen before the drop');
+    await asker.tap('#trade .trade-swap');
+    await asker.trade((t) => t?.mine?.confirmed === true, 'its yes before the drop');
+  }
+  await asker.drop(3_000);
+  await answerer.trade((t, s) => t === null && s.toast === 'trade.ended.left', `the trade ended by the drop mid-${when}`);
+  await answerer.shot(`10-${when}-other-dropped`);
+  await asker.trade((t, s) => t === null && s.connection === 'connected' && s.toast === 'trade.ended.cancelled', `its screen cleared after the drop mid-${when}`, 30_000);
+  await until(asker.page, (s) => s.together.button, `${asker.label}: the bubble button back on the world after the drop mid-${when}`);
+  await asker.shot(`10-${when}-after-reconnect`);
+}
+
 async function checkTrade(browser) {
   const problems = [];
   const notes = [];
   const screenshots = [];
   const expect = (ok, message) => {
     if (!ok) problems.push(message);
+  };
+  /** On a phone the trade screen keeps Close and Ready on the screen; only the list to choose from scrolls. */
+  const keepsButtons = async (player, where) => {
+    const selectors = ['#trade .trade-close', '#trade .trade-ready'];
+    const shown = await Promise.all(selectors.map((selector) => onScreen(player.page, selector)));
+    selectors.forEach((selector, index) => expect(shown[index], `${player.label} on ${where}: ${selector} is not wholly on the screen`));
   };
   const [asker, answerer] = await inTurn(PLAYERS, (spec) => openPlayer(browser, spec, problems, screenshots));
   try {
@@ -251,6 +323,14 @@ async function checkTrade(browser) {
     await answerer.trade(openStep('pick'), 'the trade screen');
     await asker.trade(openStep('pick'), 'the trade screen');
 
+    // The empty trade screen on the phone: the fainted creature dimmed with the arrow to the shrine.
+    const fainted = asker.page.locator('#trade .trade-choice[data-fainted="true"]');
+    expect((await drawn(fainted.locator('.rest-hint:visible'))) && (await fainted.getAttribute('data-place')) === 'team:2', 'the fainted creature shows no rest hint');
+    expect((await asker.page.locator('#trade .trade-choice[data-fainted="false"] .rest-hint').count()) === 0, 'a standing creature shows the rest hint');
+    await keepsButtons(asker, 'the empty trade screen');
+    await asker.fits('the empty trade screen');
+    await asker.shot('3c-empty-trade');
+
     // The asker's whole team: refused with its picture, Ready off; one taken back by its slot.
     await asker.tap('#trade .trade-choice[data-place="team:0"]');
     await asker.trade((t) => t?.mine?.offer.length === 1, 'the first creature in its tray');
@@ -263,6 +343,7 @@ async function checkTrade(browser) {
     expect((await blocked.textContent())?.includes(say('trade.blocked.noStanding', asker.spec.language)), 'the refusal does not say trade.blocked.noStanding');
     expect((await blocked.locator('.trade-speaker').count()) === 1, 'the refusal has no speaker button');
     expect(await asker.page.locator('#trade .trade-ready').isDisabled(), 'Ready can be tapped while the trays are refused');
+    await keepsButtons(asker, 'the refusal');
     await asker.fits('the refusal');
     await asker.shot('4-refusal');
     await asker.tap('#trade .trade-tray.mine .trade-slot:nth-child(2) .trade-slot-button');
@@ -311,6 +392,26 @@ async function checkTrade(browser) {
       await player.fits('the swap screen');
       await player.shot('6-swap');
     });
+
+    // "No, thanks" on the swap screen: both are back to choosing, with a picture, a line and a sound, and get ready again.
+    await asker.tap('#trade .trade-back');
+    // Side by side: the notice shows for only a few seconds.
+    await Promise.all([asker, answerer].map(async (player) => {
+      await player.trade((t) => openStep('pick')(t) && t.backToPick, 'back to choosing after "No, thanks"');
+      const notice = player.page.locator('#trade .trade-back-notice');
+      expect(await drawn(notice.locator('[data-picture="pictures/again"]:visible')), `${player.label}'s back-to-choosing notice shows no picture`);
+      expect((await notice.textContent())?.includes(say('trade.backToPick', player.spec.language)), `${player.label}'s back-to-choosing notice does not say trade.backToPick`);
+      expect((await notice.locator('.trade-speaker').count()) === 1, `${player.label}'s back-to-choosing notice has no speaker button`);
+      expect((await readState(player.page)).sounds.played.slice(-4).some((each) => each.id === 'world.trade.declined'), `${player.label} played no world.trade.declined going back to choosing`);
+      await player.fits('back to choosing');
+      await player.shot('6b-back-to-pick');
+    }));
+    await keepsButtons(asker, 'back to choosing');
+    await answerer.tap('#trade .trade-ready');
+    await answerer.trade((t) => t?.mine?.ready === true, 'its tray ready after "No, thanks"');
+    await asker.tap('#trade .trade-ready');
+    await asker.trade(openStep('confirm'), 'the swap screen again');
+    await answerer.trade(openStep('confirm'), 'the swap screen again');
     await asker.tap('#trade .trade-swap');
     await asker.trade((t) => t?.mine?.confirmed === true, 'its yes');
     await answerer.tap('#trade .trade-swap');
@@ -333,10 +434,18 @@ async function checkTrade(browser) {
     const saved = (player) => services.progress.load(player.id)?.data;
     const askerSave = saved(asker);
     const answererSave = saved(answerer);
-    expect(askerSave?.team.length === 2 && askerSave.team[1]?.species === STARTERS[2] && askerSave.team[1].firstFriend === answerer.name, `the asker's saved team is ${JSON.stringify(askerSave?.team.map(({ species, firstFriend }) => ({ species, firstFriend })))}`);
+    expect(askerSave?.team.length === 3 && askerSave.team[2]?.species === STARTERS[2] && askerSave.team[2].firstFriend === answerer.name, `the asker's saved team is ${JSON.stringify(askerSave?.team.map(({ species, firstFriend }) => ({ species, firstFriend })))}`);
     expect(answererSave?.team.length === 2 && answererSave.team[1]?.species === STARTERS[0] && answererSave.team[1].firstFriend === asker.name, `the answerer's saved team is ${JSON.stringify(answererSave?.team.map(({ species, firstFriend }) => ({ species, firstFriend })))}`);
     expect(askerSave?.inventory.some((entry) => entry.item === INGREDIENT && entry.count === 1) && !askerSave.inventory.some((entry) => entry.item === TREAT), `the asker's saved bag is ${JSON.stringify(askerSave?.inventory)}`);
     expect(answererSave?.inventory.some((entry) => entry.item === TREAT && entry.count === 3) && answererSave.inventory.some((entry) => entry.item === INGREDIENT && entry.count === 3), `the answerer's saved bag is ${JSON.stringify(answererSave?.inventory)}`);
+
+    // Two drops mid-trade: nothing more is swapped, and the pair can trade again after each.
+    await dropMidTrade(asker, answerer, expect, 'pick');
+    await dropMidTrade(asker, answerer, expect, 'swap');
+    expect(lines.filter((line) => line.msg === 'trade swapped').length === 1, 'a trade cut by a drop swapped');
+    expect(JSON.stringify(saved(asker)?.team) === JSON.stringify(askerSave?.team), 'the asker\'s saved team changed in a trade cut by a drop');
+    notes.push('two drops mid-trade ended it for both and cleared the dropped page');
+
     await until(answerer.page, (s) => s.progress?.team[1]?.firstFriend === asker.name, `${answerer.label}: the new creature in its team`);
     await answerer.tap('.team-button');
     await until(answerer.page, (s) => s.screen === 'team', `${answerer.label}: the team screen`);

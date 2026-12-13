@@ -321,6 +321,8 @@ export const REQUIRED_STRING_IDS = [
   'trade.firstFriend',
   'trade.more',
   'trade.fewer',
+  'trade.backToPick',
+  'trade.toStorage',
   'trade.blocked.empty',
   'trade.blocked.noStanding',
   'trade.blocked.full',

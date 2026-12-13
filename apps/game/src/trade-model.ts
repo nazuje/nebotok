@@ -1,4 +1,4 @@
-import { TRADE_SLOTS, isTradeable, type BagRules, type CreaturePlace, type ItemCount, type StringId, type TradeBlock, type TradeEndReason, type TradeSlot } from '@nebotok/core';
+import { MAX_TEAM, TRADE_SLOTS, isTradeable, type BagRules, type CreaturePlace, type ItemCount, type StringId, type TradeBlock, type TradeEndReason, type TradeSlot, type TradeSlotView } from '@nebotok/core';
 
 /**
  * The trade screen's pure helpers (docs/protocol.md, "Trading"): the tray you are filling as the
@@ -39,6 +39,21 @@ export function tradeableItems(inventory: readonly ItemCount[], rules: BagRules)
     }),
   );
 }
+
+/**
+ * How many of the creatures `got` in a swap went into storage, as core `applyTrade` places them: the
+ * creatures `offer` gave from the team leave it first, then each one got fills the team up to
+ * MAX_TEAM and the rest go to storage. `teamBefore` is the team's size before the swap. The stored
+ * ones are the last creatures of `got`.
+ */
+export function storedOnArrival(teamBefore: number, offer: readonly TradeSlot[], got: readonly TradeSlotView[]): number {
+  const gave = offer.filter((slot) => 'creature' in slot && slot.creature.from === 'team').length;
+  const arriving = got.filter((slot) => 'creature' in slot).length;
+  return Math.max(0, arriving - Math.max(0, MAX_TEAM - (teamBefore - gave)));
+}
+
+/** A creature's first friend as this player should see it: nobody when it is the player's own courier, who traded it away and got it back. */
+export const friendShown = (firstFriend: string | null | undefined, viewer: string | null): string | null => (firstFriend && firstFriend !== viewer ? firstFriend : null);
 
 /** The trade's sounds, short and soft: an ask, a no, a slot filled, a tray ready and the swap. */
 export const TRADE_SOUNDS = { asked: 'world.trade.asked', declined: 'world.trade.declined', slot: 'world.trade.slot', ready: 'world.trade.ready', done: 'world.trade.done' } as const;

@@ -21,8 +21,15 @@ export type MoveLearning = {
   readonly offered: readonly string[];
 };
 
-/** A move a team creature may learn by forgetting one of its four: `index` is its team place. */
-export type PendingMove = { readonly index: number; readonly move: string };
+/** A move a team creature learned: `index` is its team place. */
+export type TeamMove = { readonly index: number; readonly move: string };
+
+/**
+ * A move a team creature may learn by forgetting one of its four: `index` is its team place, and
+ * `species` the creature's species when it was offered, since the place can hold another creature
+ * by the time the player answers (a trade, for one).
+ */
+export type PendingMove = TeamMove & { readonly species: string };
 
 /**
  * The moves a creature learns by growing from `before` to `after` (the same creature, as `gainXp`
@@ -50,15 +57,15 @@ export function learnMoves(before: CreatureInstance, after: CreatureInstance, co
  * after it gained experience (`awardXp`). Returns the team with the moves learned at once, those
  * moves, and the moves to offer, in team order and then learnset order.
  */
-export function learnTeamMoves(before: readonly CreatureInstance[], after: readonly CreatureInstance[], content: BattleContent): { readonly team: CreatureInstance[]; readonly learned: PendingMove[]; readonly offers: PendingMove[] } {
-  const learned: PendingMove[] = [];
+export function learnTeamMoves(before: readonly CreatureInstance[], after: readonly CreatureInstance[], content: BattleContent): { readonly team: CreatureInstance[]; readonly learned: TeamMove[]; readonly offers: PendingMove[] } {
+  const learned: TeamMove[] = [];
   const offers: PendingMove[] = [];
   const team = after.map((creature, index) => {
     const was = before[index];
     if (!was) return creature;
     const learning = learnMoves(was, creature, content);
     learned.push(...learning.learned.map((move) => ({ index, move })));
-    offers.push(...learning.offered.map((move) => ({ index, move })));
+    offers.push(...learning.offered.map((move) => ({ index, move, species: creature.species })));
     return learning.creature;
   });
   return { team, learned, offers };
@@ -75,9 +82,12 @@ export function chooseMove(creature: CreatureInstance, move: string, forget: num
   return { ...creature, moves: creature.moves.with(forget, move) };
 }
 
-/** `chooseMove` for the team creature at `pending.index`. Null when there is none there or the answer cannot be done. */
+/** Whether the team place of an offered move still holds a creature of the species it was offered to. */
+export const offerFits = (progress: Progress, pending: PendingMove): boolean => progress.team[pending.index]?.species === pending.species;
+
+/** `chooseMove` for the team creature at `pending.index`. Null when there is none there, it is not of the species offered to, or the answer cannot be done. */
 export function answerMove(progress: Progress, pending: PendingMove, forget: number | null): Progress | null {
-  const creature = progress.team[pending.index];
+  const creature = offerFits(progress, pending) ? progress.team[pending.index] : undefined;
   const chosen = creature ? chooseMove(creature, pending.move, forget) : null;
   if (!chosen) return null;
   return chosen === creature ? progress : { ...progress, team: progress.team.with(pending.index, chosen) };
