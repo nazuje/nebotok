@@ -6,6 +6,27 @@
         "en": "Post Shrine",
         "sl": "Poštno svetišče"
       }
+    },
+    {
+      "id": "vetrnica-shrine",
+      "name": {
+        "en": "Wind Shrine",
+        "sl": "Vetrno svetišče"
+      }
+    },
+    {
+      "id": "kapljica-shrine",
+      "name": {
+        "en": "Pond Shrine",
+        "sl": "Ribniško svetišče"
+      }
+    },
+    {
+      "id": "ivje-shrine",
+      "name": {
+        "en": "Frost Shrine",
+        "sl": "Ledeno svetišče"
+      }
     }
   ],
   "teamFainted": {

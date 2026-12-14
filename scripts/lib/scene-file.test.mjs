@@ -74,6 +74,8 @@ describe('parseScene', () => {
     expect(prepared({ quest: 'the-grey-letter', at: { x: 33, y: 14 }, team }).problems).toContain('a quest and its step go together');
     expect(prepared({ at: { x: 14, y: 16 } }).problems).toContain('say a quest and step, a team, or both');
     expect(prepared({ at: { x: 14, y: 16 }, team: [{ species: 'nobody', level: 8 }] }).ok).toBe(false);
+    expect(prepared({ map: 'vetrnica', at: { x: 4, y: 13 }, team }).ok).toBe(true);
+    expect(prepared({ map: 'nowhere', at: { x: 4, y: 13 }, team }).ok).toBe(false);
   });
 
   it('refuses a duel ask, a watch or a duel mark of a player who is not in the scene', () => {

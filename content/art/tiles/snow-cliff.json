@@ -1,0 +1,8 @@
+{
+  "recolour": "tiles/cliff",
+  "palette": {
+    "d": "#e9f6ff",
+    "r": "#9a9aa8",
+    "n": "#6e6e80"
+  }
+}

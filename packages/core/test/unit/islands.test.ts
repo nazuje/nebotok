@@ -96,14 +96,17 @@ describe('glide spots and landings on a map', () => {
   });
 
   it('reads the real islands, each playable, with glide spots that reach each other', () => {
-    const post = readMap('post-island');
-    const cove = readMap('test-cove');
-    expect([playabilityProblems(post), playabilityProblems(cove)]).toEqual([[], []]);
-    expect(glidesTo(post, 'test-cove')).toHaveLength(1);
-    expect(glidesTo(cove, 'post-island')).toHaveLength(1);
-    const [there] = glidesTo(post, 'test-cove');
-    expect(isWalkable(cove, landingPoint(cove, there!))).toBe(true);
-    expect(checkContentFile('maps/test-cove.tmj', JSON.parse(readFileSync(new URL('../../../../content/maps/test-cove.tmj', import.meta.url), 'utf8')))).toEqual({ ok: true });
+    const maps = world.islands.map((each) => readMap(each.map));
+    expect(maps.map((map) => [map.id, playabilityProblems(map)])).toEqual(world.islands.map((each) => [each.map, []]));
+    const [post, ...away] = maps;
+    for (const map of away) {
+      // The post island reaches every island directly, so a goal on any of them is one glide away.
+      const [there] = glidesTo(post!, map.id);
+      expect(isWalkable(map, landingPoint(map, there!))).toBe(true);
+      const [back] = glidesTo(map, post!.id);
+      expect(isWalkable(post!, landingPoint(post!, back!))).toBe(true);
+    }
+    expect(checkContentFile('maps/vetrnica.tmj', JSON.parse(readFileSync(new URL('../../../../content/maps/vetrnica.tmj', import.meta.url), 'utf8')))).toEqual({ ok: true });
   });
 });
 
@@ -120,7 +123,7 @@ describe('islands', () => {
     const settings = WorldSettings.parse(world);
     expect(startIsland(settings).map).toBe(settings.startMap);
     expect(startIsland(settings).unlockFlag).toBeNull();
-    expect(islandOfMap(settings.islands, 'test-cove')?.placeholder).toBe(true);
+    expect(islandOfMap(settings.islands, 'vetrnica')?.placeholder).toBe(true);
     expect(islandOfMap(settings.islands, 'nowhere')).toBeUndefined();
   });
 
@@ -157,9 +160,9 @@ describe('islands', () => {
   });
 
   it('takes glide.start with an island id only', () => {
-    expect(GlideStartMessage.safeParse({ to: 'test-cove' }).success).toBe(true);
-    expect(GlideStartMessage.safeParse({ to: 'Test Cove' }).success).toBe(false);
-    expect(GlideStartMessage.safeParse({ to: 'test-cove', glide: 'post-glide' }).success).toBe(false);
+    expect(GlideStartMessage.safeParse({ to: 'vetrnica' }).success).toBe(true);
+    expect(GlideStartMessage.safeParse({ to: 'Vetrnica' }).success).toBe(false);
+    expect(GlideStartMessage.safeParse({ to: 'vetrnica', glide: 'post-glide' }).success).toBe(false);
   });
 });
 

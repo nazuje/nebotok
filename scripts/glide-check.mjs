@@ -1,10 +1,11 @@
 // Level 4 glide check: gliding between islands in the real client (apps/game/src/glides.ts) against
 // the real server, in headless, muted Chromium or WebKit. The server runs in this process, from the
 // built game. Two players, a phone and a tablet in the two languages (crossed between the browsers),
-// stand on the post island from prepared saves: the phone beside the glide spot, the tablet a few
-// tiles off. The phone taps the glide spot and sees the glide card with a picture button for each
-// island it reaches, taps the cove, sees the gliding card, and lands on the cove's landing, where the
-// map drawn is the cove and the tablet's courier is gone. The tablet sees the phone's courier vanish
+// stand on the post island from prepared saves: the phone beside the glide spot, with the story flag
+// that opens the first island it reaches, the tablet a few tiles off. The phone taps the glide spot
+// and sees the glide card with a picture button for each island it reaches, only that one open, taps
+// it, sees the gliding card, and lands on its landing, where the map drawn is that island and the
+// tablet's courier is gone. The tablet sees the phone's courier vanish
 // as it takes off and stay gone. Then the phone glides back, lands beside the glide spot it left, and
 // the tablet sees it again. Each step checks the test hook and the server's saves. Fails on any
 // console error, failed or outside request, small touch target or sideways scrolling.
@@ -17,7 +18,7 @@ import { createGameServer } from '../apps/server/src/app.ts';
 import { readConfig } from '../apps/server/src/config.ts';
 import { createLog } from '../apps/server/src/log.ts';
 import { createServices } from '../apps/server/src/services.ts';
-import { DIRECTIONS, PLAYER_SPAWN, createSave, defaultSettings, emptyProgress, encounterZoneAt, glidesTo, isWalkable, newCreature, shrineAt, stepFrom } from '../packages/core/src/index.ts';
+import { DIRECTIONS, PLAYER_SPAWN, createSave, defaultSettings, emptyProgress, encounterZoneAt, glidesTo, islandOpen, isWalkable, newCreature, shrineAt, stepFrom } from '../packages/core/src/index.ts';
 import { BROWSERS, DEVICES, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, tappable, tilesToScreen, until, watch } from './lib/game-page.mjs';
 import { inTurn, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort } from './lib/server-process.mjs';
@@ -67,7 +68,7 @@ const allowedHost = new URL(base).host;
 const world = services.world;
 const results = [];
 
-/** The other island the start map's first glide spot reaches, both maps, and the glide spots between them. */
+/** The first other island a glide spot of the start map reaches, both maps, and the glide spots between them. */
 const home = world.map;
 const away = world.islands.find((island) => island.map !== home.id && glidesTo(home, island.id).length > 0);
 if (!away) throw new Error('glide-check: no glide spot on the start map reaches another island');
@@ -77,6 +78,9 @@ const [outward] = glidesTo(home, away.id);
 const [homeward] = glidesTo(awayMap, homeIsland.id);
 if (!homeward) throw new Error(`glide-check: no glide spot on ${away.map} reaches ${homeIsland.id}`);
 const free = (map, tile) => isWalkable(map, tile) && encounterZoneAt(map, tile) === null && shrineAt(map, tile) === null;
+/** The flyer has the story flag that opens the island it glides to, and no other. */
+const flyerFlags = away.unlockFlag === null ? [] : [away.unlockFlag];
+const cardIslands = home.glides[outward].reaches.map((id) => ({ id, open: islandOpen(world.islands.find((island) => island.id === id), flyerFlags) }));
 const besideGlide = DIRECTIONS.map((direction) => stepFrom(home.glides[outward], direction)).find((tile) => free(home, tile));
 const spawn = home.spawns[PLAYER_SPAWN];
 /** The tablet stands two or three tiles from the flyer, so both couriers are on its screen. */
@@ -98,7 +102,8 @@ async function preparePlayer(spec) {
   if (!made.ok) throw new Error(`glide-check: making ${name}: ${made.error}`);
   const at = spec.role === 'flyer' ? besideGlide : stayerTile;
   const position = { map: home.id, x: at.x, y: at.y, facing: 'down' };
-  const progress = { ...emptyProgress(), team: [newCreature('glowbun', 5, world.battle)] };
+  const flags = spec.role === 'flyer' ? flyerFlags : [];
+  const progress = { ...emptyProgress(), team: [newCreature('glowbun', 5, world.battle)], story: { ...emptyProgress().story, flags } };
   services.progress.save(made.value.id, createSave({ settings: defaultSettings(), name, language: spec.language, createdAt: new Date().toISOString(), position, ...progress }));
   return { id: made.value.id, name, tile: at };
 }
@@ -200,9 +205,9 @@ async function checkGlide(browser) {
     await until(stayer.page, (s) => sees(s) && s.tags.some((tag) => tag.name === flyer.name), `${stayer.label}: ${flyer.name} on the post island`);
     await stayer.shot('0-both-on-home');
 
-    // The glide card: a picture button for the island the spot reaches, and a close button.
+    // The glide card: a picture button for each island the spot reaches, and a close button.
     const card = await openGlide(flyer, home, outward, expect);
-    expect(JSON.stringify(card.glide.islands) === JSON.stringify([{ id: away.id, open: true }]), `${flyer.label}: the glide card offers ${JSON.stringify(card.glide.islands)}`);
+    expect(JSON.stringify(card.glide.islands) === JSON.stringify(cardIslands), `${flyer.label}: the glide card offers ${JSON.stringify(card.glide.islands)}`);
     expect((await flyer.page.locator('#glide .duel-title').textContent()) === say('glide.title', flyer.spec.language), `${flyer.label}: the glide card is not titled glide.title`);
     expect((await flyer.page.locator('#glide .glide-close [data-picture="pictures/cross"]').count()) === 1, `${flyer.label}: the glide card has no close button with its cross`);
     await flyer.fits('the glide card');

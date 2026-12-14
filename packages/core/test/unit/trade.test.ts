@@ -35,7 +35,7 @@ describe('who may trade', () => {
   it('reaches TRADE_REACH tiles along either axis, and no further, on the same island only', () => {
     expect(inTradeReach(at(5, 5), at(5 + TRADE_REACH, 5 - TRADE_REACH))).toBe(true);
     expect(inTradeReach(at(5, 5), at(5 + TRADE_REACH + 1, 5))).toBe(false);
-    expect(inTradeReach(at(5, 5), at(5, 5, 'test-cove'))).toBe(false);
+    expect(inTradeReach(at(5, 5), at(5, 5, 'vetrnica'))).toBe(false);
   });
 
   it('turns away a player with no creature yet', () => {

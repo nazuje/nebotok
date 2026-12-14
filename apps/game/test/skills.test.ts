@@ -200,7 +200,8 @@ describe('the recipe book', () => {
 describe('the Skills tab', () => {
   it('names the next level that unlocks something, and nothing past the last', () => {
     const fishing = [...SKILLS.spots.values()].filter((spot) => spot.skill === 'fishing').toSorted((a, b) => a.level - b.level);
-    expect(nextUnlock('fishing', 1, STORY)).toEqual({ level: fishing[1]!.level, items: [fishing[1]!.item] });
+    const next = fishing.filter((spot) => spot.level === fishing.find((each) => each.level > 1)!.level);
+    expect(nextUnlock('fishing', 1, STORY)).toEqual({ level: next[0]!.level, items: [...new Set(next.map((spot) => spot.item))] });
     expect(nextUnlock('fishing', fishing.at(-1)!.level, STORY)).toBeNull();
     expect(nextUnlock('cooking', 1, STORY)?.items).toEqual([SKILLS.recipes.get('fish-biscuit')!.makes]);
   });
@@ -255,7 +256,8 @@ describe('skill news', () => {
     expect(news.map(({ tone }) => tone)).toEqual(['good', 'good']);
     expect(news[0]!.lines('en')).toEqual([format('skill.gained', 'en', { item: itemName(pebbleCove.item, 'en'), count: 1 }), `No room for more: ${itemName(pebbleCove.item, 'en')}`]);
     const ledge = SKILLS.spots.get('breezy-ledge')!;
-    expect(news[1]!.lines('en')).toEqual([`${SKILLS.skills.get('fishing')!.name.en} level 6!`, ledge.name.en]);
+    const ledges = [...SKILLS.spots.values()].filter((spot) => spot.skill === 'fishing' && spot.level === 6).map((spot) => spot.name.en);
+    expect(news[1]!.lines('en')).toEqual([`${SKILLS.skills.get('fishing')!.name.en} level 6!`, [...new Set(ledges)].join(', ')]);
     expect(news[1]!.picture).toBeTypeOf('function');
     expect(unlockedItems('fishing', 6, STORY)).toEqual([ledge.item]);
     expect(unlockedItems('cooking', SKILLS.recipes.get('fish-biscuit')!.level, STORY)).toContain(SKILLS.recipes.get('fish-biscuit')!.makes);

@@ -1,7 +1,7 @@
 // Plays the live skill content and prints the minutes of play to each level, averaged over many
 // players, so the XP curve stays near two to three hours to the top level:
 // - one skill alone: a steady gatherer or cook, 12 s a gather or cook, 85% success, the best ready
-//   spot or best known recipe, and 14 s to gather each ingredient a cook uses;
+//   spot of the start island or best known recipe, and 14 s to gather each ingredient a cook uses;
 // - whole players training all three skills with the job board, as a child plays the games
 //   (packages/core/src/game-sim.ts): "mixed" takes turns between the board and free play, "board
 //   first" works the board whenever it can;
@@ -15,10 +15,13 @@ import {
   PLAYER_SIM_DEFAULTS,
   SKILL_SIM_DEFAULTS,
   loadBattleContent,
+  WorldSettings,
   loadStoryContent,
+  readTiledMap,
   simulateGames,
   simulatePlayers,
   simulateSkills,
+  withSpotsOnly,
 } from '../packages/core/src/index.ts';
 
 const { values } = parseArgs({ options: { runs: { type: 'string', default: '50' } } });
@@ -39,7 +42,7 @@ const dialogue = Object.fromEntries(
     .filter((file) => file.endsWith('.json'))
     .map((file) => [file.slice(0, -'.json'.length), read(`dialogue/${file.slice(0, -'.json'.length)}`)]),
 );
-const content = loadStoryContent(
+const story = loadStoryContent(
   {
     npcs: read('npcs'),
     dialogue,
@@ -51,6 +54,11 @@ const content = loadStoryContent(
   },
   battle,
 );
+// Players train at one island's spots at a time; the start island has the most of every skill.
+const { startMap } = WorldSettings.parse(read('world'));
+const startIsland = readTiledMap(startMap, JSON.parse(readFileSync(new URL(`../content/maps/${startMap}.tmj`, import.meta.url), 'utf8')));
+if (!startIsland.ok) throw new Error(startIsland.problems.join('\n'));
+const content = withSpotsOnly(story, new Set(Object.keys(startIsland.map.spots)));
 
 const results = simulateSkills(content, runs);
 const { gatherMs, cookMs, ingredientMs, successPercent } = SKILL_SIM_DEFAULTS;

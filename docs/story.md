@@ -1,6 +1,6 @@
 # The placeholder story
 
-This is the Slice B story: four characters, six deliveries and two chapters. It is a placeholder
+This is the Slice B story, with Slice E's islands: seven characters, nine deliveries and three chapters. It is a placeholder
 so the game has something to play while the kids write the real one. Use this page on the story
 day as a starting point: keep what they like, throw out the rest.
 
@@ -11,7 +11,18 @@ keeps their creatures, items and levels (`docs/protocol.md`, "Saves").
 
 The player is a new courier for the Sky Post, carrying letters between floating islands. The
 first island, Post Island, has the post office, a meadow with tall grass, a small shrine, windy
-grass in the south-west and a lookout on the east edge.
+grass in the south-west and a lookout on the east edge. A kite on its west shore glides to the
+three placeholder islands, each opened by a letter in chapter 3:
+
+- **Vetrnica**, the windy island: cliffs, gusty grass (gale weather), a wind shrine and a lookout
+  peak.
+- **Kapljica**, the rainy island: ponds with lily pads and reeds, a ferry dock, rainy reeds (rain
+  weather) and a pond shrine.
+- **Ivje**, the frosty island: snow, an ice pond, frosty drifts (frost weather) and the frost
+  shrine.
+
+Their wild creatures are stronger than Post Island's (levels 6 to 9, 8 to 11, then 10 to 13), and
+each has two to three gathering spots with the ingredients Post Island already has.
 
 ## The characters
 
@@ -21,6 +32,9 @@ grass in the south-west and a lookout on the east edge.
 | **Tobolko**, keeper of bags and treats | by the meadow | Patient and a little dramatic ("Oh dear, oh dear!"). Teaches battles and befriending. |
 | **Mehurka**, the shrine keeper | by the shrine | Calm. Speaks in short sentences. Loves bubbles. |
 | **Vetrinka**, the weather-watcher | at the east lookout | Sharp-eyed and worried about the winds. |
+| **Pihec**, the lookout keeper | at the lookout on Vetrnica | Breathless and excited. Never sleeps, like the wind. |
+| **Regica**, the ferry frog | on the dock by Kapljica's pond | Cheerful, says "Ribbit!", ferries little creatures across the ponds. |
+| **Srenka**, the frost shrine keeper | by the shrine on Ivje | Quiet and wise. Watches the far sky. |
 
 Names have no č, š or ž so English readers can say them too.
 
@@ -50,7 +64,29 @@ Names have no č, š or ž so English readers can say them too.
    Storms don't eat." She sends the letter back to Bavko, who turns it over: it is addressed "To
    the new courier". *To be continued.* Reward: 50 experience, 3 storm treats.
 
-The cloud creature has no name yet. It is spooky, but nothing gets hurt.
+## Chapter 3: Letters to the Islands
+
+A placeholder chapter that opens the islands one by one. Each island's letter comes from the one
+before, and each delivery opens the next island.
+
+7. **A Letter for the Lookout** (from Bavko, after 6). The other islands have had no mail for ages.
+   Bavko gives the courier a letter for Pihec, which opens Vetrnica. Pihec has had no mail for
+   weeks, because the wind blew it all past him. Delivering it opens Kapljica. He sends the courier
+   up the peak, where the wind spins round and round "as if something far away is stirring the
+   sky". Reward: 60 experience, 3 gale treats, 2 sky mint.
+8. **A Letter for Regica** (from Pihec, after 7). A letter for Regica blew in with the gusts.
+   Delivering it opens Ivje. The creatures in the reeds are restless: win a battle there, then hop
+   back to Regica. Reward: 80 experience, 3 rain treats, 3 pebblefish.
+9. **A Letter for the Frost Shrine** (from Regica, after 8). Regica cannot hop that far in the cold.
+   Bring Srenka her letter, rest at the frost shrine, then listen: from the shrine she watches a
+   dark cloud swallow the small clouds, one by one. "We call it Oblakojed, the cloud-eater. One day
+   it may come to our islands. If it does, nobody can push it back alone. But everyone together
+   can." Back home, Bavko: "If dark
+   clouds ever roll over an island, everyone goes there and pushes them back together." This is
+   the hint the shared storm events wait for. Reward: 100 experience, 3 frost treats, 2 frostcaps.
+
+The cloud creature's placeholder name is Oblakojed (the cloud-eater). It is spooky, but nothing
+gets hurt.
 
 ## Side chapter: Odd Jobs
 
@@ -100,12 +136,16 @@ what to cook for whom.
 - `grey-letter-read`: Vetrinka read the grey letter.
 - `storm-seen`: the courier saw the cloud from the lookout. Tobolko and Mehurka notice it after.
 - `chapter-1-done`: Bavko found the letter is for the courier. Ends chapter 2.
+- `vetrnica-open`, `kapljica-open`, `ivje-open`: open each island (`content/world.json`). Bavko's
+  letter opens Vetrnica, Pihec's delivery Kapljica and Regica's Ivje.
+- `storm-hint-heard`: Srenka told the courier about the cloud-eater. Storm events wait for it.
+- `island-letters-done`: the courier told Bavko about the cloud-eater. Ends chapter 3.
 
 ## Questions for the story day
 
 - Who sent the grey letter, and why to the new courier?
 - What is the hungry cloud? What should it be called?
-- What is on the outer islands, and who lives there?
+- What is on the outer islands, and who lives there? What should they and their keepers be called?
 - What should Bavko, Tobolko, Mehurka and Vetrinka really be called, and what do they look like?
 - Which jobs should a courier do next, and which treats should each creature love?
 
@@ -116,5 +156,7 @@ what to cook for whom.
 - Gathering spots, recipes, the pot and the board, and the job templates: `content/spots.json`,
   `content/recipes.json`, `content/stations.json` and `content/jobs.json`. Favourite treats:
   `content/creatures/species.json`.
-- Quest items (hello note, Mehurka's bell, wind gauge, grey letter): `content/items.json`.
+- Quest items (hello note, Mehurka's bell, wind gauge, grey letter and the three island letters):
+  `content/items.json`.
+- Islands: `content/world.json` and their maps in `content/maps/`.
 - How the files fit together: "The story" in `content/AGENTS.md`.

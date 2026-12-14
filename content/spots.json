@@ -116,6 +116,123 @@
         "en": "Glimmer Drop",
         "sl": "Lesketavi prepad"
       }
+    },
+    {
+      "id": "skymint-patch-c",
+      "skill": "foraging",
+      "item": "skymint",
+      "level": 5,
+      "xp": 14,
+      "difficulty": 2,
+      "look": "mint-patch",
+      "name": {
+        "en": "Sky Mint Patch",
+        "sl": "Gredica nebesne mete"
+      }
+    },
+    {
+      "id": "cloudberry-bush-c",
+      "skill": "foraging",
+      "item": "cloudberry",
+      "level": 1,
+      "xp": 8,
+      "difficulty": 1,
+      "look": "berry-bush",
+      "name": {
+        "en": "Cloudberry Bush",
+        "sl": "Grm oblačnic"
+      }
+    },
+    {
+      "id": "gusty-ledge",
+      "skill": "fishing",
+      "item": "breezefin",
+      "level": 6,
+      "xp": 22,
+      "difficulty": 2,
+      "look": "cloud-ripple",
+      "name": {
+        "en": "Gusty Ledge",
+        "sl": "Sunkovita polica"
+      }
+    },
+    {
+      "id": "lily-pond",
+      "skill": "fishing",
+      "item": "pebblefish",
+      "level": 1,
+      "xp": 12,
+      "difficulty": 1,
+      "look": "cloud-ripple",
+      "name": {
+        "en": "Lily Pond",
+        "sl": "Lokvanjev ribnik"
+      }
+    },
+    {
+      "id": "misty-pool",
+      "skill": "fishing",
+      "item": "glimmercarp",
+      "level": 12,
+      "xp": 36,
+      "difficulty": 3,
+      "look": "cloud-ripple",
+      "name": {
+        "en": "Misty Pool",
+        "sl": "Megleni tolmun"
+      }
+    },
+    {
+      "id": "cloudberry-bush-d",
+      "skill": "foraging",
+      "item": "cloudberry",
+      "level": 1,
+      "xp": 8,
+      "difficulty": 1,
+      "look": "berry-bush",
+      "name": {
+        "en": "Cloudberry Bush",
+        "sl": "Grm oblačnic"
+      }
+    },
+    {
+      "id": "frostcap-ring-b",
+      "skill": "foraging",
+      "item": "frostcap",
+      "level": 15,
+      "xp": 36,
+      "difficulty": 3,
+      "look": "frostcap-ring",
+      "name": {
+        "en": "Frost Button Ring",
+        "sl": "Krog ivnatih gobic"
+      }
+    },
+    {
+      "id": "frostcap-ring-c",
+      "skill": "foraging",
+      "item": "frostcap",
+      "level": 15,
+      "xp": 36,
+      "difficulty": 3,
+      "look": "frostcap-ring",
+      "name": {
+        "en": "Frost Button Ring",
+        "sl": "Krog ivnatih gobic"
+      }
+    },
+    {
+      "id": "ice-hole",
+      "skill": "fishing",
+      "item": "glimmercarp",
+      "level": 12,
+      "xp": 36,
+      "difficulty": 3,
+      "look": "cloud-ripple",
+      "name": {
+        "en": "Ice Hole",
+        "sl": "Luknja v ledu"
+      }
     }
   ]
 }

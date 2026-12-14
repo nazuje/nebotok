@@ -44,7 +44,7 @@ export const PICTURES = [
   'trade', 'ready', 'gift',
   'emote-wave', 'emote-laugh', 'emote-dance', 'emote-jump', 'emote-thumbs-up', 'emote-sleepy', 'emote-cheer', 'emote-shrug', 'emote-heart',
   'phrase-hi', 'phrase-come-here', 'phrase-follow-me', 'phrase-look', 'phrase-help', 'phrase-thank-you', 'phrase-good-game', 'phrase-want-to-trade',
-  'glide', 'island-post', 'island-cove',
+  'glide', 'island-post', 'island-vetrnica', 'island-kapljica', 'island-ivje',
 ] as const;
 export type PictureId = (typeof PICTURES)[number];
 

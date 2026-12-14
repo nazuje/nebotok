@@ -26,7 +26,9 @@ through the story: before they join, their save is replaced by one the story bot
 quest's step (`scripts/lib/story-saves.mjs`), standing on that tile. A `"team": [{ "species":
 "glowbun", "level": 8 }]` there gives them that team instead, at the quest's step or, without
 `quest` and `step`, as a new player who already has it; `"healthPercent": 30` on a creature
-starts it hurt, at that share of its health. It needs this worktree's
+starts it hurt, at that share of its health. `"map": "vetrnica"` there (an island's `map` from
+`content/world.json`) stands the player on that island's tile instead of the start map's, with the
+story flag that opens the island added to their save (`letters-on-vetrnica.json` does). It needs this worktree's
 `npm run dev`, not `--url`, because the save is written into the dev server's database.
 
 **Steps** run in order, each finished before the next starts. A player's first step is their `join`.
@@ -110,8 +112,9 @@ Gotchas:
 
 - The page reconnects after a drop only once its room has been up for 5 seconds (the SDK's
   `minUptime`), so `wait` 5000 after the last `join` before a `drop`.
-- Tiles are map coordinates (`content/maps/<id>.tmj`); a `walk` to a tile no courier can stand on
-  is refused.
+- Tiles are map coordinates (`content/maps/<id>.tmj`) of the island the player stands on: the
+  start map, or a prepared player's `map`. A `walk` to a tile no courier can stand on is refused.
+  No step glides, so a player stays on the island they joined on.
 - Test players' positions are saved like anyone's, so a second run starts them where the first
   ended. Begin with a `walk` to put each one where the scene needs them.
 - `npm run dev`'s database is `.local-data/`, so test players stay in its profile list. The game

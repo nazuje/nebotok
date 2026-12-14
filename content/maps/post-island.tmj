@@ -425,7 +425,7 @@
       {
        "name": "reaches",
        "type": "string",
-       "value": "test-cove"
+       "value": "vetrnica,kapljica,ivje"
       }
      ],
      "rotation": 0,
@@ -450,7 +450,7 @@
     {
      "height": 0,
      "id": 22,
-     "name": "cove-glide",
+     "name": "vetrnica-glide",
      "point": true,
      "rotation": 0,
      "type": "",
@@ -458,6 +458,30 @@
      "width": 0,
      "x": 72,
      "y": 216
+    },
+    {
+     "height": 0,
+     "id": 23,
+     "name": "kapljica-glide",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 56,
+     "y": 200
+    },
+    {
+     "height": 0,
+     "id": 24,
+     "name": "ivje-glide",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 56,
+     "y": 232
     }
    ],
    "opacity": 1,
@@ -468,7 +492,7 @@
   }
  ],
  "nextlayerid": 12,
- "nextobjectid": 23,
+ "nextobjectid": 25,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",
@@ -478,12 +502,12 @@
    "columns": 4,
    "firstgid": 1,
    "image": "sky-tiles.png",
-   "imageheight": 64,
+   "imageheight": 112,
    "imagewidth": 64,
    "margin": 0,
    "name": "sky-tiles",
    "spacing": 0,
-   "tilecount": 16,
+   "tilecount": 27,
    "tileheight": 16,
    "tilewidth": 16,
    "tiles": [
@@ -579,6 +603,56 @@
     },
     {
      "id": 15,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 21,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 23,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 24,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 25,
      "properties": [
       {
        "name": "collides",

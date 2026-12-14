@@ -1,0 +1,20 @@
+{
+  "name": "letters-on-vetrnica",
+  "about": "Two couriers on Vetrnica, the first island Bavko sends a letter to, one on a phone in English, one on a tablet in Slovenian: each brings Pihec his letter, the other sees the speech mark, and each delivery opens Kapljica for whoever made it.",
+  "players": [
+    { "id": "lan", "name": "Scena Lan", "avatar": "green", "browser": "chromium", "device": "iphone-portrait", "language": "en", "prepared": { "quest": "letter-for-the-lookout", "step": "deliver-letter", "map": "vetrnica", "at": { "x": 23, "y": 6 } } },
+    { "id": "zarja", "name": "Scena Zarja", "avatar": "purple", "browser": "webkit", "device": "ipad-landscape", "language": "sl", "prepared": { "quest": "letter-for-the-lookout", "step": "deliver-letter", "map": "vetrnica", "at": { "x": 21, "y": 6 } } }
+  ],
+  "steps": [
+    { "do": "join", "player": "lan" },
+    { "do": "join", "player": "zarja" },
+    { "do": "waitFor", "player": "lan", "until": { "sees": ["zarja"], "lacksFlags": ["kapljica-open"] }, "shot": "on-vetrnica" },
+    { "do": "talk", "player": "lan", "npc": "pihec", "open": true },
+    { "do": "waitFor", "player": "zarja", "until": { "talking": ["lan"], "talk": "none" }, "shot": "lan-delivers" },
+    { "do": "talk", "player": "lan", "npc": "pihec" },
+    { "do": "waitFor", "player": "lan", "until": { "talk": "none", "flags": ["kapljica-open"] }, "shot": "kapljica-open" },
+    { "do": "waitFor", "player": "zarja", "until": { "quiet": ["lan"], "lacksFlags": ["kapljica-open"] } },
+    { "do": "talk", "player": "zarja", "npc": "pihec" },
+    { "do": "waitFor", "player": "zarja", "until": { "talk": "none", "flags": ["kapljica-open"] }, "shot": "both-delivered" }
+  ]
+}

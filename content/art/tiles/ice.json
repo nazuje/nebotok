@@ -1,0 +1,29 @@
+{
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "o": "#bfe6ff",
+    "w": "#ffffff",
+    "v": "#9fd4ff"
+  },
+  "frames": {
+    "still": [
+      "ooooooooooooooov",
+      "owwoooooooooooov",
+      "owoooooooooooooo",
+      "oooooooooowwoooo",
+      "ooooooooowwooooo",
+      "oooooooooooooooo",
+      "oooooooooooooooo",
+      "ooooovoooooooooo",
+      "ooooooooooooooov",
+      "oooooooooooooooo",
+      "oowooooooooooooo",
+      "owwooooooovooooo",
+      "oooooooooooooooo",
+      "ooooooooooowwooo",
+      "oooooooooowwoooo",
+      "vooooooooooooooo"
+    ]
+  }
+}

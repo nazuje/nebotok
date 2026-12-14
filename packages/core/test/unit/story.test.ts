@@ -237,8 +237,8 @@ describe('links between the story files', () => {
   });
 
   it('places each character on one map once any is placed, and finds quest marks, zones and shrines', () => {
-    const world = { zones: ['post-meadow', 'windy-rise'], shrines: ['post-shrine'] };
-    const lookout = { lookout: { x: 3, y: 0 } };
+    const world = { zones: ['post-meadow', 'windy-rise', 'kapljica-reeds'], shrines: ['post-shrine', 'ivje-shrine'] };
+    const lookout = { lookout: { x: 3, y: 0 }, 'vetrnica-peak': { x: 2, y: 0 } };
     expect(storyMapProblems(storyContent, { ...world, maps: [rowMap('a', {}, lookout)] })).toEqual([]);
     expect(storyMapProblems(storyContent, { ...world, maps: [rowMap('a', { bavko: { x: 0, y: 0 }, moon: { x: 1, y: 0 } }, lookout), rowMap('b', { bavko: { x: 2, y: 0 } })] })).toEqual([
       'maps/b.tmj: npc "bavko" is also on another map, or twice',
@@ -246,6 +246,9 @@ describe('links between the story files', () => {
       'npcs.json "tobolko": is on no map\'s "npcs" layer',
       'npcs.json "mehurka": is on no map\'s "npcs" layer',
       'npcs.json "vetrinka": is on no map\'s "npcs" layer',
+      'npcs.json "pihec": is on no map\'s "npcs" layer',
+      'npcs.json "regica": is on no map\'s "npcs" layer',
+      'npcs.json "srenka": is on no map\'s "npcs" layer',
     ]);
     const golden = goldenStory.content;
     expect(storyMapProblems(golden, { maps: [], zones: [], shrines: [] })).toEqual([

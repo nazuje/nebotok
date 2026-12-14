@@ -194,7 +194,7 @@ export function reachableNodes(dialogue: { readonly entries: readonly DialogueEn
 export const DialogueFile = z
   .strictObject({
     npc: ContentId,
-    entries: z.array(DialogueEntry).min(1).max(20),
+    entries: z.array(DialogueEntry).min(1).max(40),
     nodes: z.record(NodeId, DialogueNode),
   })
   .superRefine((dialogue, ctx) => {

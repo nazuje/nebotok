@@ -120,6 +120,54 @@
     {
       "if": [
         {
+          "quest": "letter-for-the-shrine",
+          "at": "tell-bavko"
+        }
+      ],
+      "node": "storm-news"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-lookout",
+          "is": "available"
+        }
+      ],
+      "node": "islands-offer"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-lookout",
+          "is": "active"
+        }
+      ],
+      "node": "lookout-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-ferry",
+          "is": "active"
+        }
+      ],
+      "node": "ferry-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "is": "active"
+        }
+      ],
+      "node": "shrine-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
           "quest": "treats-from-scratch",
           "at": "one-job"
         }
@@ -142,6 +190,15 @@
         }
       ],
       "node": "job-waiting"
+    },
+    {
+      "if": [
+        {
+          "flag": "island-letters-done",
+          "set": true
+        }
+      ],
+      "node": "after-islands"
     },
     {
       "if": [
@@ -494,6 +551,104 @@
         "en": "A job for me on the board? Wonderful. Bring it all once you have it. I'll try not to forget!",
         "sl": "Delo zame z deske? Čudovito. Prinesi vse, ko zbereš. Potrudil se bom, da ne pozabim!"
       }
+    },
+    "islands-offer": {
+      "say": {
+        "en": "That grey letter came from far away. The other islands have had no mail for ages, and they need news.",
+        "sl": "Tisto sivo pismo je prišlo od daleč. Drugi otoki že dolgo niso dobili pošte, novice pa potrebujejo."
+      },
+      "mood": "worried",
+      "next": "islands-ask"
+    },
+    "islands-ask": {
+      "say": {
+        "en": "Will you take a letter to Pihec? He keeps the lookout on Vetrnica, the windy island.",
+        "sl": "Odneseš pismo Pihcu? Skrbi za razgledišče na Vetrnici, vetrovnem otoku."
+      },
+      "mood": "happy",
+      "choices": [
+        {
+          "say": {
+            "en": "I'll take it!",
+            "sl": "Prevzamem!"
+          },
+          "picture": "check",
+          "next": "islands-accept"
+        },
+        {
+          "say": {
+            "en": "Later.",
+            "sl": "Kasneje."
+          },
+          "next": "later",
+          "picture": "clock"
+        }
+      ]
+    },
+    "islands-accept": {
+      "say": {
+        "en": "Here it is. Tap the kite on the west shore and glide to Vetrnica!",
+        "sl": "Izvoli. Tapni zmaja na zahodni obali in odjadraj na Vetrnico!"
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "startQuest": "letter-for-the-lookout"
+        },
+        {
+          "give": "lookout-letter",
+          "count": 1
+        },
+        {
+          "setFlag": "vetrnica-open"
+        }
+      ]
+    },
+    "lookout-remind": {
+      "say": {
+        "en": "Pihec is waiting on Vetrnica. The kite on the west shore can carry you there.",
+        "sl": "Pihec te čaka na Vetrnici. Zmaj na zahodni obali te ponese tja."
+      }
+    },
+    "ferry-remind": {
+      "say": {
+        "en": "Regica on Kapljica is waiting for her letter. Look for the dock by the pond.",
+        "sl": "Regica na Kapljici čaka na pismo. Poišči pomol ob ribniku."
+      }
+    },
+    "shrine-remind": {
+      "say": {
+        "en": "Srenka on Ivje is waiting for her letter. Dress warmly!",
+        "sl": "Srenka na Ivju čaka na pismo. Toplo se obleci!"
+      }
+    },
+    "storm-news": {
+      "say": {
+        "en": "You are back! What did Srenka say?",
+        "sl": "Spet si tu! Kaj je povedala Srenka?"
+      },
+      "mood": "surprised",
+      "next": "storm-together"
+    },
+    "storm-together": {
+      "say": {
+        "en": "A cloud that eats clouds… Then we stay ready. If dark clouds ever roll over an island, everyone goes there and pushes them back together.",
+        "sl": "Oblak, ki je oblake … Potem bodimo pripravljeni. Če kdaj temni oblaki prekrijejo otok, gremo vsi tja in jih skupaj preženemo."
+      },
+      "mood": "worried",
+      "effects": [
+        {
+          "completeStep": "letter-for-the-shrine",
+          "step": "tell-bavko"
+        }
+      ]
+    },
+    "after-islands": {
+      "say": {
+        "en": "Every island gets its mail again. Thank you! Keep an eye on the sky.",
+        "sl": "Vsak otok spet dobiva pošto. Hvala ti! Pazi na nebo."
+      },
+      "mood": "happy"
     }
   }
 }

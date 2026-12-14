@@ -1,0 +1,31 @@
+{
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "w": "#3a8fd8",
+    "v": "#9fd4ff",
+    "r": "#6b8f3a",
+    "R": "#8fae4a",
+    "b": "#8a5a3b"
+  },
+  "frames": {
+    "still": [
+      "wwwwbwwwwwwbwwww",
+      "wwwwbwwwwwwbwwww",
+      "wwwwrwwbwwwrwwww",
+      "wwwwrwwbwwwrwbww",
+      "wwwRrwwrwwRrwbww",
+      "wwwRrwwrwwRrwrww",
+      "wwwRrwRrwwRrwrww",
+      "wwwRrwRrwwRrRrww",
+      "wbwRrwRrwwRrRrww",
+      "wbwRrwRrwwRrRrww",
+      "wrwRrwRrwwRrRrww",
+      "RrwRrwRrwwRrRrww",
+      "RrwRrwRrwwRrRrww",
+      "RrwRrwRrvvRrRrww",
+      "wwwwwwwwwwwwwwww",
+      "wwwvvvwwwwwwwwww"
+    ]
+  }
+}

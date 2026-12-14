@@ -173,9 +173,14 @@ part in.
   maps, `glide.start` with a 3 s glide, islands opened by story flags, saves on any island (a save
   on an island gone or not yet opened starts at the start map), waking at a shrine on any open
   island, and a compass that points at the glide spot towards a goal on another island. Duels,
-  trades and watching need the same island. A tiny placeholder island, the test cove, stands in
-  until the real islands (#239); the glide card is plain until the sky chart (#240), and storms are
-  #241. `scripts/glide-check.mjs` glides there and back in both browsers at verify level 4.
+  trades and watching need the same island. The glide card is plain until the sky chart (#240),
+  and storms are #241. `scripts/glide-check.mjs` glides there and back in both browsers at verify
+  level 4.
+- **Three placeholder islands** (#239): Vetrnica, Kapljica and Ivje, each with a shrine, tall
+  grass with its own weather, gathering spots, a glide spot home and onward, and a character, and
+  chapter 3, Letters to the Islands, whose deliveries open them in turn and end with the storm
+  hint (`storm-hint-heard`) storms wait for (`docs/story.md`). The bot run's islander glides to
+  every island, and a scene's player may start on any island (`map` in `scripts/scenes/README.md`).
 
 ### Slice F: Placeholder sound
 

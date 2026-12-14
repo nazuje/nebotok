@@ -38,6 +38,16 @@ type Step = { readonly progress: Progress; readonly now: number; readonly rest: 
 
 const MINUTE_MS = 60_000;
 
+/**
+ * `content` with only the gathering spots in `spots`, such as one island's. Islands are a glide
+ * apart, so a player trains at one island's spots at a time, and the sims play the start island's.
+ */
+export function withSpotsOnly(content: StoryContent, spots: ReadonlySet<string>): StoryContent {
+  const skills = content.skills;
+  if (!skills) return content;
+  return { ...content, skills: { ...skills, spots: new Map([...skills.spots].filter(([id]) => spots.has(id))) } };
+}
+
 /** The best of `choices` by XP; the first in file order on a tie. */
 function best<T extends { readonly xp: number }>(choices: readonly T[]): T | undefined {
   return choices.reduce<T | undefined>((top, each) => (top === undefined || each.xp > top.xp ? each : top), undefined);

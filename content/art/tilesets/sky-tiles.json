@@ -16,6 +16,17 @@
     "tiles/tall-grass",
     "tiles/path-edge",
     "tiles/sign",
-    "tiles/shrine"
+    "tiles/shrine",
+    "tiles/gale-grass",
+    "tiles/rain-grass",
+    "tiles/frost-grass",
+    "tiles/snow",
+    "tiles/ice",
+    "tiles/snow-pine",
+    "tiles/reeds",
+    "tiles/lily-pad",
+    "tiles/rock",
+    "tiles/snow-cliff",
+    "tiles/snow-shrine"
   ]
 }

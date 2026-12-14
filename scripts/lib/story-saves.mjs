@@ -23,7 +23,7 @@ export function progressAt(quest, step, world = loadWorld()) {
   throw new Error(`the story bot never reached step "${step}" of "${quest}"`);
 }
 
-/** The whole save data of a player named `name` at `quest`'s `step`, standing on `at` of the start map. */
-export function storySaveAt({ name, language, quest, step, at, world = loadWorld() }) {
-  return { name, language, createdAt: new Date().toISOString(), position: { map: world.map.id, x: at.x, y: at.y, facing: 'down' }, ...progressAt(quest, step, world) };
+/** The whole save data of a player named `name` at `quest`'s `step`, standing on `at` of `map`, the start map unless named. */
+export function storySaveAt({ name, language, quest, step, at, map, world = loadWorld() }) {
+  return { name, language, createdAt: new Date().toISOString(), position: { map: map ?? world.map.id, x: at.x, y: at.y, facing: 'down' }, ...progressAt(quest, step, world) };
 }
