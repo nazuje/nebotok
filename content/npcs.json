@@ -63,6 +63,54 @@
         "pace": 3
       },
       "placeholder": true
+    },
+    {
+      "id": "pihec",
+      "name": {
+        "en": "Pihec",
+        "sl": "Pihec"
+      },
+      "role": {
+        "en": "Keeper of the lookout on Vetrnica",
+        "sl": "Varuh razgledišča na Vetrnici"
+      },
+      "voice": {
+        "pitch": 2,
+        "pace": 3
+      },
+      "placeholder": true
+    },
+    {
+      "id": "regica",
+      "name": {
+        "en": "Regica",
+        "sl": "Regica"
+      },
+      "role": {
+        "en": "Ferry frog of the Kapljica ponds",
+        "sl": "Žabica, ki prevaža čez ribnike na Kapljici"
+      },
+      "voice": {
+        "pitch": 5,
+        "pace": 2
+      },
+      "placeholder": true
+    },
+    {
+      "id": "srenka",
+      "name": {
+        "en": "Srenka",
+        "sl": "Srenka"
+      },
+      "role": {
+        "en": "Keeper of the frost shrine on Ivje",
+        "sl": "Varuhinja ledenega svetišča na Ivju"
+      },
+      "voice": {
+        "pitch": 3,
+        "pace": 1
+      },
+      "placeholder": true
     }
   ]
 }

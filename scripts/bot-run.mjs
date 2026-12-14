@@ -22,6 +22,9 @@
 //      still starts the turn battles of 6 and 7.
 //  11. meanwhile the two bots of 6 meet beside the spawn and swap their starters in a trade: ask,
 //      yes, a tray each, both ready and both confirm, and each ends up with the other's.
+//  12. meanwhile, on the gatherer's server, an islander bot with every island's story flag glides
+//      from the start map to every other island in turn and home (scripts/lib/island-bot.mjs),
+//      checking each landing and its save.
 //   node scripts/bot-run.mjs [--out <dir>]
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,6 +59,7 @@ import {
   storyBotCommand,
 } from '../packages/core/src/index.ts';
 import { arenaRun } from './lib/arena-bot.mjs';
+import { islandRun } from './lib/island-bot.mjs';
 import { inTurn, poll, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort, startServer } from './lib/server-process.mjs';
 
@@ -584,14 +588,15 @@ async function gatherRun(server) {
   return { bot: GATHERER.name, outcomes: bot.outcomes, skills: skills.skills.map(({ skill, level, xp }) => `${skill} ${level}/${xp}`) };
 }
 
-/** The gatherer and the arena bot at the same time on one in-process server, which is then stopped and its log kept. */
+/** The gatherer, the arena bot and the islander at the same time on one in-process server, which is then stopped and its log kept. */
 async function sideRun(dir) {
   const server = await startSideServer(dir);
   try {
-    const [gathered, fought] = await Promise.allSettled([gatherRun(server), arenaRun(server, { starter: STARTERS[0], expect })]);
+    const [gathered, fought, glided] = await Promise.allSettled([gatherRun(server), arenaRun(server, { starter: STARTERS[0], expect }), islandRun(server, { starter: STARTERS[0], expect })]);
     if (gathered.status === 'rejected') failures.push(`gatherer: ${gathered.reason.message}`);
     if (fought.status === 'rejected') failures.push(`arena bot: ${fought.reason.message}`);
-    return { gatherer: gathered.value ?? null, arena: fought.value ?? null };
+    if (glided.status === 'rejected') failures.push(`islander: ${glided.reason.message}`);
+    return { gatherer: gathered.value ?? null, arena: fought.value ?? null, islander: glided.value ?? null };
   } finally {
     await server.stop();
     for (const line of server.lines.filter((each) => each.level === 'error')) failures.push(`side server: error log: ${line.msg}`);
@@ -620,13 +625,13 @@ const stories = [];
 let courier = null;
 let trade = null;
 let tally = null;
-let sideRunning = Promise.resolve({ gatherer: null, arena: null });
+let sideRunning = Promise.resolve({ gatherer: null, arena: null, islander: null });
 let side = null;
 
 try {
   sideRunning = sideRun(gatherDir).catch((error) => {
     failures.push(`side server: ${error.message}`);
-    return { gatherer: null, arena: null };
+    return { gatherer: null, arena: null, islander: null };
   });
   const first = await startServer({ env: { NODE_ENV: 'test', DATA_DIR: dataDir }, logFile: join(out, 'logs', 'bot-run-server.log') });
   servers.push(first);
@@ -709,9 +714,10 @@ try {
   step(`${courier.bot} ${courier.opened}; delivered ${courier.delivered}, and ${courier.next} took its place`);
   step(`${trade.bots.join(' and ')} met beside the spawn and traded their starters: ${trade.swapped.join(' for ')}`);
   side = await sideRunning;
-  const { gatherer, arena } = side;
+  const { gatherer, arena, islander } = side;
   if (gatherer) step(`${gatherer.bot} gathered and cooked: ${gatherer.outcomes.join(', ')}; skills ${gatherer.skills.join(', ')}`);
   if (arena) step(`${arena.bot} met a wild ${arena.wild} in the grass and fought it in an arena room: ${arena.outcome}${arena.ranOut ? ' (left after its time)' : ''}, ${arena.inputs} inputs, mean step ${arena.meanStepMs} ms`);
+  if (islander) step(`${islander.bot} glided to every island in turn: ${islander.landed.join(', ')}`);
   const everyone = [...back, courierBot];
   await Promise.all(everyone.map((bot) => bot.room.leave()));
   await until(() => second.lines.filter((line) => line.msg === 'player left').length === everyone.length, 'the restarted server to log every leave');
@@ -741,6 +747,7 @@ const summary = {
   trade,
   gatherer: side?.gatherer ?? null,
   arena: side?.arena ?? null,
+  islander: side?.islander ?? null,
   sampledPositions: tally?.samples ?? 0,
   blockedPositions: tally?.blocked ?? 0,
   positionsChecked: Object.keys(positions).length,

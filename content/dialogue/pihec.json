@@ -1,0 +1,166 @@
+{
+  "npc": "pihec",
+  "entries": [
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-lookout",
+          "at": "deliver-letter"
+        },
+        {
+          "has": "lookout-letter",
+          "count": 1
+        }
+      ],
+      "node": "letter"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-lookout",
+          "at": "peak"
+        }
+      ],
+      "node": "peak-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-lookout",
+          "at": "report"
+        }
+      ],
+      "node": "report"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-ferry",
+          "is": "available"
+        }
+      ],
+      "node": "ferry-offer"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-ferry",
+          "is": "active"
+        }
+      ],
+      "node": "ferry-remind",
+      "reminder": true
+    },
+    {
+      "node": "idle"
+    }
+  ],
+  "nodes": {
+    "letter": {
+      "say": {
+        "en": "Whoosh! Mail, at last! For weeks the wind blew every letter right past my lookout.",
+        "sl": "Fiuuu! Pošta, končno! Veter je tedne odnašal vsa pisma mimo mojega razgledišča."
+      },
+      "mood": "surprised",
+      "effects": [
+        {
+          "take": "lookout-letter",
+          "count": 1
+        },
+        {
+          "completeStep": "letter-for-the-lookout",
+          "step": "deliver-letter"
+        }
+      ],
+      "next": "climb"
+    },
+    "climb": {
+      "say": {
+        "en": "Now climb to the peak, just north of here. Hold on to your cap and feel which way the wind turns!",
+        "sl": "Zdaj se povzpni na vrh, malo severno od tod. Drži kapo in začuti, kam se obrača veter!"
+      },
+      "mood": "happy"
+    },
+    "peak-remind": {
+      "say": {
+        "en": "The peak is just north of here. Up you go!",
+        "sl": "Vrh je malo severno od tod. Kar gor!"
+      }
+    },
+    "report": {
+      "say": {
+        "en": "You feel it too? The wind spins round and round, as if something far away is stirring the sky.",
+        "sl": "Ga čutiš tudi ti? Veter se vrti v krogu, kot bi nekaj daleč stran mešalo nebo."
+      },
+      "mood": "worried",
+      "effects": [
+        {
+          "completeStep": "letter-for-the-lookout",
+          "step": "report"
+        }
+      ],
+      "next": "ferry-offer"
+    },
+    "ferry-offer": {
+      "say": {
+        "en": "Oh, and this letter for Regica blew in with the gusts. She is the ferry frog on Kapljica. Will you take it to her?",
+        "sl": "O, in tole pismo za Regico je prinesel veter. Ona je žabica, ki prevaža čez ribnike na Kapljici. Ji ga odneseš?"
+      },
+      "mood": "happy",
+      "choices": [
+        {
+          "say": {
+            "en": "I'll take it!",
+            "sl": "Prevzamem!"
+          },
+          "picture": "check",
+          "next": "ferry-accept"
+        },
+        {
+          "say": {
+            "en": "Later.",
+            "sl": "Kasneje."
+          },
+          "next": "later",
+          "picture": "clock"
+        }
+      ]
+    },
+    "ferry-accept": {
+      "say": {
+        "en": "Thanks! The kite on the west shore can carry you to Kapljica now.",
+        "sl": "Hvala! Zmaj na zahodni obali te zdaj lahko ponese na Kapljico."
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "startQuest": "letter-for-the-ferry"
+        },
+        {
+          "give": "ferry-letter",
+          "count": 1
+        }
+      ]
+    },
+    "ferry-remind": {
+      "say": {
+        "en": "Regica is waiting on Kapljica. The kite on the west shore can carry you there.",
+        "sl": "Regica čaka na Kapljici. Zmaj na zahodni obali te ponese tja."
+      }
+    },
+    "later": {
+      "say": {
+        "en": "No hurry. The wind will wait.",
+        "sl": "Ni treba hiteti. Veter bo počakal."
+      }
+    },
+    "idle": {
+      "say": {
+        "en": "The wind never sleeps on Vetrnica. Neither do I!",
+        "sl": "Na Vetrnici veter nikoli ne spi. Jaz tudi ne!"
+      },
+      "mood": "happy"
+    }
+  }
+}

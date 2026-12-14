@@ -276,6 +276,7 @@ export {
   simulateSkills,
   simulatePlayer,
   simulatePlayers,
+  withSpotsOnly,
   type SkillSimOptions,
   type SkillSimRun,
   type PlayerStyle,

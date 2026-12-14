@@ -329,6 +329,221 @@
       ]
     },
     {
+      "id": "letter-for-the-lookout",
+      "chapter": "island-letters",
+      "giver": "bavko",
+      "requires": [
+        "the-grey-letter"
+      ],
+      "placeholder": true,
+      "name": {
+        "en": "A Letter for the Lookout",
+        "sl": "Pismo za razgledišče"
+      },
+      "summary": {
+        "en": "Glide to Vetrnica, bring Pihec his letter, climb to the peak, then tell him what you felt.",
+        "sl": "Odjadraj na Vetrnico, prinesi Pihcu pismo, povzpni se na vrh, nato mu povej, kaj začutiš."
+      },
+      "steps": [
+        {
+          "id": "deliver-letter",
+          "kind": "deliver",
+          "item": "lookout-letter",
+          "count": 1,
+          "to": "pihec",
+          "hint": {
+            "en": "Glide to Vetrnica and bring the letter to Pihec at the lookout.",
+            "sl": "Odjadraj na Vetrnico in prinesi pismo Pihcu pri razgledišču."
+          },
+          "effects": [
+            {
+              "setFlag": "kapljica-open"
+            }
+          ]
+        },
+        {
+          "id": "peak",
+          "kind": "reach",
+          "mark": "vetrnica-peak",
+          "hint": {
+            "en": "Climb to the windy peak north of Pihec.",
+            "sl": "Povzpni se na vetrovni vrh severno od Pihca."
+          }
+        },
+        {
+          "id": "report",
+          "kind": "talk",
+          "npc": "pihec",
+          "hint": {
+            "en": "Tell Pihec what you felt on the peak.",
+            "sl": "Povej Pihcu, kaj začutiš na vrhu."
+          }
+        }
+      ],
+      "rewards": {
+        "items": [
+          {
+            "item": "gale-treat",
+            "count": 3
+          },
+          {
+            "item": "skymint",
+            "count": 2
+          }
+        ],
+        "xp": 60
+      },
+      "effects": []
+    },
+    {
+      "id": "letter-for-the-ferry",
+      "chapter": "island-letters",
+      "giver": "pihec",
+      "requires": [
+        "letter-for-the-lookout"
+      ],
+      "placeholder": true,
+      "name": {
+        "en": "A Letter for Regica",
+        "sl": "Pismo za Regico"
+      },
+      "summary": {
+        "en": "Pihec has a letter for Regica, the ferry frog on Kapljica. Bring it, win a battle in the rainy reeds, then go back to her.",
+        "sl": "Pihec ima pismo za Regico, žabico s Kapljice. Prinesi ji ga, zmagaj v boju v deževnem trstičju, nato se vrni k njej."
+      },
+      "steps": [
+        {
+          "id": "deliver-letter",
+          "kind": "deliver",
+          "item": "ferry-letter",
+          "count": 1,
+          "to": "regica",
+          "hint": {
+            "en": "Glide to Kapljica and bring the letter to Regica on the pond's dock.",
+            "sl": "Odjadraj na Kapljico in prinesi pismo Regici na pomol ob ribniku."
+          },
+          "effects": [
+            {
+              "setFlag": "ivje-open"
+            }
+          ]
+        },
+        {
+          "id": "reeds-win",
+          "kind": "winBattles",
+          "count": 1,
+          "zone": "kapljica-reeds",
+          "hint": {
+            "en": "Win a battle in the rainy reeds.",
+            "sl": "Zmagaj v boju v deževnem trstičju."
+          }
+        },
+        {
+          "id": "report",
+          "kind": "talk",
+          "npc": "regica",
+          "hint": {
+            "en": "Hop back to Regica.",
+            "sl": "Skoči nazaj k Regici."
+          }
+        }
+      ],
+      "rewards": {
+        "items": [
+          {
+            "item": "rain-treat",
+            "count": 3
+          },
+          {
+            "item": "pebblefish",
+            "count": 3
+          }
+        ],
+        "xp": 80
+      },
+      "effects": []
+    },
+    {
+      "id": "letter-for-the-shrine",
+      "chapter": "island-letters",
+      "giver": "regica",
+      "requires": [
+        "letter-for-the-ferry"
+      ],
+      "placeholder": true,
+      "name": {
+        "en": "A Letter for the Frost Shrine",
+        "sl": "Pismo za ledeno svetišče"
+      },
+      "summary": {
+        "en": "Regica has a letter for Srenka on Ivje. Bring it, rest at the frost shrine, hear what Srenka knows, then tell Bavko.",
+        "sl": "Regica ima pismo za Srenko na Ivju. Prinesi ga, počij v ledenem svetišču, prisluhni, kaj ve Srenka, nato povej Bavku."
+      },
+      "steps": [
+        {
+          "id": "deliver-letter",
+          "kind": "deliver",
+          "item": "frost-letter",
+          "count": 1,
+          "to": "srenka",
+          "hint": {
+            "en": "Glide to Ivje and bring the letter to Srenka by the shrine.",
+            "sl": "Odjadraj na Ivje in prinesi pismo Srenki ob svetišču."
+          }
+        },
+        {
+          "id": "rest",
+          "kind": "visitShrine",
+          "shrine": "ivje-shrine",
+          "hint": {
+            "en": "Rest at the frost shrine.",
+            "sl": "Počij v ledenem svetišču."
+          }
+        },
+        {
+          "id": "listen",
+          "kind": "talk",
+          "npc": "srenka",
+          "hint": {
+            "en": "Listen to what Srenka knows.",
+            "sl": "Prisluhni, kaj ve Srenka."
+          },
+          "effects": [
+            {
+              "setFlag": "storm-hint-heard"
+            }
+          ]
+        },
+        {
+          "id": "tell-bavko",
+          "kind": "talk",
+          "npc": "bavko",
+          "hint": {
+            "en": "Glide home and tell Bavko about the cloud-eater.",
+            "sl": "Odjadraj domov in povej Bavku o Oblakojedu."
+          }
+        }
+      ],
+      "rewards": {
+        "items": [
+          {
+            "item": "frost-treat",
+            "count": 3
+          },
+          {
+            "item": "frostcap",
+            "count": 2
+          }
+        ],
+        "xp": 100
+      },
+      "effects": [
+        {
+          "setFlag": "island-letters-done"
+        }
+      ]
+    },
+    {
       "id": "treats-from-scratch",
       "chapter": "odd-jobs",
       "giver": "tobolko",

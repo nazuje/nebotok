@@ -1,0 +1,143 @@
+{
+  "npc": "srenka",
+  "entries": [
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "at": "deliver-letter"
+        },
+        {
+          "has": "frost-letter",
+          "count": 1
+        }
+      ],
+      "node": "letter"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "at": "rest"
+        }
+      ],
+      "node": "rest-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "at": "listen"
+        }
+      ],
+      "node": "storm"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "at": "tell-bavko"
+        }
+      ],
+      "node": "bavko-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "flag": "storm-hint-heard",
+          "set": true
+        }
+      ],
+      "node": "after"
+    },
+    {
+      "node": "idle"
+    }
+  ],
+  "nodes": {
+    "letter": {
+      "say": {
+        "en": "A letter, all the way up here. Thank you. Your hands are cold.",
+        "sl": "Pismo, vse do sem gor. Hvala. Roke imaš mrzle."
+      },
+      "mood": "calm",
+      "effects": [
+        {
+          "take": "frost-letter",
+          "count": 1
+        },
+        {
+          "completeStep": "letter-for-the-shrine",
+          "step": "deliver-letter"
+        }
+      ],
+      "next": "rest-first"
+    },
+    "rest-first": {
+      "say": {
+        "en": "Rest at the shrine first. Then come back, and I will tell you what I have seen.",
+        "sl": "Najprej počij v svetišču. Potem se vrni in povem ti, kaj sem videla."
+      },
+      "mood": "calm"
+    },
+    "rest-remind": {
+      "say": {
+        "en": "Step onto the shrine and rest. The cold is kinder there.",
+        "sl": "Stopi do svetišča in počij. Tam je mraz prijaznejši."
+      },
+      "mood": "calm"
+    },
+    "storm": {
+      "say": {
+        "en": "From this shrine I watch the far sky. Out there a dark cloud drifts… and swallows the small clouds, one by one.",
+        "sl": "S tega svetišča opazujem daljno nebo. Tam zunaj se premika temen oblak … in požira male oblake, enega za drugim."
+      },
+      "mood": "worried",
+      "next": "storm-name"
+    },
+    "storm-name": {
+      "say": {
+        "en": "We call it Oblakojed, the cloud-eater. One day it may come to our islands.",
+        "sl": "Imenujemo ga Oblakojed. Nekega dne bo morda prišel do naših otokov."
+      },
+      "mood": "worried",
+      "next": "storm-together"
+    },
+    "storm-together": {
+      "say": {
+        "en": "If it does, nobody can push it back alone. But everyone together can. Go and tell Bavko.",
+        "sl": "Če pride, ga nihče ne more pregnati sam. Vsi skupaj pa ga lahko. Pojdi in povej Bavku."
+      },
+      "mood": "calm",
+      "effects": [
+        {
+          "completeStep": "letter-for-the-shrine",
+          "step": "listen"
+        }
+      ]
+    },
+    "bavko-remind": {
+      "say": {
+        "en": "Glide home and tell Bavko about the cloud-eater.",
+        "sl": "Odjadraj domov in povej Bavku o Oblakojedu."
+      },
+      "mood": "calm"
+    },
+    "after": {
+      "say": {
+        "en": "The sky is quiet for now. Keep your team warm, and watch for dark clouds.",
+        "sl": "Nebo je zaenkrat mirno. Imej ekipo na toplem in pazi na temne oblake."
+      },
+      "mood": "calm"
+    },
+    "idle": {
+      "say": {
+        "en": "Snow falls softly on Ivje. Listen. Even the snow has something to say.",
+        "sl": "Na Ivju tiho pada sneg. Prisluhni. Tudi sneg ima kaj povedati."
+      },
+      "mood": "calm"
+    }
+  }
+}

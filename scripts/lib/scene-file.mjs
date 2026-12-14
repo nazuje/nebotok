@@ -10,6 +10,7 @@ import { ROOT } from './server-process.mjs';
 const AVATARS = JSON.parse(readFileSync(join(ROOT, 'content/avatars.json'), 'utf8')).avatars.map((avatar) => avatar.id);
 const NPCS = JSON.parse(readFileSync(join(ROOT, 'content/npcs.json'), 'utf8')).npcs.map((npc) => npc.id);
 const SPOTS = JSON.parse(readFileSync(join(ROOT, 'content/spots.json'), 'utf8')).spots.map((spot) => spot.id);
+const MAPS = JSON.parse(readFileSync(join(ROOT, 'content/world.json'), 'utf8')).islands.map((island) => island.map);
 const SPECIES = JSON.parse(readFileSync(join(ROOT, 'content/creatures/species.json'), 'utf8')).species.map((species) => species.id);
 
 const Id = z.string().regex(/^[a-z][a-z0-9-]{0,15}$/, 'a lower-case id such as "lan"');
@@ -35,6 +36,8 @@ const Player = z.strictObject({
     .strictObject({
       quest: z.string().min(1).optional(),
       step: z.string().min(1).optional(),
+      /** The island map `at` is on, the start map when left out; the save gets the story flag that opens it. */
+      map: z.enum(MAPS).optional(),
       at: Tile,
       /** `healthPercent` starts a creature hurt, at that share of its health. */
       team: z

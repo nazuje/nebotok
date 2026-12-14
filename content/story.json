@@ -26,6 +26,19 @@
       "endsWith": "chapter-1-done"
     },
     {
+      "id": "island-letters",
+      "name": {
+        "en": "Letters to the Islands",
+        "sl": "Pisma za otoke"
+      },
+      "quests": [
+        "letter-for-the-lookout",
+        "letter-for-the-ferry",
+        "letter-for-the-shrine"
+      ],
+      "endsWith": "island-letters-done"
+    },
+    {
       "id": "odd-jobs",
       "name": {
         "en": "Odd Jobs",
@@ -53,6 +66,26 @@
     {
       "id": "vetrinka-test-won",
       "about": "The player first won Vetrinka's friendly best of 3 test (trainers.json), which gave its item."
+    },
+    {
+      "id": "vetrnica-open",
+      "about": "Bavko gave the player his letter for Pihec, which opens Vetrnica (world.json)."
+    },
+    {
+      "id": "kapljica-open",
+      "about": "The player brought Pihec his letter on Vetrnica, which opens Kapljica (world.json)."
+    },
+    {
+      "id": "ivje-open",
+      "about": "The player brought Regica her letter on Kapljica, which opens Ivje (world.json)."
+    },
+    {
+      "id": "storm-hint-heard",
+      "about": "Srenka told the player about Oblakojed, the cloud-eater. Storm events wait for this flag."
+    },
+    {
+      "id": "island-letters-done",
+      "about": "The player told Bavko about the cloud-eater. Closes the Letters to the Islands chapter."
     }
   ]
 }

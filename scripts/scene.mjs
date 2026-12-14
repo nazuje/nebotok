@@ -55,6 +55,7 @@ const KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'Arro
 const PAGE_CLOSE = 4010;
 const SERVER_CLOSE = 1001;
 const DEV_FILE = join(ROOT, '.proof', 'dev.json');
+const { startMap } = JSON.parse(readFileSync(join(ROOT, 'content/world.json'), 'utf8'));
 
 const fail = (message) => {
   console.error(`scene: ${message}`);
@@ -102,7 +103,7 @@ mkdirSync(out, { recursive: true });
 // Each player is its own device: the server believes X-Forwarded-For from loopback (the dev proxy
 // and a local `npm start` both connect from there), so the per-address API limits stay apart.
 const players = new Map(
-  scene.players.map((player, index) => [player.id, { ...player, address: `10.78.0.${index + 1}`, page: null, context: null, token: null, sockets: [], offlineUntil: 0, battleId: null, problems: [] }]),
+  scene.players.map((player, index) => [player.id, { ...player, address: `10.78.0.${index + 1}`, page: null, context: null, world: null, token: null, sockets: [], offlineUntil: 0, battleId: null, problems: [] }]),
 );
 const nameOf = (id) => players.get(id).name;
 const browsers = new Map();
@@ -111,7 +112,8 @@ const captures = [];
 const done = [];
 const notes = [];
 let serverBase = '';
-let world = null;
+/** Each island map the players stand on, as the server serves it, by map id. */
+const worlds = new Map();
 
 const api = (player, path, options = {}) => apiCall(serverBase, path, { ...options, headers: { 'x-forwarded-for': player.address, ...options.headers } });
 
@@ -168,24 +170,34 @@ function routeSockets(player) {
   );
 }
 
-/** A prepared player's save: at a quest's step or new, standing on its tile, with its own team when it names one. */
-function preparedSave({ name, language, prepared: { quest, step, at, team } }) {
+/** The served map `id` with the tiles reachable on it, read once. */
+async function worldOf(id) {
+  if (!worlds.has(id)) worlds.set(id, await servedMap(serverBase, id));
+  return worlds.get(id);
+}
+
+/** A prepared player's save: at a quest's step or new, standing on its tile and map, with its own team when it names one. */
+function preparedSave({ name, language, prepared: { quest, step, map, at, team } }) {
   const content = loadWorld();
   const story =
     quest && step
-      ? storySaveAt({ name, language, quest, step, at, world: content })
-      : { name, language, createdAt: new Date().toISOString(), position: { map: content.map.id, x: at.x, y: at.y, facing: 'down' }, ...emptyProgress() };
+      ? storySaveAt({ name, language, quest, step, at, map, world: content })
+      : { name, language, createdAt: new Date().toISOString(), position: { map: map ?? content.map.id, x: at.x, y: at.y, facing: 'down' }, ...emptyProgress() };
   const made = ({ species, level, healthPercent = 100 }) => {
     const creature = newCreature(species, level, content.battle);
     return { ...creature, hp: Math.round((maxHpOf(creature, content.battle) * healthPercent) / 100) };
   };
-  return team ? { ...story, team: team.map(made) } : story;
+  // A save on an island that is not open yet would start back on the start map.
+  const opens = content.islands.find((island) => island.map === map)?.unlockFlag ?? null;
+  const flags = opens === null || story.story.flags.includes(opens) ? story.story.flags : [...story.story.flags, opens];
+  return { ...story, story: { ...story.story, flags }, ...(team ? { team: team.map(made) } : {}) };
 }
 
 async function joinWorld(player) {
   const login = await signIn(player);
   player.token = login.token;
   if (player.prepared) prepareSave(dev.dataDir, login.profile.id, preparedSave(player));
+  player.world = await worldOf(player.prepared?.map ?? startMap);
   const { descriptor } = DEVICES.find((device) => device.name === player.device);
   const motion = player.reducedMotion ? { reducedMotion: 'reduce' } : {};
   player.context = await (await browserFor(player.browser)).newContext({ ...descriptor, ...motion, extraHTTPHeaders: { 'x-forwarded-for': player.address } });
@@ -195,17 +207,18 @@ async function joinWorld(player) {
   player.page = await player.context.newPage();
   watch(player.context, player.page, player.problems, { allowedHost });
   await player.page.goto(`${base}/?test=1`);
-  const state = await enterWorld(player.page, world, (s) => inWorld(s) && settledOn(s), `${player.id} to stand in the world`, { notes });
+  const state = await enterWorld(player.page, player.world, (s) => inWorld(s) && settledOn(s) && s.map === player.world.map.id, `${player.id} to stand in the world on ${player.world.map.id}`, { notes });
   if (state.profile?.name !== player.name) throw new Error(`${player.id} is signed in as ${state.profile?.name}, not ${player.name}`);
 }
 
-const checkTile = (tile) => {
-  if (!isWalkable(world.map, tile) || !world.reach[tile.y * world.map.width + tile.x]) throw new Error(`no courier can stand on tile ${tile.x},${tile.y}`);
+const checkTile = ({ map, reach }, tile) => {
+  if (!isWalkable(map, tile) || !reach[tile.y * map.width + tile.x]) throw new Error(`no courier can stand on tile ${tile.x},${tile.y} of ${map.id}`);
 };
 
-const checkOnMap = (tile) => {
-  if (!inBounds(world.map, tile)) throw new Error(`tile ${tile.x},${tile.y} is off the map`);
+const checkOnMap = ({ map }, tile) => {
+  if (!inBounds(map, tile)) throw new Error(`tile ${tile.x},${tile.y} is off ${map.id}`);
 };
+const worldOfPlayer = (id) => players.get(id).world;
 
 /** Another player drawn standing still on `tile`, where the server has them too. */
 const standing = (player, tile) => player && !player.moving && player.x === tile.x && player.y === tile.y && player.drawn.x === tile.x && player.drawn.y === tile.y;
@@ -320,11 +333,11 @@ async function waitFor(entry) {
 const STEPS = {
   join: (entry) => joinWorld(players.get(entry.player)),
   walk: (entry) => {
-    checkTile(entry.to);
-    return walkByTaps(pageOf(entry.player), world, entry.to, { notes });
+    checkTile(worldOfPlayer(entry.player), entry.to);
+    return walkByTaps(pageOf(entry.player), worldOfPlayer(entry.player), entry.to, { notes });
   },
   tap: async (entry) => {
-    checkOnMap(entry.tile);
+    checkOnMap(worldOfPlayer(entry.player), entry.tile);
     const page = pageOf(entry.player);
     const [spot] = await tilesToScreen(page, [entry.tile]);
     if (!tappable(page, spot)) throw new Error(`tile ${entry.tile.x},${entry.tile.y} is not on ${entry.player}'s screen; "walk" there instead`);
@@ -340,7 +353,7 @@ const STEPS = {
   waitFor,
   reload: async (entry) => {
     await pageOf(entry.player).reload();
-    await enterWorld(pageOf(entry.player), world, inWorld, `${entry.player} back in the world after a reload`, { notes });
+    await enterWorld(pageOf(entry.player), worldOfPlayer(entry.player), inWorld, `${entry.player} back in the world after a reload`, { notes });
   },
   drop: async (entry) => {
     const player = players.get(entry.player);
@@ -350,7 +363,7 @@ const STEPS = {
   },
   meet: async (entry) => {
     const player = players.get(entry.player);
-    await meetWildCreature(player.page, world, { notes });
+    await meetWildCreature(player.page, player.world, { notes });
     const state = await untilTappingThrough(player.page, battleIdle, `${entry.player}'s battle to offer a choice`, 15_000);
     player.battleId = state.battle.id;
   },
@@ -367,7 +380,7 @@ const STEPS = {
   talk: async (entry) => {
     const { page } = players.get(entry.player);
     const state = await readState(page);
-    if (state.talk?.npc !== entry.npc) await openTalk(page, world, entry.npc, { notes });
+    if (state.talk?.npc !== entry.npc) await openTalk(page, worldOfPlayer(entry.player), entry.npc, { notes });
     if (entry.open) {
       await until(page, (s) => s.talk?.npc === entry.npc && s.talk.typed, `${entry.player}'s first line from ${entry.npc} to be typed out`);
       return;
@@ -469,7 +482,6 @@ try {
   const found = await serverAt(base);
   serverBase = found.serverBase;
   if (found.protocol !== PROTOCOL_VERSION) throw new Error(`the game at ${base} speaks protocol ${found.protocol}, this checkout ${PROTOCOL_VERSION}`);
-  world = await servedMap(serverBase, JSON.parse(readFileSync(join(ROOT, 'content/world.json'), 'utf8')).startMap);
   console.log(`scene: ${scene.name} at ${base}`);
   await inTurn(scene.steps, async (entry, index) => {
     const at = Date.now();

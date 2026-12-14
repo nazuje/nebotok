@@ -10,11 +10,27 @@
       "name": { "en": "Post Island", "sl": "Poštni otok" }
     },
     {
-      "id": "test-cove",
-      "map": "test-cove",
-      "unlockFlag": null,
-      "picture": "island-cove",
-      "name": { "en": "Test Cove", "sl": "Preizkusni zaliv" },
+      "id": "vetrnica",
+      "map": "vetrnica",
+      "unlockFlag": "vetrnica-open",
+      "picture": "island-vetrnica",
+      "name": { "en": "Vetrnica", "sl": "Vetrnica" },
+      "placeholder": true
+    },
+    {
+      "id": "kapljica",
+      "map": "kapljica",
+      "unlockFlag": "kapljica-open",
+      "picture": "island-kapljica",
+      "name": { "en": "Kapljica", "sl": "Kapljica" },
+      "placeholder": true
+    },
+    {
+      "id": "ivje",
+      "map": "ivje",
+      "unlockFlag": "ivje-open",
+      "picture": "island-ivje",
+      "name": { "en": "Ivje", "sl": "Ivje" },
       "placeholder": true
     }
   ]

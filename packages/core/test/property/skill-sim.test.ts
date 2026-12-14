@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { simulateGames, simulatePlayers, simulateSkills } from '../../src/index.ts';
-import { storyContent } from '../support/story-content.ts';
+import { startIslandContent } from '../support/story-content.ts';
 
-const skills = storyContent.skills!;
+// A player trains at one island's spots at a time; the start island has the most of every skill.
+const skills = startIslandContent.skills!;
 const skillIds = [...skills.skills.keys()];
 
 describe('the skill XP curve', () => {
   // The design asks for two to three hours of steady play per skill to reach the top level.
   it('takes a steady player 120 to 180 minutes to the top level of each skill', () => {
-    const results = simulateSkills(storyContent, 20);
+    const results = simulateSkills(startIslandContent, 20);
     expect(results.map((result) => result.skill)).toEqual(skillIds);
     for (const result of results) {
       expect(result.minutes).toHaveLength(skills.maxLevel - 1);
@@ -20,7 +21,7 @@ describe('the skill XP curve', () => {
   // With the board's XP on top, a child training all three at once still takes the same two to
   // three hours, and a few games' worth of minutes per level at the start.
   it('takes a mixed player, board and free play by turns, 10 to 20 minutes to level 5 and 120 to 180 to the top', () => {
-    const { skills: results } = simulatePlayers('mixed', storyContent, 20);
+    const { skills: results } = simulatePlayers('mixed', startIslandContent, 20);
     expect(results.map((result) => result.skill)).toEqual(skillIds);
     for (const result of results) {
       expect(result.minutes).toHaveLength(skills.maxLevel - 1);
@@ -32,7 +33,7 @@ describe('the skill XP curve', () => {
   });
 
   it('keeps a board-first player at least 100 minutes from the top level of every skill', () => {
-    const { skills: results, jobsPerHour } = simulatePlayers('boardFirst', storyContent, 20);
+    const { skills: results, jobsPerHour } = simulatePlayers('boardFirst', startIslandContent, 20);
     for (const result of results) {
       expect(result.minutes).toHaveLength(skills.maxLevel - 1);
       expect(result.minutes.at(-1)).toBeGreaterThanOrEqual(100);

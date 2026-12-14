@@ -1,0 +1,166 @@
+{
+  "npc": "regica",
+  "entries": [
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-ferry",
+          "at": "deliver-letter"
+        },
+        {
+          "has": "ferry-letter",
+          "count": 1
+        }
+      ],
+      "node": "letter"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-ferry",
+          "at": "reeds-win"
+        }
+      ],
+      "node": "reeds-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-ferry",
+          "at": "report"
+        }
+      ],
+      "node": "report"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "is": "available"
+        }
+      ],
+      "node": "shrine-offer"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-for-the-shrine",
+          "is": "active"
+        }
+      ],
+      "node": "shrine-remind",
+      "reminder": true
+    },
+    {
+      "node": "idle"
+    }
+  ],
+  "nodes": {
+    "letter": {
+      "say": {
+        "en": "Ribbit! A letter for me? Nobody has written to me since the clouds went quiet.",
+        "sl": "Kvak! Pismo zame? Odkar so oblaki utihnili, mi ni nihče pisal."
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "take": "ferry-letter",
+          "count": 1
+        },
+        {
+          "completeStep": "letter-for-the-ferry",
+          "step": "deliver-letter"
+        }
+      ],
+      "next": "reeds"
+    },
+    "reeds": {
+      "say": {
+        "en": "The creatures in the reeds are splashy and restless. Win a battle there to calm them down, please!",
+        "sl": "Bitja v trstičju čofotajo in ne mirujejo. Zmagaj v boju tam in jih pomiri, prosim!"
+      },
+      "mood": "worried"
+    },
+    "reeds-remind": {
+      "say": {
+        "en": "The rainy reeds are still restless. One battle there will calm them.",
+        "sl": "Deževno trstičje še vedno ne miruje. En boj tam ga bo pomiril."
+      }
+    },
+    "report": {
+      "say": {
+        "en": "The reeds are calm again. Ribbit, thank you!",
+        "sl": "Trstičje je spet mirno. Kvak, hvala ti!"
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "completeStep": "letter-for-the-ferry",
+          "step": "report"
+        }
+      ],
+      "next": "shrine-offer"
+    },
+    "shrine-offer": {
+      "say": {
+        "en": "One more letter came, for Srenka on Ivje, the frosty island. I cannot hop that far in the cold. Can you take it?",
+        "sl": "Prišlo je še eno pismo, za Srenko na Ivju, ledenem otoku. Tako daleč na mraz ne morem skakati. Ga odneseš ti?"
+      },
+      "mood": "happy",
+      "choices": [
+        {
+          "say": {
+            "en": "I'll take it!",
+            "sl": "Prevzamem!"
+          },
+          "picture": "check",
+          "next": "shrine-accept"
+        },
+        {
+          "say": {
+            "en": "Later.",
+            "sl": "Kasneje."
+          },
+          "next": "later",
+          "picture": "clock"
+        }
+      ]
+    },
+    "shrine-accept": {
+      "say": {
+        "en": "Wonderful! The kite by the east shore can carry you to Ivje.",
+        "sl": "Čudovito! Zmaj ob vzhodni obali te ponese na Ivje."
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "startQuest": "letter-for-the-shrine"
+        },
+        {
+          "give": "frost-letter",
+          "count": 1
+        }
+      ]
+    },
+    "shrine-remind": {
+      "say": {
+        "en": "Srenka is waiting on Ivje. The kite by the east shore can carry you there.",
+        "sl": "Srenka čaka na Ivju. Zmaj ob vzhodni obali te ponese tja."
+      }
+    },
+    "later": {
+      "say": {
+        "en": "Take your time. The ponds are not going anywhere.",
+        "sl": "Vzemi si čas. Ribniki ne gredo nikamor."
+      }
+    },
+    "idle": {
+      "say": {
+        "en": "Ribbit! I ferry little creatures across the ponds. Hop on any time!",
+        "sl": "Kvak! Mala bitja prevažam čez ribnike. Skoči gor, kadar želiš!"
+      },
+      "mood": "happy"
+    }
+  }
+}

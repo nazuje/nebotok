@@ -1,0 +1,10 @@
+{
+  "recolour": "tiles/tall-grass",
+  "palette": {
+    "g": "#e9f6ff",
+    "d": "#c8dcef",
+    "l": "#ffffff",
+    "f": "#6a8fb0",
+    "h": "#bfe6ff"
+  }
+}

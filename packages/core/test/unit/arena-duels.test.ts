@@ -27,7 +27,7 @@ describe('who can duel', () => {
     expect(inDuelReach(tile(10, 10), tile(14, 6))).toBe(true);
     expect(inDuelReach(tile(10, 10), tile(15, 10))).toBe(false);
     expect(inDuelReach(tile(10, 10), tile(10, 5))).toBe(false);
-    expect(inDuelReach(tile(10, 10), tile(10, 10, 'test-cove'))).toBe(false);
+    expect(inDuelReach(tile(10, 10), tile(10, 10, 'vetrnica'))).toBe(false);
   });
 });
 

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { StartersFile, loadBattleContent, loadStoryContent, type StoryContent, type StoryContentFiles, type StoryWorldRules } from '../../src/index.ts';
+import { StartersFile, WorldSettings, loadBattleContent, loadStoryContent, readTiledMap, withSpotsOnly, type StoryContent, type StoryContentFiles, type StoryWorldRules } from '../../src/index.ts';
 import { battleContent } from './battle-content.ts';
 
 const CONTENT = fileURLToPath(new URL('../../../../content/', import.meta.url));
@@ -27,6 +27,16 @@ function storyFiles(dir: string): StoryContentFiles {
 export const liveStoryFiles: StoryContentFiles = storyFiles(CONTENT);
 export const storyContent: StoryContent = loadStoryContent(liveStoryFiles, battleContent);
 export const liveStory: StoryWorldRules = { content: storyContent, starters: StartersFile.parse(json(CONTENT, 'starters.json')) };
+
+function startIslandSpots(): ReadonlySet<string> {
+  const { startMap } = WorldSettings.parse(json(CONTENT, 'world.json'));
+  const read = readTiledMap(startMap, json(CONTENT, `maps/${startMap}.tmj`));
+  if (!read.ok) throw new Error(read.problems.join('\n'));
+  return new Set(Object.keys(read.map.spots));
+}
+
+/** The real story with only the start island's gathering spots, where the skill sims train. */
+export const startIslandContent: StoryContent = withSpotsOnly(storyContent, startIslandSpots());
 
 /**
  * The frozen story that story goldens replay against, with its own creatures and items in
