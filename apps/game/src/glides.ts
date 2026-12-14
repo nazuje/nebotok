@@ -44,7 +44,7 @@ function glidingCard(language: Language): Node[] {
 type Shown = { readonly kind: 'pick'; readonly from: string } | { readonly kind: 'gliding' };
 
 /**
- * Gliding between islands (docs/design.md, "Islands"; docs/protocol.md, "Gliding"). Using a glide
+ * Gliding between islands (docs/design.md, "Islands"; docs/protocol.md, "Islands and gliding"). Using a glide
  * spot opens a card with a big picture button for each island it reaches; one the story has not
  * opened yet is greyed out with a lock. A tap sends `glide.start`, and while the server says the
  * courier is gliding the card shows the glide until it lands, on the other island's map. A refusal

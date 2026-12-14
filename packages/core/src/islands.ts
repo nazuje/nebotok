@@ -4,7 +4,7 @@ import type { Point } from './grid.ts';
 import { MapId, type WorldMap } from './map.ts';
 
 /**
- * Islands and gliding (docs/design.md, "Islands"; docs/protocol.md, "Gliding"): which island a map
+ * Islands and gliding (docs/design.md, "Islands"; docs/protocol.md, "Islands and gliding"): which island a map
  * is, which islands a player may glide to, and the checks that tie world.json's islands to the
  * maps' glide spots and landings. Every function here is pure.
  */
