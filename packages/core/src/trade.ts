@@ -1,4 +1,4 @@
-import type { Point } from './grid.ts';
+import type { Placed } from './islands.ts';
 import { addCreature, itemCount, markBefriended, needsStarter, type Progress } from './creatures.ts';
 import { giveItems, takeItems, type BagRules, type ItemCount } from './inventory.ts';
 import { CourierName } from './profile.ts';
@@ -57,8 +57,8 @@ export type TradeSwap = { readonly ok: true; readonly a: Progress; readonly b: P
 
 export type TradeResult = TradeSwap | { readonly ok: false; readonly refusal: TradeRefusal };
 
-/** Whether two couriers are near enough to trade. */
-export const inTradeReach = (from: Point, to: Point): boolean => Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) <= TRADE_REACH;
+/** Whether two couriers are on the same island and near enough to trade. */
+export const inTradeReach = (from: Placed, to: Placed): boolean => from.map === to.map && Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) <= TRADE_REACH;
 
 /** A player who has not chosen a starter yet cannot trade: a gift would take the place of their starter. */
 export const canTrade = (progress: Progress): boolean => !needsStarter(progress);

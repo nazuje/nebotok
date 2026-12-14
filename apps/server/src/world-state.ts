@@ -3,17 +3,22 @@ import { schema, t, type SchemaType } from '@colyseus/schema';
 /**
  * What every client sees of a player: only what the world shows. No profile id, PIN, token, team or
  * battle. `x`
- * and `y` are the tile the player occupies or is stepping onto (see Walker in packages/core).
+ * and `y` are the tile the player occupies or is stepping onto (see Walker in packages/core), on
+ * the island map `map`. Clients show only the couriers on their own island.
  */
 export const Player = schema(
   {
     name: t.string(),
     avatar: t.string(),
+    /** The island map the player is on, served at /maps/<map>.tmj. During a glide, the one they took off from. */
+    map: t.string(),
     x: t.uint16(),
     y: t.uint16(),
     facing: t.string().default('down'),
     moving: t.boolean().default(false),
     connected: t.boolean().default(true),
+    /** True while the player glides to another island: hidden from both islands until they land. */
+    gliding: t.boolean().default(false),
     /** True while the player is in a battle. Everything about the battle goes only to them, as messages. */
     inBattle: t.boolean().default(false),
     /** True while the player fights a duel (`inBattle` too): others see the duel mark and may tap it to watch. */
@@ -40,8 +45,6 @@ export type Player = SchemaType<typeof Player>;
 export const WorldState = schema(
   {
     playerCount: t.uint16().default(0),
-    /** The map everyone is on, served at /maps/<map>.tmj. */
-    map: t.string(),
     /** How long one step takes, for clients that predict movement with the same rules. */
     stepMs: t.uint16(),
     players: t.map(Player),

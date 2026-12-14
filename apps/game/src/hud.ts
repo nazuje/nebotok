@@ -1,4 +1,4 @@
-import type { Language, StringId, Welcome, WelcomeMessageKey } from '@nebotok/core';
+import type { Language, PictureId, StringId, Welcome, WelcomeMessageKey } from '@nebotok/core';
 import type { ConnectionStatus } from './connection.ts';
 import { el, element } from './dom.ts';
 import { toastPicture } from './message-pictures.ts';
@@ -132,8 +132,12 @@ export function createHud(language: Language, sound: Pick<SoundPlayer, 'play'>):
 }
 
 export type StoryButtons = {
-  /** Shows the bag and journal buttons while `shown`, the journal's dot while it has `news`, and the compass while there is `somewhere` to show. */
-  render(shown: boolean, news: boolean, somewhere: boolean, language: Language): void;
+  /**
+   * Shows the bag and journal buttons while `shown`, the journal's dot while it has `news`, and the
+   * compass while there is `somewhere` to show, with the picture of the `island` the goal is on
+   * when the compass shows the way to another island.
+   */
+  render(shown: boolean, news: boolean, somewhere: boolean, language: Language, island?: PictureId | null): void;
 };
 
 /**
@@ -146,11 +150,20 @@ export function createStoryButtons(open: { bag(): void; journal(): void; whereNe
   const dot = element<HTMLElement>('.journal-dot');
   const compass = element<HTMLButtonElement>('.compass-button');
   compass.append(pictureIcon('compass', 48));
+  const islandMark = el('span', { className: 'compass-island' });
+  islandMark.hidden = true;
+  compass.append(islandMark);
+  let islandShown: PictureId | null = null;
   bag.addEventListener('click', () => open.bag());
   journal.addEventListener('click', () => open.journal());
   compass.addEventListener('click', () => open.whereNext());
   return {
-    render: (shown, news, somewhere, language) => {
+    render: (shown, news, somewhere, language, island = null) => {
+      if (island !== islandShown) {
+        islandShown = island;
+        islandMark.replaceChildren(...(island ? [pictureIcon(island, 24)] : []));
+        islandMark.hidden = island === null;
+      }
       bag.hidden = !shown;
       journal.hidden = !shown;
       compass.hidden = !shown || !somewhere;

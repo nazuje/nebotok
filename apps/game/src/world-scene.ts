@@ -145,6 +145,7 @@ export class WorldScene extends Scene {
   private readonly npcs = new Map<string, Npc>();
   private readonly spots = new Map<string, Spot>();
   private readonly stations: GameObjects.Sprite[] = [];
+  private readonly glideSpots: GameObjects.Sprite[] = [];
   private readonly actions = new Map<string, GameObjects.Sprite>();
   private shownPlayers: readonly ShownPlayer[] = [];
   private followed: GameObjects.Sprite | null = null;
@@ -398,8 +399,15 @@ export class WorldScene extends Scene {
     return [...this.spots.values()].map(({ id, tile, step }) => ({ id, x: tile.x, y: tile.y, resting: step > 0 }));
   }
 
-  /** The map's gathering spots (`spots/<look>`) and stations (`stations/<look>`), standing still like characters. */
+  /** The map's gathering spots (`spots/<look>`), stations (`stations/<look>`) and glide spots (`pictures/glide`), standing still like characters. */
   private placeThings(map: WorldMap): void {
+    for (const glide of this.glideSpots) glide.destroy();
+    this.glideSpots.length = 0;
+    const glideArt = spriteFor.picture('glide');
+    for (const tile of Object.values(map.glides)) {
+      const y = tile.y * TILE + TILE / 2;
+      this.glideSpots.push(this.add.sprite(tile.x * TILE + TILE / 2, y, spriteTexture(this, glideArt), firstFrame(glideArt)).setDepth(PLAYER_DEPTH + y));
+    }
     for (const spot of this.spots.values()) {
       spot.sprite?.destroy();
       spot.ring.destroy();

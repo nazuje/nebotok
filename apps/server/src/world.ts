@@ -10,6 +10,7 @@ import {
   TogetherFile,
   WorldSettings,
   encounterProblems,
+  islandProblems,
   loadBattleContent,
   loadStoryContent,
   mapLinkProblems,
@@ -20,6 +21,7 @@ import {
   storyMapProblems,
   type BattleContent,
   type EncounterZone,
+  type Island,
   type StoryContent,
   type WorldMap,
 } from '@nebotok/core';
@@ -29,7 +31,12 @@ export const CONTENT_DIR = fileURLToPath(new URL('../../../content/', import.met
 
 /** What the server needs from content/ to run the world. */
 export type WorldContent = {
+  /** The start island's map, where new couriers arrive and lost ones go back to. */
   readonly map: WorldMap;
+  /** Every island's map by id, the start map among them. */
+  readonly maps: ReadonlyMap<string, WorldMap>;
+  /** The islands in world.json's order, the start island among them. */
+  readonly islands: readonly Island[];
   readonly stepMs: number;
   readonly avatars: ReadonlySet<string>;
   /** Creatures, moves, weather, battle and befriending rules, items, and the arena's rules (loadouts read its buttons). */
@@ -80,12 +87,20 @@ function storyContentOf(dir: string, battle: BattleContent): StoryContent {
   );
 }
 
-/** Reads and checks the start map, walk speed, avatars, everything battles need, the story and the bubbles. Throws on anything content:validate would refuse. */
+function readMap(dir: string, id: string): WorldMap {
+  const result = readTiledMap(id, readJson(dir, `maps/${id}.tmj`));
+  if (!result.ok) throw new Error(`map ${id}: ${result.problems.join('; ')}`);
+  return result.map;
+}
+
+/** Reads and checks every island's map, the walk speed, avatars, everything battles need, the story and the bubbles. Throws on anything content:validate would refuse. */
 export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const settings = WorldSettings.parse(readJson(dir, 'world.json'));
   const avatars = AvatarsFile.parse(readJson(dir, 'avatars.json'));
-  const result = readTiledMap(settings.startMap, readJson(dir, `maps/${settings.startMap}.tmj`));
-  if (!result.ok) throw new Error(`map ${settings.startMap}: ${result.problems.join('; ')}`);
+  const maps = new Map(settings.islands.map((island) => [island.map, readMap(dir, island.map)]));
+  const all = [...maps.values()];
+  const start = maps.get(settings.startMap);
+  if (!start) throw new Error(`world.json: no island has the start map ${settings.startMap}`);
   const battle = battleContentOf(dir);
   const encounters = EncountersFile.parse(readJson(dir, 'encounters.json'));
   const shrines = ShrinesFile.parse(readJson(dir, 'shrines.json'));
@@ -93,15 +108,17 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const story = storyContentOf(dir, battle);
   const together = TogetherFile.parse(readJson(dir, 'together.json'));
   const problems = [
-    ...playabilityProblems(result.map),
-    ...mapLinkProblems(result.map, encounters, shrines),
+    ...all.flatMap((map) => [...playabilityProblems(map), ...mapLinkProblems(map, encounters, shrines)].map((problem) => `map ${map.id}: ${problem}`)),
     ...encounterProblems(encounters, battle),
     ...starterProblems(starters, battle),
-    ...storyMapProblems(story, { maps: [result.map], zones: encounters.zones.map((zone) => zone.id), shrines: shrines.shrines.map((shrine) => shrine.id) }),
+    ...storyMapProblems(story, { maps: all, zones: encounters.zones.map((zone) => zone.id), shrines: shrines.shrines.map((shrine) => shrine.id) }),
+    ...islandProblems(settings.islands, all, story.flags),
   ];
-  if (problems.length > 0) throw new Error(`content for map ${settings.startMap}: ${problems.join('; ')}`);
+  if (problems.length > 0) throw new Error(`content: ${problems.join('; ')}`);
   return {
-    map: result.map,
+    map: start,
+    maps,
+    islands: settings.islands,
     stepMs: stepDurationMs(settings.walkTilesPerSecond),
     avatars: new Set(avatars.avatars.map((avatar) => avatar.id)),
     battle,

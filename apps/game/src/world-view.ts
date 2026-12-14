@@ -6,11 +6,15 @@ import { extendTrack, sampleTrack, startTrack, type Track } from './track.ts';
 export type PlayerFacts = {
   readonly name: string;
   readonly avatar: string;
+  /** The island map they are on; during a glide, the one they took off from. */
+  readonly map: string;
   readonly x: number;
   readonly y: number;
   readonly facing: string;
   readonly moving: boolean;
   readonly connected: boolean;
+  /** Gliding to another island: hidden from both islands until they land. */
+  readonly gliding: boolean;
   readonly inBattle: boolean;
   /** Fighting a duel, which others may watch. */
   readonly duelling: boolean;
@@ -84,11 +88,14 @@ export type WorldView = {
   canReach(target: Point): boolean;
   /** The server refused a walk: stop predicting it. */
   refused(): void;
-  /** The map shown and your own courier's tile on it as the server last gave it, once both are known. */
+  /** The map shown and your own courier's tile on it as the server last gave it, once both are known and the map shown is the one your courier is on. */
   standing(): { map: WorldMap; tile: Point } | null;
   /** Your own courier's predicted tile, plan and facing, once it is known. */
   predicted(): { tile: Point; intent: 'idle' | 'hold' | 'path'; moving: boolean; facing: ServerSelf['facing'] } | null;
+  /** The couriers on your island as they should be drawn now, yours among them; none of those gliding, and none at all until the map shown is your island's. */
   shown(now: number): ShownPlayer[];
+  /** Whether your own courier is gliding to another island, as the server last said. */
+  gliding(): boolean;
 };
 
 const asDirection = (facing: string) => (isDirection(facing) ? facing : 'down');
@@ -114,6 +121,11 @@ export function createWorldView(): WorldView {
   };
 
   const selfFacts = () => (selfId === null ? undefined : players.get(selfId)?.facts);
+  /** Your own facts while your courier stands on the map shown, not gliding: only then is it predicted and drawn. */
+  const placedFacts = () => {
+    const facts = selfFacts();
+    return facts && map && facts.map === map.id && !facts.gliding ? facts : undefined;
+  };
 
   const view: WorldView = {
     reset: () => {
@@ -153,10 +165,13 @@ export function createWorldView(): WorldView {
     },
     others: () => players.size - (selfId !== null && players.has(selfId) ? 1 : 0),
     tick: (now) => {
-      const facts = selfFacts();
+      const facts = placedFacts();
       const dt = tickedAt === null ? 0 : now - tickedAt;
       tickedAt = now;
-      if (!facts || !map) return;
+      if (!facts || !map) {
+        prediction = null;
+        return;
+      }
       const server = serverSelf(facts);
       prediction = reconcile(advance(prediction ?? startPrediction(server), map, dt, stepMs), map, server, stepMs, now);
     },
@@ -171,18 +186,22 @@ export function createWorldView(): WorldView {
       if (map && prediction) prediction = applyCommand(prediction, map, { kind: 'stop' }, stepMs)?.prediction ?? prediction;
     },
     standing: () => {
-      const facts = selfFacts();
+      const facts = placedFacts();
       return map && facts ? { map, tile: { x: facts.x, y: facts.y } } : null;
     },
     predicted: () =>
       prediction && { tile: { x: prediction.walker.x, y: prediction.walker.y }, intent: prediction.walker.intent.kind, moving: prediction.walker.moving, facing: prediction.walker.facing },
-    shown: (now) =>
-      [...players].map(([id, { facts, track, bubbleAt }]) => {
+    gliding: () => selfFacts()?.gliding === true,
+    shown: (now) => {
+      const here = placedFacts()?.map;
+      const onIsland = [...players].filter(([, { facts }]) => here !== undefined && facts.map === here && !facts.gliding);
+      return onIsland.map(([id, { facts, track, bubbleAt }]) => {
         const self = id === selfId;
         const motion = self && prediction ? predictedMotion(prediction, now) : trackedMotion(track, facts, now);
         const { at, facing, walking } = motion;
         return { id, name: facts.name, avatar: facts.avatar, self, connected: facts.connected, inBattle: facts.inBattle, duelling: facts.duelling, watching: facts.watching, trophy: facts.trophy, talking: facts.talking, trading: facts.trading, skill: facts.skill, bubble: facts.bubble, bubbleCount: facts.bubbleCount, bubbleAt, tile: { x: facts.x, y: facts.y }, moving: facts.moving, at, facing, walking };
-      }),
+      });
+    },
   };
   return view;
 }

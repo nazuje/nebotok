@@ -1,7 +1,8 @@
 // Checks every file in content/ against its schema in @nebotok/core. Fails on the first bad file
 // with every problem in it, and on any file that has no schema. AGENTS.md files are agent notes,
 // not content. Tileset images (maps/*.png) are not JSON: each must be a PNG that a map uses, and
-// every image a map names must exist. world.json's start map must exist too. The battle files must
+// every image a map names must exist. world.json's start map must exist too, every island's map,
+// glide spot and landing must fit together and its unlock flag be declared (core islandProblems). The battle files must
 // all exist and name only types, weather, moves, species and treats that the others define, and
 // pass the arena's checks against creatures/arena.json (core arenaLinkProblems); so must
 // encounters.json, starters.json and creatures/renamed.json, and each map's tall grass and shrines must name a zone in
@@ -26,10 +27,12 @@ import {
   RenamedFile,
   ShrinesFile,
   StartersFile,
+  WorldSettings,
   battleContentProblems,
   checkContentFile,
   encounterProblems,
   isPngSprite,
+  islandProblems,
   loadArt,
   loadBattleContent,
   loadStoryContent,
@@ -161,8 +164,13 @@ function checkStory(battle, maps, encounters, shrines) {
   const problems = storyContentProblems(storyFiles, battle);
   if (problems.length) return fail('story', problems);
   const storyWorld = { maps, zones: encounters.zones.map((zone) => zone.id), shrines: shrines.shrines.map((shrine) => shrine.id) };
-  const mapProblems = storyMapProblems(loadStoryContent(storyFiles, battle), storyWorld);
+  const story = loadStoryContent(storyFiles, battle);
+  const mapProblems = storyMapProblems(story, storyWorld);
   if (mapProblems.length) fail('story', mapProblems);
+  if (world) {
+    const islands = islandProblems(WorldSettings.parse(world).islands, maps, story.flags);
+    if (islands.length) fail('world.json', islands);
+  }
   checkVoice({ ...storyFiles, moves: parsed.get(BATTLE_FILES.moves), strings: parsed.get('strings.json'), together: parsed.get('together.json') });
 }
 

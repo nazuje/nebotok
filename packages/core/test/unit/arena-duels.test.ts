@@ -20,10 +20,12 @@ describe('who can duel', () => {
     expect(canDuel([])).toBe(false);
   });
 
-  it('asks a courier up to 4 tiles away along either axis', () => {
-    expect(inDuelReach({ x: 10, y: 10 }, { x: 14, y: 6 })).toBe(true);
-    expect(inDuelReach({ x: 10, y: 10 }, { x: 15, y: 10 })).toBe(false);
-    expect(inDuelReach({ x: 10, y: 10 }, { x: 10, y: 5 })).toBe(false);
+  it('asks a courier up to 4 tiles away along either axis, on the same island only', () => {
+    const at = (x: number, y: number, map = 'post-island') => ({ map, x, y });
+    expect(inDuelReach(at(10, 10), at(14, 6))).toBe(true);
+    expect(inDuelReach(at(10, 10), at(15, 10))).toBe(false);
+    expect(inDuelReach(at(10, 10), at(10, 5))).toBe(false);
+    expect(inDuelReach(at(10, 10), at(10, 10, 'test-cove'))).toBe(false);
   });
 });
 

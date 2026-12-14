@@ -18,6 +18,7 @@ import {
   DUEL_TROPHY_MS,
   DUEL_WATCHERS,
   GatherStartMessage,
+  GlideStartMessage,
   IDLE,
   LanguageSchema,
   LoadoutSetMessage,
@@ -76,6 +77,7 @@ import {
   isBubbleId,
   isCompatibleProtocol,
   isWalkable,
+  landingPoint,
   markSeen,
   marksAt,
   planCommand,
@@ -117,6 +119,7 @@ import {
   type Loadout,
   type MoveOffer,
   type PendingMove,
+  type Placed,
   type PlayerSettings,
   type Point,
   type Progress,
@@ -150,12 +153,14 @@ import {
   type Walker,
   type WildEncounter,
   type WorldInfo,
+  type WorldMap,
 } from '@nebotok/core';
 import { z } from 'zod';
 import type { FightBook, FightEnd, FightPlan, FightStop } from './fights.ts';
 import { BATTLE_IDLE_MS, abandonBattle, beginBattle, commitStep, nextStep, planRequest, settleBattle, duelOutcomeFor, settleDuel, settleFight, storageRefusal, type BattleRequest, type LiveBattle } from './battles.ts';
 import type { AskEnd } from './asks.ts';
 import { createDuelDesk, type DuelAsk } from './duels.ts';
+import { openMap, planGlide, type LiveGlide } from './glides.ts';
 import type { Log } from './log.ts';
 import { sessionKey, type ProfileStore } from './profiles.ts';
 import type { ProgressStore } from './progress.ts';
@@ -242,7 +247,11 @@ type Seat = {
   readonly canSave: boolean;
   /** The creatures, treats and shrine of the save. During a battle the team keeps its health from before it. */
   progress: Progress;
+  /** The island map the player stands on; during a glide, the one they took off from. */
+  map: WorldMap;
   walker: Walker;
+  /** The player's glide to another island, or null. While it lasts they are busy and hidden, and then they land (`land`). */
+  glide: LiveGlide | null;
   /** The player's one battle, or null. While it lasts the player cannot walk. */
   battle: LiveBattle | null;
   /** The player's arena fight, played in its own room, or null. It keeps the seat busy as a battle does. */
@@ -308,11 +317,14 @@ export function authorizeJoin(profiles: ProfileStore, token: unknown, options: u
   return { playerId, language: parsed.data.language, session: sessionKey(token) };
 }
 
-function spawnOf(content: WorldContent): Point {
-  const spawn = content.map.spawns[PLAYER_SPAWN];
-  if (!spawn) throw new Error(`map ${content.map.id} has no ${PLAYER_SPAWN} spawn`);
+function spawnOf(map: WorldMap): Point {
+  const spawn = map.spawns[PLAYER_SPAWN];
+  if (!spawn) throw new Error(`map ${map.id} has no ${PLAYER_SPAWN} spawn`);
   return spawn;
 }
+
+/** Where a seat's courier stands, island and tile, for the reach of duels and trades. */
+const placed = (seat: Seat): Placed => ({ map: seat.map.id, x: seat.walker.x, y: seat.walker.y });
 
 /** The tile a walker's step has just ended on during a tick, or null: it was moving and then stopped or claimed another tile. */
 function arrivedAt(before: Walker, after: Walker): Point | null {
@@ -325,10 +337,10 @@ function arrivedAt(before: Walker, after: Walker): Point | null {
  * services ride on the class.
  */
 export function worldRoom({ log, world, profiles, progress, trades, now, seed = cryptoSeed, fights, arenaBattles }: WorldServices) {
-  const { map, stepMs } = world;
+  const { stepMs } = world;
+  const startMap = world.map;
   // Without arena fights no trainer is in the story, so no `canFight` holds and no talk offers one.
   const story = arenaBattles ? world.story : { ...world.story, trainers: new Map() };
-  const spawn = spawnOf(world);
   const arenaContent = arenaBattles ? arenaContentOf(world.battle) : null;
 
   return class WorldRoom extends Room {
@@ -408,6 +420,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       [CLIENT_MESSAGES.tradeReady]: validate(TradeReadyMessage, (client: Client, { ready }) => this.tradeReady(client, ready)),
       [CLIENT_MESSAGES.tradeConfirm]: validate(TradeConfirmMessage, (client: Client) => this.tradeConfirm(client)),
       [CLIENT_MESSAGES.say]: validate(SayMessage, (client: Client, { id }) => this.say(client, id)),
+      [CLIENT_MESSAGES.glideStart]: validate(GlideStartMessage, (client: Client, { to }) => this.glideStart(client, to)),
     };
 
     static override async onAuth(token: string, options: unknown): Promise<SeatAuth> {
@@ -417,7 +430,6 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     override onCreate() {
       if (WorldRoom.open) throw new Error('this server already has its world room');
       WorldRoom.open = this;
-      this.state.map = map.id;
       this.state.stepMs = stepMs;
       this.setFixedTimestep((context) => this.tick(Math.round(context.dtMs)), TICK_RATE);
       this.clock.setInterval(() => this.checkSeats(), SAVE_EVERY_MS);
@@ -434,6 +446,8 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       // The battle does not move to the new device: it ends as a run first, so the team keeps its health.
       // Nor does a talk: the new device starts it again.
       if (earlier) {
+        // A glide under way lands first, so the new device starts on the island it was flying to.
+        earlier.room.land(earlier.sessionId, earlier.seat);
         earlier.room.endBattle(earlier.sessionId, earlier.seat, 'replaced');
         earlier.room.endFight(earlier.seat, 'replaced');
         earlier.room.endTalk(earlier.sessionId, earlier.seat, 'replaced');
@@ -441,7 +455,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       }
       // Taking over from another device continues from where that device's character stands.
       const start = earlier
-        ? { walker: withIntent(earlier.seat.walker, IDLE), canSave: earlier.seat.canSave, language: earlier.seat.language, settings: earlier.seat.settings, progress: earlier.seat.progress }
+        ? { map: earlier.seat.map, walker: withIntent(earlier.seat.walker, IDLE), canSave: earlier.seat.canSave, language: earlier.seat.language, settings: earlier.seat.settings, progress: earlier.seat.progress }
         : this.load(auth.playerId);
       if (earlier) earlier.room.replace(earlier.sessionId, earlier.seat);
 
@@ -454,7 +468,9 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         settings: start.settings,
         canSave: start.canSave,
         progress: start.progress,
+        map: start.map,
         walker: start.walker,
+        glide: null,
         battle: null,
         fight: null,
         watching: null,
@@ -476,10 +492,11 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       const player = new Player();
       player.name = profile.name;
       player.avatar = profile.avatar;
+      player.map = seat.map.id;
       this.seats.set(client.sessionId, seat);
       WorldRoom.seated.set(seat.playerId, { room: this, sessionId: client.sessionId });
       this.state.players.set(client.sessionId, player);
-      this.show(client.sessionId, seat.walker);
+      this.show(client.sessionId, seat);
       this.state.playerCount = this.state.players.size;
       client.send(SERVER_MESSAGES.welcome, welcome(WORLD, this.state.playerCount, arenaContent !== null));
       client.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
@@ -538,6 +555,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     override onLeave(client: Client, code: number) {
       const seat = this.seats.get(client.sessionId);
       if (seat && !seat.replaced) {
+        this.land(client.sessionId, seat);
         this.endBattle(client.sessionId, seat, 'left');
         this.endFight(seat, 'left');
         this.endTalk(client.sessionId, seat, 'left');
@@ -563,6 +581,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       this.forEachSeat('onDispose', (sessionId, seat) => {
         this.endTradeOf(seat, 'left');
         if (seat.replaced) return;
+        this.land(sessionId, seat);
         this.endBattle(sessionId, seat, 'shutdown');
         this.endFight(seat, 'shutdown');
         this.endTalk(sessionId, seat, 'shutdown');
@@ -635,31 +654,33 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       return held && seat && !seat.replaced ? { room: held.room, sessionId: held.sessionId, seat } : undefined;
     }
 
-    /** The saved position when it is still a walkable tile of this map, else the free tile nearest the spawn. */
-    private load(playerId: number): { walker: Walker; canSave: boolean; language: Language; settings: PlayerSettings; progress: Progress } {
+    /**
+     * The saved position when it is still a walkable tile of an island the player's story has
+     * opened, else the free tile nearest the start map's spawn.
+     */
+    private load(playerId: number): { map: WorldMap; walker: Walker; canSave: boolean; language: Language; settings: PlayerSettings; progress: Progress } {
       let save: SaveFile | null = null;
       try {
         save = progress.load(playerId);
       } catch (error) {
         // Only the name: a parse error's message can quote the save.
         log.warn('save unreadable; this player will not be saved', { playerId, error: error instanceof Error ? error.name : typeof error });
-        return { walker: createWalker(this.arrival()), canSave: false, language: 'en', settings: defaultSettings(), progress: emptyProgress() };
+        return { map: startMap, walker: createWalker(this.arrival()), canSave: false, language: 'en', settings: defaultSettings(), progress: emptyProgress() };
       }
+      const held = save ? progressOf(save.data) : emptyProgress();
       const position = save?.data.position;
-      const usable = position && position.map === map.id && isWalkable(map, position);
-      return {
-        walker: usable ? createWalker(position, position.facing) : createWalker(this.arrival()),
-        canSave: true,
-        language: save?.data.language ?? 'en',
-        settings: save?.data.settings ?? defaultSettings(),
-        progress: save ? progressOf(save.data) : emptyProgress(),
-      };
+      const saved = position ? openMap(world, position.map, held.story.flags) : null;
+      const stands = saved && position && isWalkable(saved, position) ? { map: saved, walker: createWalker(position, position.facing) } : { map: startMap, walker: createWalker(this.arrival()) };
+      return { ...stands, canSave: true, language: save?.data.language ?? 'en', settings: save?.data.settings ?? defaultSettings(), progress: held };
     }
 
-    /** New arrivals spread out around the spawn, so nobody appears on top of someone already there, away players included. */
-    private arrival(from: Point = spawn, except?: Seat): Point {
-      const taken = [...this.seats.values()].filter((seat) => !seat.replaced && seat !== except).map((seat) => seat.walker);
-      return freeTileNear(map, from, taken);
+    /**
+     * New arrivals on `onMap` spread out around `from`, its spawn unless given, so nobody appears
+     * on top of someone already on that island, away players included.
+     */
+    private arrival(onMap: WorldMap = startMap, from: Point = spawnOf(onMap), except?: Seat): Point {
+      const taken = [...this.seats.values()].filter((seat) => !seat.replaced && seat !== except && seat.map === onMap && !seat.glide).map((seat) => seat.walker);
+      return freeTileNear(onMap, from, taken);
     }
 
     private replace(sessionId: string, seat: Seat) {
@@ -685,15 +706,15 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
 
     private walkTo(client: Client, target: Point, from: Point | undefined) {
       const seat = this.seats.get(client.sessionId);
-      if (!seat || fighting(seat) || seat.talk || !inBounds(map, target) || !this.walkLimit.take(client.sessionId, now())) return;
+      if (!seat || fighting(seat) || seat.talk || seat.glide || !inBounds(seat.map, target) || !this.walkLimit.take(client.sessionId, now())) return;
       if (!this.command(client, { kind: 'to', target }, from)) client.send(SERVER_MESSAGES.walkRefused, { x: target.x, y: target.y });
     }
 
-    /** `from` is only a hint: planCommand never lets it move the walker anywhere its own intent or the map would not. Ignored in a battle or a talk. */
+    /** `from` is only a hint: planCommand never lets it move the walker anywhere its own intent or the map would not. Ignored in a battle, a talk or a glide. */
     private command(client: Client, command: WalkCommand, from: Point | undefined): boolean {
       const seat = this.seats.get(client.sessionId);
-      if (!seat || fighting(seat) || seat.talk) return false;
-      const intent = planCommand(map, seat.walker, command, from);
+      if (!seat || fighting(seat) || seat.talk || seat.glide) return false;
+      const intent = planCommand(seat.map, seat.walker, command, from);
       if (!intent) return false;
       this.endSkill(client.sessionId, seat, 'walk');
       this.stopWatching(client.sessionId, seat, 'walk');
@@ -704,8 +725,9 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     private tick(dtMs: number) {
       const at = now();
       this.forEachSeat('tick', (sessionId, seat) => {
+        if (seat.glide && at >= seat.glide.landsAt && !seat.replaced && !seat.closing) this.land(sessionId, seat);
         const before = seat.walker;
-        const after = stepWalker(map, before, dtMs, stepMs);
+        const after = stepWalker(seat.map, before, dtMs, stepMs);
         seat.walker = after;
         if (after.x !== before.x || after.y !== before.y || after.facing !== before.facing) seat.dirty = true;
         if (before.moving && !after.moving) seat.stopped = true;
@@ -718,7 +740,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         if (!seat.replaced && !seat.closing) tickSkills(this.skillRoom(sessionId, seat));
         if (seat.trophyUntil !== null && at >= seat.trophyUntil) this.showTrophy(sessionId, seat, null);
         if (seat.bubbleUntil !== null && at >= seat.bubbleUntil) this.showBubble(sessionId, seat, null);
-        this.show(sessionId, seat.walker);
+        this.show(sessionId, seat);
       });
       this.checkAsks(at);
       this.checkTrades(at);
@@ -727,10 +749,10 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     /** A step ended on `tile`: rest at a shrine in reach, reach the marks in reach, then maybe meet a wild creature in tall grass. */
     private arrive(sessionId: string, seat: Seat, tile: Point, facing: Direction) {
       const before = seat.progress;
-      const shrine = shrineAt(map, tile);
+      const shrine = shrineAt(seat.map, tile);
       if (shrine !== null && shrine !== seat.restedAt) this.rest(sessionId, seat, shrine);
       seat.restedAt = shrine;
-      for (const mark of marksAt(map, tile)) this.applyStory(sessionId, seat, questEvent(seat.progress, { kind: 'reached', mark }, story));
+      for (const mark of marksAt(seat.map, tile)) this.applyStory(sessionId, seat, questEvent(seat.progress, { kind: 'reached', mark }, story));
       // A trader may still walk, and a shrine or a quest can change what they hold: both see the trays afresh and agree again.
       if (seat.trade && seat.progress !== before) {
         backToPick(seat.trade, now());
@@ -738,8 +760,8 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       }
       // Nobody is ambushed while away: a dropped player's last step can still end in the grass. A
       // talk or a gather stops the walk, but the step under way still ends.
-      if (fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.trade || seat.reconnection || !canBattle(seat.progress)) return;
-      const zoneId = encounterZoneAt(map, tile);
+      if (fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.trade || seat.glide || seat.reconnection || !canBattle(seat.progress)) return;
+      const zoneId = encounterZoneAt(seat.map, tile);
       const zone = zoneId === null ? undefined : world.encounters.get(zoneId);
       const wild = zone ? rollEncounter(zone, this.encounterRng) : null;
       if (!zone || !wild) return;
@@ -749,7 +771,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     }
 
     private rest(sessionId: string, seat: Seat, shrine: string) {
-      seat.progress = { ...healTeam(seat.progress, world.battle), lastShrine: { map: map.id, shrine } };
+      seat.progress = { ...healTeam(seat.progress, world.battle), lastShrine: { map: seat.map.id, shrine } };
       this.changed(seat);
       const client = this.clients.get(sessionId);
       if (!this.applyStory(sessionId, seat, questEvent(seat.progress, { kind: 'rested', shrine }, story))) client?.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
@@ -845,7 +867,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       seat.progress = progressAfter;
       seat.battle = null;
       seat.offers = [...settled.offers];
-      const woke = settled.fainted ? this.wake(seat) : null;
+      const woke = settled.fainted ? this.wake(sessionId, seat) : null;
       const player = this.state.players.get(sessionId);
       if (player) player.inBattle = false;
       this.changed(seat);
@@ -907,7 +929,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       const found = [...this.seats].find(([, seat]) => seat.playerId === playerId && !seat.replaced && !seat.closing);
       if (!found) return null;
       const [, seat] = found;
-      return fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.watching || seat.reconnection || !canBattle(seat.progress) ? null : found;
+      return fighting(seat) || seat.offer || seat.talk || seat.skills.attempt || seat.watching || seat.glide || seat.reconnection || !canBattle(seat.progress) ? null : found;
     }
 
     /**
@@ -1040,7 +1062,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       const settled = duel ? settleDuel(seat.progress, fight, side, world.battle) : settleFight(seat.progress, fight, world.battle, trainer?.trainer.reward.xpPercent ?? 0);
       seat.progress = settled.fainted ? wakeAfterFainting(settled.progress, world.shrines.teamFainted, world.battle) : settled.progress;
       seat.fight = null;
-      const woke = settled.fainted ? this.wake(seat) : null;
+      const woke = settled.fainted ? this.wake(sessionId, seat) : null;
       this.showFighting(sessionId, false);
       this.changed(seat);
       const outcome = fight?.outcome ?? null;
@@ -1118,13 +1140,63 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       this.sendTalkNode(sessionId, seat);
     }
 
-    /** After the whole team fainted: back at the last shrine on this map, or the spawn, on a free tile near it. */
-    private wake(seat: Seat): WakePoint {
+    /**
+     * After the whole team fainted: back at the last shrine, on whichever open island it is, else at
+     * the spawn of the island the player is on, on a free tile near it.
+     */
+    private wake(sessionId: string, seat: Seat): WakePoint {
       const last = seat.progress.lastShrine;
-      const shrine = last && last.map === map.id && Object.hasOwn(map.shrines, last.shrine) ? last.shrine : null;
-      seat.walker = createWalker(this.arrival(wakePoint(map, last), seat));
-      seat.restedAt = shrineAt(map, seat.walker);
-      return { map: map.id, shrine };
+      const shrineMap = last ? openMap(world, last.map, seat.progress.story.flags) : null;
+      const onMap = shrineMap && last && Object.hasOwn(shrineMap.shrines, last.shrine) ? shrineMap : seat.map;
+      const shrine = last && last.map === onMap.id && Object.hasOwn(onMap.shrines, last.shrine) ? last.shrine : null;
+      this.place(sessionId, seat, onMap, wakePoint(onMap, last));
+      return { map: onMap.id, shrine };
+    }
+
+    /** Puts the seat's courier on the island `onMap`, on the free tile nearest `near`, standing still and shown to that island. */
+    private place(sessionId: string, seat: Seat, onMap: WorldMap, near: Point) {
+      seat.map = onMap;
+      seat.walker = createWalker(this.arrival(onMap, near, seat));
+      seat.restedAt = shrineAt(onMap, seat.walker);
+      const player = this.state.players.get(sessionId);
+      if (player) player.map = onMap.id;
+      this.show(sessionId, seat);
+    }
+
+    /**
+     * `glide.start`: glides from the glide spot next to the player to the island `to`. The player
+     * stops, is hidden from both islands and busy for GLIDE_MS, and then lands (`land`).
+     */
+    private glideStart(client: Client, to: string) {
+      const seat = this.requestingSeat(client);
+      if (!seat) return;
+      const planned = planGlide(world, to, { map: seat.map, at: seat.walker, flags: seat.progress.story.flags, busy: this.duelBusy(seat), now: now() });
+      if (typeof planned === 'string') {
+        this.refuse(client, CLIENT_MESSAGES.glideStart, planned);
+        return;
+      }
+      seat.walker = createWalker(seat.walker, seat.walker.facing);
+      seat.glide = planned;
+      const player = this.state.players.get(client.sessionId);
+      if (player) player.gliding = true;
+      log.info('glide started', { roomId: this.roomId, playerId: seat.playerId, from: planned.from, to: planned.island });
+    }
+
+    /**
+     * Lands the seat's glide, if it has one: on the landing named after the glide spot it left, else
+     * the island's spawn, and saved there at once. A glide cannot fail: a player who dropped, left or
+     * was taken over meanwhile lands too.
+     */
+    private land(sessionId: string, seat: Seat) {
+      const { glide } = seat;
+      if (!glide) return;
+      seat.glide = null;
+      this.place(sessionId, seat, glide.map, landingPoint(glide.map, glide.from));
+      const player = this.state.players.get(sessionId);
+      if (player) player.gliding = false;
+      seat.dirty = true;
+      this.save(seat);
+      log.info('glide landed', { roomId: this.roomId, playerId: seat.playerId, island: glide.island });
     }
 
     /** What `move.offer` says about `offer`, or null when its creature is no longer there. */
@@ -1210,7 +1282,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
 
     private storageSwap(client: Client, team: number | null, storage: number | null) {
       const seat = this.seats.get(client.sessionId);
-      const shrine = seat ? shrineAt(map, seat.walker) : null;
+      const shrine = seat && !seat.glide ? shrineAt(seat.map, seat.walker) : null;
       const done = this.progressRequest(client, CLIENT_MESSAGES.storageSwap, (current) =>
         shrine === null ? 'notAtShrine' : (swapStorage(current.progress, team, storage) ?? storageRefusal(current.progress, team, storage)),
       );
@@ -1259,10 +1331,10 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       client.send(SERVER_MESSAGES.progress, progressMessage(next, world.battle));
     }
 
-    /** Why a seat could not start or watch a duel now: in a fight, or talking, choosing a move, doing a skill, watching, trading or away; null when free. */
+    /** Why a seat could not start or watch a duel, or glide, now: in a fight, or talking, choosing a move, doing a skill, watching, trading, gliding or away; null when free. */
     private duelBusy(seat: Seat): RefusalReason | null {
       if (fighting(seat)) return 'inBattle';
-      return seat.talk || seat.offer || seat.skills.attempt || seat.watching || seat.trade || seat.reconnection || seat.replaced || seat.closing ? 'notNow' : null;
+      return seat.talk || seat.offer || seat.skills.attempt || seat.watching || seat.trade || seat.glide || seat.reconnection || seat.replaced || seat.closing ? 'notNow' : null;
     }
 
     /** Whether a seat is free and has the standing creatures a duel needs. */
@@ -1276,7 +1348,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       const busy = this.duelBusy(seat);
       if (busy !== null) return busy;
       if (!arenaContent || this.asking(sessionId, to) || !canDuel(seat.progress.team) || !this.canStartDuel(other) || this.duels.paused(seat.playerId, other.playerId, now())) return 'notNow';
-      return inDuelReach(seat.walker, other.walker) ? null : 'tooFar';
+      return inDuelReach(placed(seat), placed(other)) ? null : 'tooFar';
     }
 
     /** \`duel.ask\`: asks the player at \`to\`, who gets \`duel.asked\` with the asker's duel creatures. */
@@ -1427,6 +1499,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       if (busy !== null) return busy;
       const fight = duellist.fight;
       if (!fight?.duel || this.asking(sessionId)) return 'notNow';
+      if (duellist.map !== seat.map) return 'tooFar';
       return [...this.seats.values()].filter((each) => each.watching === fight.id).length >= DUEL_WATCHERS ? 'full' : null;
     }
 
@@ -1527,7 +1600,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       const busy = this.tradeBusy(seat);
       if (busy !== null) return busy;
       if (this.asking(sessionId, to) || !canTrade(seat.progress) || !this.canOpenTrade(other) || this.tradeAsks.paused(seat.playerId, other.playerId, now())) return 'notNow';
-      return inTradeReach(seat.walker, other.walker) ? null : 'tooFar';
+      return inTradeReach(placed(seat), placed(other)) ? null : 'tooFar';
     }
 
     /** `trade.ask`: asks the player at `to`, who gets `trade.asked`. */
@@ -1560,7 +1633,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       }
       const asker = this.seats.get(ask.from);
       const askerFree = asker !== undefined && this.canOpenTrade(asker);
-      if (!asker || !askerFree || !this.canOpenTrade(seat) || !inTradeReach(asker.walker, seat.walker)) {
+      if (!asker || !askerFree || !this.canOpenTrade(seat) || !inTradeReach(placed(asker), placed(seat))) {
         this.refuse(client, CLIENT_MESSAGES.tradeAnswer, 'notNow');
         this.closeTradeAsk(ask, askerFree ? 'gone' : 'cancelled');
         return;
@@ -1755,7 +1828,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         client?.send(SERVER_MESSAGES.tradeDone, { gave: swapped.gave[side], got: swapped.gave[otherSide(side)] } satisfies TradeDoneMessage);
         if (!this.applyStory(sessionId, seat, countEvents(seat.progress, befriended[index] ?? [], story))) client?.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
         // The places in storage moved, and the page shows storage only at a shrine.
-        const shrine = shrineAt(map, seat.walker);
+        const shrine = shrineAt(seat.map, seat.walker);
         if (shrine !== null) client?.send(SERVER_MESSAGES.storage, { shrine, storage: seat.progress.storage } satisfies StorageMessage);
       });
       log.info('trade swapped', { roomId: this.roomId, trade: trade.id, playerId: a.playerId, to: b.playerId, slots: [swapped.gave[0].length, swapped.gave[1].length] });
@@ -1810,7 +1883,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       if (!seats || seats.some((seat) => seat.reconnection || seat.closing || seat.replaced)) return 'left';
       if (seats.some(fighting)) return 'battle';
       if (seats.some((seat) => seat.talk)) return 'talk';
-      if (!inTradeReach(seats[0].walker, seats[1].walker)) return 'tooFar';
+      if (!inTradeReach(placed(seats[0]), placed(seats[1]))) return 'tooFar';
       return at - trade.changedAt >= TRADE_IDLE_MS ? 'idle' : null;
     }
 
@@ -1834,8 +1907,9 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     private talkStart(client: Client, npc: string) {
       const seat = this.requestingSeat(client);
       if (!seat) return;
-      // A gather or cook under way, or an open trade, keeps the player busy as a talk does.
-      const refusal = talkStartRefusal(npc, seat.walker, { battle: fighting(seat), offer: seat.offer !== null, talking: seat.talk !== null || seat.skills.attempt !== null || seat.trade !== null }, map, story);
+      // A gather or cook under way, an open trade or a glide keeps the player busy as a talk does.
+      const talking = seat.talk !== null || seat.skills.attempt !== null || seat.trade !== null || seat.glide !== null;
+      const refusal = talkStartRefusal(npc, seat.walker, { battle: fighting(seat), offer: seat.offer !== null, talking }, seat.map, story);
       if (refusal) {
         this.refuse(client, CLIENT_MESSAGES.talkStart, refusal);
         return;
@@ -1961,12 +2035,14 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
         },
         get busy() {
           if (fighting(seat)) return 'inBattle';
-          return seat.talk || seat.offer || seat.skills.attempt || seat.trade ? 'notNow' : null;
+          return seat.talk || seat.offer || seat.skills.attempt || seat.trade || seat.glide ? 'notNow' : null;
         },
         get now() {
           return now();
         },
-        map,
+        get map() {
+          return seat.map;
+        },
         content: story,
         rng: () => (this.attemptRng ??= createRng(seed())),
         nextAttempt: () => (this.attemptCount += 1),
@@ -2006,7 +2082,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       jobsJoined(room);
     }
 
-    private show(sessionId: string, walker: Walker) {
+    private show(sessionId: string, { walker }: Seat) {
       const player = this.state.players.get(sessionId);
       if (!player) return;
       player.x = walker.x;
@@ -2056,7 +2132,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     /** The save of a seat as it stands, with `held` as its creatures, items and story. */
     private saveFileOf(seat: Seat, held: Progress = seat.progress): SaveFile {
       const { x, y, facing } = seat.walker;
-      return createSave({ name: seat.name, language: seat.language, createdAt: seat.createdAt, position: { map: map.id, x, y, facing }, settings: seat.settings, ...held });
+      return createSave({ name: seat.name, language: seat.language, createdAt: seat.createdAt, position: { map: seat.map.id, x, y, facing }, settings: seat.settings, ...held });
     }
 
     private save(seat: Seat) {
