@@ -8,6 +8,9 @@ const at = (species: string, level: number, hp?: number): CreatureInstance => {
   return hp === undefined ? made : { ...made, hp };
 };
 
+/** A tile on the island map `map`. */
+const tile = (x: number, y: number, map = 'post-island') => ({ map, x, y });
+
 describe('who can duel', () => {
   it('fights with the first three standing creatures, in team order', () => {
     const team = [at('glowbun', 5), at('puddlepip', 5, 0), at('pinwhirl', 5), at('snowsnoot', 5), at('dawnshell', 5)];
@@ -21,11 +24,10 @@ describe('who can duel', () => {
   });
 
   it('asks a courier up to 4 tiles away along either axis, on the same island only', () => {
-    const at = (x: number, y: number, map = 'post-island') => ({ map, x, y });
-    expect(inDuelReach(at(10, 10), at(14, 6))).toBe(true);
-    expect(inDuelReach(at(10, 10), at(15, 10))).toBe(false);
-    expect(inDuelReach(at(10, 10), at(10, 5))).toBe(false);
-    expect(inDuelReach(at(10, 10), at(10, 10, 'test-cove'))).toBe(false);
+    expect(inDuelReach(tile(10, 10), tile(14, 6))).toBe(true);
+    expect(inDuelReach(tile(10, 10), tile(15, 10))).toBe(false);
+    expect(inDuelReach(tile(10, 10), tile(10, 5))).toBe(false);
+    expect(inDuelReach(tile(10, 10), tile(10, 10, 'test-cove'))).toBe(false);
   });
 });
 

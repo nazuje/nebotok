@@ -162,21 +162,25 @@ async function joinWorld(base, profile, token) {
 
 const login = (base, profile) => api(base, 'POST', '/api/sessions', profile.pin === undefined ? { profileId: profile.id } : { profileId: profile.id, pin: profile.pin });
 
+/** The island map `room`'s own player stands on, as the server serves it, and the tiles reachable from its spawn. */
 async function loadMap(base, room) {
-  const response = await fetch(`${base}/maps/${room.state.map}.tmj`);
-  const result = readTiledMap(room.state.map, await response.json());
+  const id = room.state.players.get(room.sessionId)?.map;
+  if (!id) throw new Error('the bot has no player in the room state');
+  const response = await fetch(`${base}/maps/${id}.tmj`);
+  const result = readTiledMap(id, await response.json());
   if (!result.ok) throw new Error(`the served map does not read: ${result.problems.join('; ')}`);
   const reach = reachableFrom(result.map, result.map.spawns[PLAYER_SPAWN]);
   const tiles = reach.flatMap((ok, at) => (ok ? [{ x: at % result.map.width, y: Math.floor(at / result.map.width) }] : []));
   return { map: result.map, tiles };
 }
 
-/** Every SAMPLE_MS, checks every bot's view of every player against the map, until stopped. */
+/** Every SAMPLE_MS, checks every bot's view of every player on `map`'s island against it, until stopped. */
 function sampleViews(bots, map) {
   const tally = { samples: 0, blocked: 0, sawAway: new Set() };
   const timer = setInterval(() => {
     for (const bot of bots) {
       for (const player of bot.room.state.players.values()) {
+        if (player.map !== map.id) continue;
         tally.samples += 1;
         if (!isWalkable(map, player)) tally.blocked += 1;
         if (!player.connected) tally.sawAway.add(player.name);

@@ -27,7 +27,7 @@ export type GlideAsk = { readonly map: WorldMap; readonly at: Point; readonly fl
 export function planGlide({ islands, maps }: Islands, to: string, ask: GlideAsk): LiveGlide | RefusalReason {
   const island = islands.find((each) => each.id === to);
   const map = island && maps.get(island.map);
-  if (!island || !map || map === ask.map) return 'invalid';
+  if (!island || !map || map.id === ask.map.id) return 'invalid';
   if (ask.busy !== null) return ask.busy;
   const from = glidesTo(ask.map, to).find((glide) => inGlideReach(ask.map, ask.at, glide));
   if (from === undefined) return 'tooFar';

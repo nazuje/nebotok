@@ -168,6 +168,15 @@ branch `prototype/photo-pixel` (`prototypes/photo-pixel/README.md` lists what it
 Three or four islands, gliding between them, and shared storm events everyone on the islands takes
 part in.
 
+- **Islands and gliding** (#238, the foundation): one world room for every island, each player on
+  an island map of their own (`map` on each player, protocol 19), glide spots and landings on the
+  maps, `glide.start` with a 3 s glide, islands opened by story flags, saves on any island (a save
+  on an island gone or not yet opened starts at the start map), waking at a shrine on any open
+  island, and a compass that points at the glide spot towards a goal on another island. Duels,
+  trades and watching need the same island. A tiny placeholder island, the test cove, stands in
+  until the real islands (#239); the glide card is plain until the sky chart (#240), and storms are
+  #241. `scripts/glide-check.mjs` glides there and back in both browsers at verify level 4.
+
 ### Slice F: Placeholder sound
 
 Placeholder sound effects, and the creatures' and characters' babble in place of voices.

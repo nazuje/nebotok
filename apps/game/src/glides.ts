@@ -37,6 +37,10 @@ export type Glides = {
   snapshot(): { glide: TestGlide | null };
 };
 
+function glidingCard(language: Language): Node[] {
+  return [el('div', { className: 'duel-faces glide-flying' }, [pictureIcon('glide', 64)]), el('p', { className: 'duel-line', text: text('glide.gliding', language), attrs: { role: 'status' } })];
+}
+
 type Shown = { readonly kind: 'pick'; readonly from: string } | { readonly kind: 'gliding' };
 
 /**
@@ -63,6 +67,8 @@ export function createGlides(root: HTMLElement, options: GlidesOptions): Glides 
   function pick(next: string | null) {
     picking = next;
     settle();
+    // At once rather than on the next frame, so a quick second tap never lands on a card already closed.
+    draw();
   }
 
   /** Tells the page when the card goes up or away, whether by a tap or by the server's word. */
@@ -76,7 +82,7 @@ export function createGlides(root: HTMLElement, options: GlidesOptions): Glides 
     options.changed();
   }
 
-  function glide(to: string) {
+  function startGlide(to: string) {
     const at = room;
     if (at) options.requests.send(() => at.send(CLIENT_MESSAGES.glideStart, { to }));
     pick(null);
@@ -85,7 +91,7 @@ export function createGlides(root: HTMLElement, options: GlidesOptions): Glides 
   function pickCard(from: string, language: Language): Node[] {
     const buttons = islands(from).map(({ island, open }) => {
       const name = island.name[language];
-      const made = pictureButton(`${open ? 'primary' : 'secondary'} glide-island`, pictureIcon(island.picture, 48), open ? name : `${name}: ${text('glide.locked', language)}`, () => glide(island.id));
+      const made = pictureButton(`${open ? 'primary' : 'secondary'} glide-island`, pictureIcon(island.picture, 48), open ? name : `${name}: ${text('glide.locked', language)}`, () => startGlide(island.id));
       made.dataset.island = island.id;
       made.disabled = !open;
       if (!open) made.append(pictureIcon('lock', 32));
@@ -97,10 +103,6 @@ export function createGlides(root: HTMLElement, options: GlidesOptions): Glides 
       el('div', { className: 'glide-islands' }, buttons),
       pictureButton('secondary duel-close glide-close', pictureIcon('cross', 32), text('glide.close', language), () => pick(null)),
     ];
-  }
-
-  function glidingCard(language: Language): Node[] {
-    return [el('div', { className: 'duel-faces glide-flying' }, [pictureIcon('glide', 64)]), el('p', { className: 'duel-line', text: text('glide.gliding', language), attrs: { role: 'status' } })];
   }
 
   function draw() {

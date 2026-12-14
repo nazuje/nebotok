@@ -55,6 +55,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   16: '1a61c246104a08',
   17: '0c016f839672f9',
   18: '0c016f839672f9',
+  19: '0b6c8ec1806b83',
 };
 
 export type WorldInfo = {

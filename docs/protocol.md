@@ -1,11 +1,11 @@
 # Protocol
 
 How the browser talks to the server: an HTTP API for profiles and sessions, then one Colyseus room,
-`world`, for the shared island, and one `arena` room per real-time fight (see "Arena fights"). The shapes live in `packages/core` (`src/protocol.ts`,
+`world`, for every island of the shared sky, and one `arena` room per real-time fight (see "Arena fights"). The shapes live in `packages/core` (`src/protocol.ts`,
 `src/profile.ts`, `src/messages.ts` for battles and teams, `src/story-messages.ts` for talks and
 `src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels, `src/trade-messages.ts` for trades and
-`src/together-messages.ts` for phrases and emotes), so client and server import the
-same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **18**),
+`src/together-messages.ts` for phrases and emotes, `src/islands.ts` for gliding), so client and server import the
+same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **19**),
 including a change to what the server accepts or requires with the same messages: protocol 7 is
 protocol 6 with the starter only through a talk, protocol 8 adds skills and the job board,
 protocol 9 judges the tiny games exactly as they are drawn, protocol 10 adds the player's
@@ -17,11 +17,13 @@ protocol 15 the duel island and watching (`duel.watch`, giving up, the duel mark
 `watching` in `arena.started`), and protocol 16 the sounds setting (`settings.sounds` and `sounds` in
 `settings`), and protocol 17 trading, phrases and emotes (`trade.*`, `say`, the refusal
 `noStanding`, and `trading`, `bubble` and `bubbleCount` on players; see "Trading, phrases and emotes"),
-and protocol 18 a move offered mid-trade (`move.choose` taken while trading, `trade.ready` refused
-while a move offer waits, and a stale offer refused `invalid`).
+protocol 18 a move offered mid-trade (`move.choose` taken while trading, `trade.ready` refused
+while a move offer waits, and a stale offer refused `invalid`), and protocol 19 islands (`map` and
+`gliding` on each player instead of the room-wide `map`, `glide.start` with `GLIDE_MS`, the refusal
+`locked`, and duels, trades and watching only on the same island; see "Islands and gliding").
 `scripts/lib/protocol-contract.test.mjs` hashes the message names, the client message schemas, the
 attempt timing constants, server switches such as `STARTER_NEEDS_TALK` and `SKILLS_NEED_STARTER`,
-the duel, trade and bubble rules, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
+the duel, trade and bubble rules, `GLIDE_MS`, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
 
 Everything is same-origin: the page, the API, the maps and the WebSocket all come from the server
 that served the page. In development Vite proxies `/colyseus/*` to the server and strips the prefix,
@@ -70,7 +72,7 @@ answer is 429 with `Retry-After`.
 
 ## Maps (HTTP)
 
-`GET /maps/<map>.tmj` is the Tiled map named in the room state; `GET /maps/sky-tiles.png` is its
+`GET /maps/<map>.tmj` is the Tiled map of an island, as named by a player's `map` in the room state; `GET /maps/sky-tiles.png` is its
 tileset image, for tools (the game draws its tiles from the art bundled in it, `content/art/`). Clients read the map with `readTiledMap` from core, the same function the server uses, so
 predicted walking matches the server's.
 
@@ -101,16 +103,18 @@ refuses to open a second one, so every profile meets everyone else and holds one
 ```text
 WorldState
   playerCount  uint16   players in the room, connected or waiting to reconnect
-  map          string   the map id, served at /maps/<map>.tmj
   stepMs       uint16   how long one step takes (200 at 5 tiles a second)
   players      map<sessionId, Player>
 
 Player
   name, avatar       string
-  x, y               uint16   the tile the player stands on, or is stepping onto
+  map                string   the island map the player is on, served at /maps/<map>.tmj; during a
+                              glide the one they took off from (protocol 19)
+  x, y               uint16   the tile the player stands on, or is stepping onto, on `map`
   facing             'up' | 'down' | 'left' | 'right'
   moving             boolean
   connected          boolean  false while the player's connection is lost
+  gliding            boolean  true while the player glides to another island (protocol 19)
   inBattle           boolean  true while the player is in a battle
   talking            boolean  true while the player is talking to a character
   skill              string   '' or the skill the player is doing: foraging, fishing or cooking
@@ -124,7 +128,9 @@ Player
 
 The key of `players` is the Colyseus `sessionId`; your own is `room.sessionId`. Nothing else about a
 profile is in the state: no team, treats or battle. Those go only to their player, as messages (see
-"Battles, teams and treats" below).
+"Battles, teams and treats" below). Every island shares the one room and its state; a page draws
+only the couriers whose `map` is its own player's and who are not gliding (see "Islands and
+gliding").
 
 ## Messages
 
@@ -295,7 +301,8 @@ and `ended`.
    skipped, connected or not, like an idle battle. After a reconnection the server sends the
    waiting offer again, after `progress`.
 6. **Fainting.** When the whole team faints, the player wakes at `wakePoint`: their last shrine,
-   or the map's `player` spawn before they have touched one (spread out with `freeTileNear`). The
+   on whichever island it stands as long as the story has opened that island, or else the `player`
+   spawn of the island they are on before they have touched one (spread out with `freeTileNear`). The
    rules in `content/shrines.json` `teamFainted` apply (`wakeAfterFainting`): the team is healed
    and nothing is lost. `battle.result.woke` says where.
 7. **Shrines.** Stepping onto a shrine's tile or one next to it (`shrineAt`) heals the team
@@ -907,6 +914,30 @@ shows every bubble in the state over its courier, above the name tag, with the `
 your own phrase is read to you while sounds are on, and others' phrases with "Read to me". The bubble
 button shows only on the world, so not in a battle or a screen over it.
 
+## Islands and gliding
+
+Protocol 19 (#238). `content/world.json` lists the islands (`islands`: `id`, `map`, `picture`,
+`name` in both languages and `unlockFlag`, the story flag that opens it, or null for open from the
+start; `startMap`'s island is always open). Each has its own Tiled map; one world room holds them
+all. A map's `glides` layer places glide spots, each with the islands it `reaches`, and its
+`landing` layer, points named after a glide spot of another island, says where a glide from that
+spot lands; with no landing, the island's `player` spawn (`docs/tiled.md`). Core `islands.ts` and
+`map.ts` hold the rules (`inGlideReach`, `glidesTo`, `landingPoint`, `islandOpen`).
+
+| Type | Direction | Payload | Effect |
+| --- | --- | --- | --- |
+| `glide.start` | client to server | `{ to }`: an island id | From a tile directly beside a glide spot that reaches `to`, glides there: the player stops, `gliding` is true for `GLIDE_MS` (3 s), busy and shown on neither island, then lands on the landing named after the glide spot it left, or that island's spawn, on the nearest free tile, with `map` changed, and is saved at once. A glide cannot fail: a player who drops, leaves or is taken over meanwhile lands too. Refused `invalid` for no such island or the own one, the busy reasons of a duel ask (`inBattle`, or `notNow` while talking, choosing a move, doing a skill, watching, trading, already gliding or away), `tooFar` with no glide spot beside the player reaching it, and `locked` while the story has not set its `unlockFlag` |
+
+While gliding, walking, talks, skills, storage and encounters are ignored or refused like during a
+battle. Duels, trades and watching a duel need both players on the same island: across islands
+they are refused `tooFar` however close their tiles.
+
+The page (`apps/game/src/glides.ts`) opens a card with a big picture button for each island the
+glide spot reaches when the player taps it or walks into it; an island not open yet is greyed out
+with a lock. While gliding it shows the gliding card, and when the player's `map` changes it loads
+and draws that island. The compass points at a goal on another island by the nearest glide spot
+that reaches it, with that island's picture.
+
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every
@@ -961,8 +992,9 @@ caps health at full health, and drops items and `seen`/`befriended` species that
 left empty takes the first stored creature that can battle; with no creature left at all the player
 chooses a starter again. The server logs a repair as `save repaired` with the player's id and the
 content ids involved, and saves the repaired data the next time it saves the player. A player
-starts at their saved tile, or at the map's `player` spawn when there is no save or the saved tile
-is no longer walkable.
+starts at their saved tile on their saved island (`position.map`), or at the start map's `player`
+spawn when there is no save, the saved tile is no longer walkable, or the saved island is gone or
+not yet opened by their story.
 
 Since v4 a save also holds `story`: `active` quests (each with its `step` index and the
 `count` of events for that step, at most `MAX_ACTIVE_QUESTS`, 50), the `done` quests and the

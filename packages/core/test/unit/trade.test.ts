@@ -28,9 +28,11 @@ const trader = (name: string, progress: Progress): Trader => ({ name, progress }
 const fromTeam = (index: number): TradeSlot => ({ creature: { from: 'team', index } });
 const fromStorage = (index: number): TradeSlot => ({ creature: { from: 'storage', index } });
 
+/** A tile on the island map `map`. */
+const at = (x: number, y: number, map = 'post-island') => ({ map, x, y });
+
 describe('who may trade', () => {
   it('reaches TRADE_REACH tiles along either axis, and no further, on the same island only', () => {
-    const at = (x: number, y: number, map = 'post-island') => ({ map, x, y });
     expect(inTradeReach(at(5, 5), at(5 + TRADE_REACH, 5 - TRADE_REACH))).toBe(true);
     expect(inTradeReach(at(5, 5), at(5 + TRADE_REACH + 1, 5))).toBe(false);
     expect(inTradeReach(at(5, 5), at(5, 5, 'test-cove'))).toBe(false);
