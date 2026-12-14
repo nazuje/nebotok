@@ -512,7 +512,7 @@ async function startSideServer(dir) {
   const stand = real.map.spawns[PLAYER_SPAWN];
   const [spotTile, stationTile] = DIRECTIONS.map((direction) => stepFrom(stand, direction)).filter((tile) => inBounds(real.map, tile));
   const map = { ...real.map, spots: placedOn(SKILLS.spots.keys(), spotTile), stations: placedOn(SKILLS.stations.keys(), stationTile) };
-  const server = createGameServer(config, log, { ...services, world: { ...real, map } });
+  const server = createGameServer(config, log, { ...services, world: { ...real, map, maps: new Map([...real.maps, [map.id, map]]) } });
   const port = await freePort();
   await server.listen(port, '127.0.0.1');
   return {
