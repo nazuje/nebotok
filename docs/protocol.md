@@ -933,7 +933,7 @@ battle. Duels, trades and watching a duel need both players on the same island: 
 they are refused `tooFar` however close their tiles.
 
 The page (`apps/game/src/glides.ts`) opens a card with a big picture button for each island the
-glide spot reaches when the player taps it or walks into it; an island not open yet is greyed out
+glide spot reaches when the player taps it (the courier walks up to it first) or presses the use key beside it; an island not open yet is greyed out
 with a lock. While gliding it shows the gliding card, and when the player's `map` changes it loads
 and draws that island. The compass points at a goal on another island by the nearest glide spot
 that reaches it, with that island's picture.
