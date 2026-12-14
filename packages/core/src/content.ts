@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ARENA_KINDS, ARENA_SHAPES } from './arena-shapes.ts';
-import { Tint } from './art.ts';
+import { PICTURES, Tint } from './art.ts';
 import { MapId } from './map.ts';
 import { WELCOME_MESSAGE_KEYS } from './protocol.ts';
 import { SoundRecipe } from './sound-content.ts';
@@ -335,6 +335,11 @@ export const REQUIRED_STRING_IDS = [
   'trade.ended.idle',
   'trade.ended.failed',
   'refused.noStanding',
+  'refused.locked',
+  'glide.title',
+  'glide.gliding',
+  'glide.locked',
+  'glide.close',
   'together.button',
   'together.emotes',
   'together.phrases',
@@ -353,13 +358,6 @@ export type Strings = Readonly<Record<StringId, LocalizedText>> & Readonly<Recor
 export function parseStrings(raw: unknown): Strings {
   return StringsFile.parse(raw) as Strings;
 }
-
-/** Settings for the whole world: where players start and how fast everyone walks. */
-export const WorldSettings = z.strictObject({
-  startMap: MapId,
-  walkTilesPerSecond: z.number().int().min(1).max(12),
-});
-export type WorldSettings = z.infer<typeof WorldSettings>;
 
 const AvatarId = z.string().regex(/^[a-z][a-z0-9-]{0,19}$/, 'avatar ids are short lowercase words');
 /** A look a profile can pick. Its courier is the sprite `couriers/<id>` in `content/art/`. */
@@ -381,6 +379,42 @@ export type AvatarsFile = z.infer<typeof AvatarsFile>;
 
 /** Ids of creatures, moves and weather types: short lowercase words joined by dashes. */
 export const ContentId = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/, 'ids are short lowercase words, such as "sun-tap"');
+
+/**
+ * An island of the shared world: its id (what glide spots' `reaches` name), its map, the story
+ * flag a player needs before they may glide there (null: open from the start), its picture of the
+ * picture kit and its name. `placeholder` marks a stand-in for tests, to be replaced.
+ */
+export const Island = z.strictObject({
+  id: MapId,
+  map: MapId,
+  unlockFlag: ContentId.nullable(),
+  picture: z.enum(PICTURES),
+  name: LocalizedText,
+  placeholder: z.boolean().optional(),
+});
+export type Island = z.infer<typeof Island>;
+
+/** At most this many islands in the world. */
+export const MAX_ISLANDS = 16;
+
+/** Settings for the whole world: where players start, how fast everyone walks, and the islands. The start map's island is open from the start. */
+export const WorldSettings = z
+  .strictObject({
+    startMap: MapId,
+    walkTilesPerSecond: z.number().int().min(1).max(12),
+    islands: z.array(Island).min(1).max(MAX_ISLANDS),
+  })
+  .superRefine(({ startMap, islands }, ctx) => {
+    noRepeatedIds(islands, 'islands', ctx);
+    islands.forEach((island, at) => {
+      if (islands.findIndex((other) => other.map === island.map) !== at) ctx.addIssue({ code: 'custom', message: `map "${island.map}" has two islands`, path: ['islands', at, 'map'] });
+    });
+    const start = islands.find((island) => island.map === startMap);
+    if (!start) ctx.addIssue({ code: 'custom', message: `no island has the start map "${startMap}"`, path: ['startMap'] });
+    else if (start.unlockFlag !== null) ctx.addIssue({ code: 'custom', message: 'the start map\'s island must be open from the start (unlockFlag null)', path: ['islands'] });
+  });
+export type WorldSettings = z.infer<typeof WorldSettings>;
 
 
 /**

@@ -1,4 +1,21 @@
 {
   "startMap": "post-island",
-  "walkTilesPerSecond": 5
+  "walkTilesPerSecond": 5,
+  "islands": [
+    {
+      "id": "post-island",
+      "map": "post-island",
+      "unlockFlag": null,
+      "picture": "island-post",
+      "name": { "en": "Post Island", "sl": "Poštni otok" }
+    },
+    {
+      "id": "test-cove",
+      "map": "test-cove",
+      "unlockFlag": null,
+      "picture": "island-cove",
+      "name": { "en": "Test Cove", "sl": "Preizkusni zaliv" },
+      "placeholder": true
+    }
+  ]
 }

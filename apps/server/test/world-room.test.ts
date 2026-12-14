@@ -118,7 +118,7 @@ describe('joining the world', () => {
       ...freeTileNear(map(), spawn(), [spawn()]),
       connected: true,
     });
-    expect(first.state.map).toBe(map().id);
+    expect(first.state.players.get(first.sessionId)?.map).toBe(map().id);
     expect(first.state.stepMs).toBe(temp.services.world.stepMs);
 
     await second.leave();

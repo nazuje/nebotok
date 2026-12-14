@@ -11,7 +11,7 @@ export const PLAYER_SPAWN = 'player';
 /**
  * Optional object layers: rectangles of tall grass named by encounter zone, points named by shrine,
  * points named by npc id (the character stands there, and the tile is blocked) and points named
- * by map mark (places quests send the player to).
+ * by map mark (places quests send the player to). Also spots, stations, glide spots and landings.
  */
 export const ENCOUNTER_LAYER = 'encounters';
 export const SHRINE_LAYER = 'shrines';
@@ -19,6 +19,16 @@ export const NPC_LAYER = 'npcs';
 export const MARK_LAYER = 'marks';
 export const SPOT_LAYER = 'spots';
 export const STATION_LAYER = 'stations';
+/**
+ * Glide spots: points named by glide id, each with a string property `reaches` listing the island
+ * ids (world.json `islands`) it glides to, comma separated. Blocked like a station and used from
+ * a tile next to it. Glide ids are unique across every map.
+ */
+export const GLIDE_LAYER = 'glides';
+/** Where a glide lands: points named by the glide spot of another map that a player glided from. */
+export const LANDING_LAYER = 'landing';
+/** The custom property of a glide spot that lists the islands it reaches. */
+export const GLIDE_REACHES = 'reaches';
 
 /** Tiled flips and rotates a tile by setting the top three bits of its gid. */
 const GID_MASK = 0x1fffffff;
@@ -50,6 +60,7 @@ const MapObject = z.object({
   y: z.number().finite().min(0),
   width: z.number().finite().min(0).optional(),
   height: z.number().finite().min(0).optional(),
+  properties: z.array(Property).max(16).optional(),
 });
 type MapObject = z.infer<typeof MapObject>;
 
@@ -106,10 +117,14 @@ export type EncounterArea = {
   readonly height: number;
 };
 
+/** A glide spot: its tile and the island ids it reaches, in the map's order. */
+export type Glide = Point & { readonly reaches: readonly string[] };
+
 /**
  * What the rules know about a map: its size, which tiles can be walked on, its named spawn points,
  * its shrines (by shrine id), its tall grass (in map order), where its characters stand (by npc
- * id), its marks (by mark id), its gathering spots (by spot id) and its stations (by station id).
+ * id), its marks (by mark id), its gathering spots (by spot id), its stations (by station id), its
+ * glide spots (by glide id) and its landings (by the glide id of the spot on another map they match).
  */
 export type WorldMap = {
   readonly id: string;
@@ -124,6 +139,8 @@ export type WorldMap = {
   readonly marks: Readonly<Record<string, Point>>;
   readonly spots: Readonly<Record<string, Point>>;
   readonly stations: Readonly<Record<string, Point>>;
+  readonly glides: Readonly<Record<string, Glide>>;
+  readonly landings: Readonly<Record<string, Point>>;
 };
 
 export type MapResult = { readonly ok: true; readonly map: WorldMap } | { readonly ok: false; readonly problems: readonly string[] };
@@ -142,9 +159,10 @@ function blockingGids(tilesets: TiledMap['tilesets']): { readonly blocked: Reado
 /**
  * Turns a checked Tiled map into the rules' map. A tile is walkable when the `ground` layer has a
  * tile there, no tile on any tile layer there has the `collides` property set to true, and no
- * character of the `npcs` layer, spot of the `spots` layer or station of the `stations` layer
- * stands there. A character or station must stand on a tile that would otherwise be walkable, so
- * that players can reach it; a spot may stand on water or the island's edge. No two of them share a tile.
+ * character of the `npcs` layer, spot of the `spots` layer, station of the `stations` layer or
+ * glide spot of the `glides` layer stands there. A character, station or glide spot must stand on a
+ * tile that would otherwise be walkable, so that players can reach it; a spot may stand on water or
+ * the island's edge. No two of them share a tile.
  */
 export function readTiledMap(id: string, raw: unknown): MapResult {
   const parsed = TiledMap.safeParse(raw);
@@ -184,6 +202,8 @@ export function readTiledMap(id: string, raw: unknown): MapResult {
   const marks = namedPoints(objectsOf(MARK_LAYER), 'mark', tiled, problems);
   const spots = namedPoints(objectsOf(SPOT_LAYER), 'spot', tiled, problems);
   const stations = namedPoints(objectsOf(STATION_LAYER), 'station', tiled, problems);
+  const glides = glidesOf(objectsOf(GLIDE_LAYER), tiled, problems);
+  const landings = namedPoints(objectsOf(LANDING_LAYER), 'landing', tiled, problems);
   if (problems.length > 0 || !ground) return { ok: false, problems };
 
   const walkable = Array.from({ length: area }, (_, at) => {
@@ -203,9 +223,29 @@ export function readTiledMap(id: string, raw: unknown): MapResult {
   stand('npc', npcs, true);
   stand('station', stations, true);
   stand('spot', spots, false);
+  stand('glide spot', glides, true);
   for (const index of standing.keys()) walkable[index] = false;
   if (problems.length > 0) return { ok: false, problems };
-  return { ok: true, map: { id, width: tiled.width, height: tiled.height, walkable, spawns, shrines, encounterAreas, npcs, marks, spots, stations } };
+  return { ok: true, map: { id, width: tiled.width, height: tiled.height, walkable, spawns, shrines, encounterAreas, npcs, marks, spots, stations, glides, landings } };
+}
+
+const IslandName = /^[a-z][a-z0-9-]{0,39}$/;
+
+/** The glide spots of the glides layer, each with the islands its `reaches` property names. */
+function glidesOf(objects: readonly MapObject[], tiled: TiledMap, problems: string[]): Record<string, Glide> {
+  const points = namedPoints(objects, 'glide spot', tiled, problems);
+  const glides: Record<string, Glide> = {};
+  for (const object of objects) {
+    const at = object.name ? points[object.name] : undefined;
+    if (!at || object.name in glides) continue;
+    const value = object.properties?.find((property) => property.name === GLIDE_REACHES)?.value;
+    const reaches = typeof value === 'string' ? value.split(',').map((each) => each.trim()) : [];
+    if (reaches.length === 0 || reaches.some((island) => !IslandName.test(island))) {
+      problems.push(`glide spot "${object.name}" needs a string property "${GLIDE_REACHES}": island ids joined by commas`);
+    } else if (new Set(reaches).size !== reaches.length) problems.push(`glide spot "${object.name}" names an island twice`);
+    glides[object.name] = { ...at, reaches };
+  }
+  return glides;
 }
 
 /** Named points of an object layer, as the tiles they sit on. Unnamed objects are ignored. */
@@ -261,6 +301,8 @@ export function mapFromRows(id: string, rows: readonly string[], spawn: Point = 
     marks: {},
     spots: {},
     stations: {},
+    glides: {},
+    landings: {},
   };
 }
 
@@ -313,6 +355,27 @@ export function spotInReach(map: WorldMap, at: Point, spot: string): boolean {
 /** Whether a player standing on `at` can use `station`: it is on a tile next to theirs, not diagonally. */
 export function stationInReach(map: WorldMap, at: Point, station: string): boolean {
   return pointsInReach(map.stations, at).includes(station);
+}
+
+/** Whether a player standing on `at` can use the glide spot `glide`: it is on a tile next to theirs, not diagonally. */
+export function inGlideReach(map: WorldMap, at: Point, glide: string): boolean {
+  return pointsInReach(map.glides, at).includes(glide);
+}
+
+/** The glide spots of `map` that reach `island`, by id. */
+export function glidesTo(map: WorldMap, island: string): string[] {
+  return Object.keys(map.glides)
+    .toSorted()
+    .filter((id) => map.glides[id]?.reaches.includes(island));
+}
+
+/** Where on `map` a player arriving from the glide spot `from` lands: its matching landing, else the player spawn. */
+export function landingPoint(map: WorldMap, from: string | null): Point {
+  const landing = from === null ? undefined : map.landings[from];
+  if (landing) return landing;
+  const spawn = map.spawns[PLAYER_SPAWN];
+  if (!spawn) throw new RangeError(`map ${map.id} has no ${PLAYER_SPAWN} spawn`);
+  return spawn;
 }
 
 /** The marks a player standing on `at` has reached: on that tile or next to it, not diagonally, by id. */
@@ -377,8 +440,8 @@ export function freeTileNear(map: WorldMap, from: Point, taken: readonly Point[]
 
 /**
  * Problems a playable map must not have: a blocked player spawn, walkable tiles nobody can reach,
- * a shrine on a blocked tile (players wake on it), a mark on a blocked tile, or a character, spot
- * or station with no reachable tile next to it to use it from.
+ * a shrine on a blocked tile (players wake on it), a mark or landing on a blocked tile, or a
+ * character, spot, station or glide spot with no reachable tile next to it to use it from.
  */
 export function playabilityProblems(map: WorldMap): readonly string[] {
   const spawn = map.spawns[PLAYER_SPAWN];
@@ -386,8 +449,9 @@ export function playabilityProblems(map: WorldMap): readonly string[] {
   if (!isWalkable(map, spawn)) return [`the "${PLAYER_SPAWN}" spawn at ${spawn.x},${spawn.y} is not walkable`];
   const problems = Object.entries(map.shrines).flatMap(([id, at]) => (isWalkable(map, at) ? [] : [`shrine "${id}" at ${at.x},${at.y} is not walkable`]));
   for (const [id, at] of Object.entries(map.marks)) if (!isWalkable(map, at)) problems.push(`mark "${id}" at ${at.x},${at.y} is not walkable`);
+  for (const [id, at] of Object.entries(map.landings)) if (!isWalkable(map, at)) problems.push(`landing "${id}" at ${at.x},${at.y} is not walkable`);
   const reached = reachableFrom(map, spawn);
-  for (const [label, points] of [['npc', map.npcs], ['spot', map.spots], ['station', map.stations]] as const) {
+  for (const [label, points] of [['npc', map.npcs], ['spot', map.spots], ['station', map.stations], ['glide spot', map.glides]] as const) {
     for (const [id, at] of Object.entries(points)) {
       const sides = DIRECTIONS.map((direction) => stepFrom(at, direction)).filter((side) => isWalkable(map, side) && reached[side.y * map.width + side.x]);
       if (sides.length === 0) problems.push(`${label} "${id}" at ${at.x},${at.y} has no tile next to it that players can reach`);

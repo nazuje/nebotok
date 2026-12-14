@@ -1,14 +1,18 @@
-# Editing the island in Tiled
+# Editing the islands in Tiled
 
-The island players walk on is drawn in [Tiled](https://www.mapeditor.org/), a free map editor. This
-page is for the people who edit it. The rules the game checks are in `content/AGENTS.md`; this page
+Each island players walk on is a map drawn in [Tiled](https://www.mapeditor.org/), a free map
+editor, listed in `content/world.json` `islands`. This page is for the people who edit them. The rules the game checks are in `content/AGENTS.md`; this page
 explains them in plain steps.
 
 ## Open the map
 
 1. Install Tiled 1.10 or newer.
-2. Open `content/maps/post-island.tmj`. The tiles come from `content/maps/sky-tiles.png`, which sits
-   next to it.
+2. Open an island's map, such as `content/maps/post-island.tmj`. The tiles come from
+   `content/maps/sky-tiles.png`, which sits next to it. Every map uses that one tileset, embedded
+   in the map (see "Saving").
+3. A new island needs an entry in `content/world.json` `islands` with its map, a picture from the
+   picture kit, its name in both languages and the story flag that opens it (`unlockFlag`, or null
+   for open from the start).
 
 ## What the layers are for
 
@@ -45,6 +49,14 @@ explains them in plain steps.
   pot and the job board. Name each point after a station `id` in `content/stations.json` and put
   it on a walkable square with a reachable square beside it. Like spots, a station blocks its
   square, is used from beside it, and once any map places stations, every station must be placed.
+- **glides** (optional): an object layer of points, one per glide spot, where a courier takes off to
+  another island. Name each point with a short lowercase id, unique across all maps (such as
+  `post-glide`), and give it a string property `reaches` with the island ids it flies to, separated
+  by commas. Like a station, it blocks its square and is used from a reachable square directly
+  beside it. The game draws a kite on it.
+- **landing** (optional): an object layer of points named after glide spots on *other* islands. A
+  courier who glides here from that spot lands on that square (or the nearest free one); one with
+  no landing lands on the `player` spawn. Put each on a reachable walkable square.
 
 ## What blocks walking
 
@@ -57,7 +69,9 @@ Properties.
 
 - Keep **Tile Layer Format** on CSV (Map > Map Properties). Base64 is refused.
 - Keep the tileset **embedded** in the map. If Tiled asks to export it as a separate file, say no.
-- Then run `npm run content:validate`. It fails if the spawn or a shrine is blocked, if a grass
+- Then run `npm run content:validate`. It fails if the spawn or a shrine is blocked, if a glide spot
+  reaches an island `world.json` does not have or its own, if two maps use the same glide id, if a
+  landing names no glide spot of another map that reaches this island, if a grass
   rectangle, shrine, spot or station names one the content files do not have, if two of the
   characters, spots and stations share a square, or if some walkable square
   cannot be reached from the spawn (a pocket closed in by trees, say). The message names the first

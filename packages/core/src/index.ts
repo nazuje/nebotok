@@ -48,6 +48,8 @@ export {
   REQUIRED_STRING_IDS,
   StringsFile,
   WorldSettings,
+  Island,
+  MAX_ISLANDS,
   Avatar,
   AvatarsFile,
   parseStrings,
@@ -93,6 +95,9 @@ export {
   MARK_LAYER,
   SPOT_LAYER,
   STATION_LAYER,
+  GLIDE_LAYER,
+  LANDING_LAYER,
+  GLIDE_REACHES,
   MapId,
   TiledMap,
   readTiledMap,
@@ -108,13 +113,19 @@ export {
   marksAt,
   spotInReach,
   stationInReach,
+  inGlideReach,
+  glidesTo,
+  landingPoint,
   wakePoint,
   playabilityProblems,
   type EncounterArea,
+  type Glide,
   type MapResult,
   type WorldMap,
 } from './map.ts';
 export { GRASS_STEP_COST, PATH_SEARCH_LIMIT, findPath, pathCost } from './path.ts';
+export { GLIDE_MS, GlideStartMessage, islandOpen, islandOfMap, islandProblems, startIsland, type Placed } from './islands.ts';
+export { goalIsland, goalTile, type GoalSearch } from './goal-place.ts';
 export {
   IDLE,
   WalkerPosition,

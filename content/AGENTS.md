@@ -84,15 +84,20 @@ is their guide. Keep to these conventions or validation fails:
   walkable tile. `npcs`, points each named by a character id in `npcs.json` on a walkable tile with
   a reachable neighbour, and `marks`, points that quests' `reach` steps name. `spots` and
   `stations`, points each named by a spot or station id, blocked like characters and used from a
-  neighbouring tile; a spot may stand on water or the island's edge. `content:validate` checks
-  that the names exist.
+  neighbouring tile; a spot may stand on water or the island's edge. `glides`, points named by a
+  glide id unique across maps, each with a string property `reaches` (island ids, comma
+  separated), blocked like a station; and `landing`, points named after a glide spot of another
+  map that reaches this island, where a glide from it lands. `content:validate` checks that the
+  names exist.
 - **Collision is a tile property, not a layer:** a tileset tile with the boolean property
   `collides` set to true blocks its square on every layer it is placed on. An empty `ground` square
   is blocked too.
 - **Playable:** the `player` spawn is walkable, and every walkable tile can be reached from it on
   foot. Fill a pocket nobody can reach with a bush or tree rather than leaving it.
-- `world.json` names the map new players start on (`startMap`) and how fast everyone walks
-  (`walkTilesPerSecond`). `avatars.json` lists the looks a profile can pick; each one's courier
+- `world.json` names the map new players start on (`startMap`), how fast everyone walks
+  (`walkTilesPerSecond`) and the `islands`: each with its `map`, a picture-kit `picture`, a
+  `name` and `unlockFlag`, the story flag that opens it (null for open from the start; the start
+  map's island is always open). Every map is one island's, and `placeholder: true` marks a stand-in island. `avatars.json` lists the looks a profile can pick; each one's courier
   is the sprite `art/couriers/<id>.json`.
 
 ## Art

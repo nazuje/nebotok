@@ -44,6 +44,7 @@ const CLIENT_SCHEMAS = {
   TradeReadyMessage: core.TradeReadyMessage,
   TradeConfirmMessage: core.TradeConfirmMessage,
   SayMessage: core.SayMessage,
+  GlideStartMessage: core.GlideStartMessage,
 };
 
 // Who may ask whom for a duel, and how long an ask and a decline last: a client that offers asks
@@ -99,6 +100,8 @@ const contract = {
   attempts: ATTEMPT_RULES,
   duels: DUEL_RULES,
   together: TOGETHER_RULES,
+  // How long a glide keeps a player busy and hidden: a client that shows them landing sooner is wrong.
+  glideMs: core.GLIDE_MS,
   // The fields of `welcome`, which the page reads before anything else.
   welcome: Object.keys(core.welcome({ name: 'sky' }, 1)).toSorted(),
   server: { STARTER_NEEDS_TALK, SKILLS_NEED_STARTER },

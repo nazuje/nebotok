@@ -1,8 +1,25 @@
-import { nextGoal, SERVER_MESSAGES, type Goal, type Language, type Point, type ProgressMessage, type QuestChanged, type SkillsMessage, type StationKind, type StoryMessage, type WorldMap } from '@nebotok/core';
+import {
+  goalIsland,
+  goalTile as goalTileIn,
+  glidesTo,
+  nextGoal,
+  SERVER_MESSAGES,
+  type Goal,
+  type GoalSearch,
+  type Language,
+  type PictureId,
+  type Point,
+  type ProgressMessage,
+  type QuestChanged,
+  type SkillsMessage,
+  type StoryMessage,
+  type WorldMap,
+} from '@nebotok/core';
 import { createBagScreen } from './bag-screen.ts';
 import type { WorldRoom } from './connection.ts';
 import { element } from './dom.ts';
 import { createStoryButtons } from './hud.ts';
+import { ISLANDS } from './islands.ts';
 import { createJournalScreen } from './journal-screen.ts';
 import { createQuestToast, questHint, type NewsLines, type NewsPicture, type NewsTone, type QuestToastState } from './quest-toast.ts';
 import { speakerButton } from './speaker-button.ts';
@@ -21,6 +38,8 @@ export type StoryOptions = {
   blocked(): boolean;
   /** The map and your own courier's tile on it, as the server last said, once both are known. */
   standing(): { map: WorldMap; tile: Point } | null;
+  /** Every island's map loaded so far, for a goal on another island. */
+  maps(): readonly WorldMap[];
   /** The player's skills, as the server last sent them. */
   skills(): SkillsMessage | null;
   /** Shows the player a tile on the map: the compass, and the journal's "Where next?". */
@@ -40,6 +59,8 @@ export type TestStory = {
   questToast: QuestToastState | null;
   /** The tile the compass button shows, while it is on screen. */
   compass: Point | null;
+  /** The island the goal is on when it is another one, whose glide spot the compass shows instead; else null. */
+  compassIsland: string | null;
   /** The item the bag shows about, if the bag is open. */
   bag: { selected: string | null } | null;
   journal: { unfolded: string[]; goal: Point | null } | null;
@@ -55,6 +76,8 @@ export type Story = {
   reset(): void;
   /** Shows other news in the quest toast's queue, led by a picture when it has one, with the sound it plays as it shows. */
   news(lines: NewsLines, tone: NewsTone, picture?: NewsPicture, sound?: string): void;
+  /** The story's flags, as the server last sent them; none before. */
+  flags(): readonly string[];
   snapshot(): TestStory;
 };
 
@@ -84,10 +107,11 @@ export function createStory(options: StoryOptions): Story {
   });
   const close = () => open(null);
   const bag = createBagScreen(element<HTMLElement>('#bag'), { language: options.language, progress: current, closed: close });
-  const tileOf = (goal: Goal): Point | null => {
+  const placeOf = (goal: Goal): GoalPlace | null => {
     const standing = options.standing();
-    return standing ? goalTile(goal, standing.map, { from: standing.tile, usable: (spot) => spotUsable(spot, options.skills()) }) : null;
+    return standing ? goalPlace(goal, standing.map, options.maps(), { from: standing.tile, usable: (spot) => spotUsable(spot, options.skills()) }) : null;
   };
+  const tileOf = (goal: Goal): Point | null => placeOf(goal)?.tile ?? null;
   const journal = createJournalScreen(element<HTMLElement>('#journal'), {
     language: options.language,
     progress: () => (saved ? current() : null),
@@ -101,23 +125,23 @@ export function createStory(options: StoryOptions): Story {
   });
   // The compass's goal is worked out again only when the story, the skills or where the player stands changed.
   let compassFrom: readonly unknown[] = [];
-  let compassTile: Point | null = null;
-  function compassGoal(): Point | null {
+  let compassPlace: GoalPlace | null = null;
+  function compassGoal(): GoalPlace | null {
     const standing = options.standing();
-    const from = [progress, saved, options.skills(), standing?.map, standing?.tile.x, standing?.tile.y];
-    if (from.length === compassFrom.length && from.every((value, at) => value === compassFrom[at])) return compassTile;
+    const from = [progress, saved, options.skills(), standing?.map, standing?.tile.x, standing?.tile.y, options.maps()];
+    if (from.length === compassFrom.length && from.every((value, at) => value === compassFrom[at])) return compassPlace;
     compassFrom = from;
     const story = saved ? current() : null;
     const goal = story ? nextGoal(story, STORY) : null;
-    compassTile = goal ? tileOf(goal) : null;
-    return compassTile;
+    compassPlace = goal ? placeOf(goal) : null;
+    return compassPlace;
   }
-  let compass: Point | null = null;
+  let compass: GoalPlace | null = null;
   const buttons = createStoryButtons({
     bag: () => open('bag'),
     journal: () => open('journal'),
     whereNext: () => {
-      if (compass) options.lookAt(compass);
+      if (compass) options.lookAt(compass.tile);
     },
   });
 
@@ -160,7 +184,7 @@ export function createStory(options: StoryOptions): Story {
     frame: () => {
       if (overlay !== null && options.blocked()) close();
       compass = overlay === null && !options.blocked() ? compassGoal() : null;
-      buttons.render(progress !== null, news, compass !== null, options.language());
+      buttons.render(progress !== null, news, compass !== null, options.language(), islandPicture(compass?.island ?? null));
       bag.render();
       journal.render();
       toast.render(overlay === null && !options.blocked());
@@ -174,21 +198,17 @@ export function createStory(options: StoryOptions): Story {
       close();
     },
     news: (lines, tone, picture, sound) => toast.news(lines, tone, picture, sound),
+    flags: () => saved?.flags ?? [],
     snapshot: () => ({
       story: saved,
       journalNews: news,
       questToast: toast.state(),
-      compass,
+      compass: compass?.tile ?? null,
+      compassIsland: compass?.island ?? null,
       bag: overlay === 'bag' ? bag.state() : null,
       journal: overlay === 'journal' ? journal.state() : null,
     }),
   };
-}
-
-/** The middle of the tall grass a step needs, or of the first tall grass on the map for any. */
-function grassTile(map: WorldMap, zone: string | undefined): Point | null {
-  const area = map.encounterAreas.find((each) => zone === undefined || each.zone === zone);
-  return area ? { x: area.x + Math.floor(area.width / 2), y: area.y + Math.floor(area.height / 2) } : null;
 }
 
 /** Whether the player's skill level is high enough for a spot. */
@@ -199,35 +219,34 @@ export function spotUsable(spot: string, skills: SkillsMessage | null): boolean 
   return level >= found.level;
 }
 
-/** Where the player stands and which spots they can use, so a gather goal goes to the nearest one. */
-export type GoalSearch = { readonly from: Point; usable(spot: string): boolean };
-
-/** The nearest spot on `map` that gives `item`, among those usable when there are any. */
-function spotTile(map: WorldMap, item: string, near: GoalSearch | undefined): Point | null {
-  const spots = Object.entries(map.spots).filter(([id]) => STORY.skills?.spots.get(id)?.item === item);
-  const usable = spots.filter(([id]) => near?.usable(id) ?? true);
-  const from = near?.from;
-  const distance = (at: Point) => (from ? Math.abs(at.x - from.x) + Math.abs(at.y - from.y) : 0);
-  return (usable.length > 0 ? usable : spots).map(([, at]) => at).toSorted((a, b) => distance(a) - distance(b))[0] ?? null;
+/** Where on `map` the player goes for a goal (core `goalTile`), with this page's story content. */
+export function goalTile(goal: Goal, map: WorldMap, near?: GoalSearch): Point | null {
+  return goalTileIn(goal, map, STORY, near);
 }
 
-/** The first station of a kind on `map`. */
-const stationTile = (map: WorldMap, kind: StationKind): Point | null => Object.entries(map.stations).find(([id]) => STORY.skills?.stations.get(id)?.kind === kind)?.[1] ?? null;
+/** Where the compass points for a goal, and the island it is on when that is not the one the player stands on. */
+export type GoalPlace = { readonly tile: Point; readonly island: string | null };
 
 /**
- * Where on `map` the player goes for a goal (core `nextGoal`): the character, shrine, mark or tall
- * grass it names, the nearest usable spot of an item to gather, the cooking pot or the job board.
- * Null when it is on no spot of this map.
+ * Where the compass and the journal point for a goal: its tile on `here`, the map the player
+ * stands on, else the nearest glide spot on `here` towards the first other island whose map has
+ * it, with that island. Null when it is on no map, or no glide spot here reaches its island.
  */
-export function goalTile(goal: Goal, map: WorldMap, near?: GoalSearch): Point | null {
-  if (goal.kind !== 'step') return map.npcs[goal.npc] ?? null;
-  const { step } = goal;
-  if (step.kind === 'talk') return map.npcs[step.npc] ?? null;
-  if (step.kind === 'deliver') return map.npcs[step.to] ?? null;
-  if (step.kind === 'visitShrine') return map.shrines[step.shrine] ?? null;
-  if (step.kind === 'reach') return map.marks[step.mark] ?? null;
-  if (step.kind === 'gather') return spotTile(map, step.item, near);
-  if (step.kind === 'cook') return stationTile(map, 'cookingPot');
-  if (step.kind === 'finishJobs') return stationTile(map, 'jobBoard');
-  return grassTile(map, step.kind === 'winBattles' ? step.zone : undefined);
+export function goalPlace(goal: Goal, here: WorldMap, maps: readonly WorldMap[], near?: GoalSearch): GoalPlace | null {
+  const tile = goalTile(goal, here, near);
+  if (tile) return { tile, island: null };
+  const mapId = goalIsland(goal, maps.filter((map) => map.id !== here.id), STORY);
+  const island = ISLANDS.find((each) => each.map === mapId);
+  if (!island) return null;
+  const from = near?.from;
+  const distance = (at: Point) => (from ? Math.abs(at.x - from.x) + Math.abs(at.y - from.y) : 0);
+  const spot = glidesTo(here, island.id)
+    .flatMap((glide) => here.glides[glide] ?? [])
+    .toSorted((a, b) => distance(a) - distance(b))[0];
+  return spot ? { tile: { x: spot.x, y: spot.y }, island: island.id } : null;
+}
+
+/** The picture of the island with id `id`, or null. */
+function islandPicture(id: string | null): PictureId | null {
+  return ISLANDS.find((island) => island.id === id)?.picture ?? null;
 }

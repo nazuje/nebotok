@@ -54,13 +54,15 @@ async function skillsServer() {
   const stand = beside(real.map, bavko);
   const [spotTile, stationTile] = DIRECTIONS.map((direction) => stepFrom(stand, direction)).filter((tile) => inBounds(real.map, tile) && !samePoint(tile, bavko));
   if (!spotTile || !stationTile) throw new Error('no room beside the stand tile');
+  const map = {
+    ...real.map,
+    spots: Object.fromEntries([...skills.spots.keys()].map((id) => [id, spotTile])),
+    stations: Object.fromEntries([...skills.stations.keys()].map((id) => [id, stationTile])),
+  };
   const world: WorldContent = {
     ...real,
-    map: {
-      ...real.map,
-      spots: Object.fromEntries([...skills.spots.keys()].map((id) => [id, spotTile])),
-      stations: Object.fromEntries([...skills.stations.keys()].map((id) => [id, stationTile])),
-    },
+    map,
+    maps: new Map([...real.maps, [map.id, map]]),
     encounters: new Map([...real.encounters].map(([id, zone]) => [id, { ...zone, encounterPercent: 100 }])),
   };
   const server = createGameServer(temp.config, logged.log, { ...temp.services, world });

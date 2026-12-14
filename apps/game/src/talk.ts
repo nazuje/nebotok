@@ -81,8 +81,8 @@ export function typedLength(length: number, elapsedMs: number, pace: number): nu
   return Math.min(length, Math.max(0, Math.floor((elapsedMs * perSecond) / 1_000)));
 }
 
-/** Something on the map a courier walks up to and uses: a character, a gathering spot or a station. */
-export type Target = { readonly kind: 'npc' | 'spot' | 'station'; readonly id: string };
+/** Something on the map a courier walks up to and uses: a character, a gathering spot, a station or a glide spot. */
+export type Target = { readonly kind: 'npc' | 'spot' | 'station' | 'glide'; readonly id: string };
 
 const idAt = (points: Readonly<Record<string, Point>>, tile: Point): string | null => Object.entries(points).find(([, at]) => samePoint(at, tile))?.[0] ?? null;
 
@@ -91,20 +91,25 @@ export function npcAt(map: WorldMap, tile: Point): string | null {
   return idAt(map.npcs, tile);
 }
 
-/** The character, gathering spot or station on `tile`, if any. */
+const TARGET_POINTS: Readonly<Record<Target['kind'], (map: WorldMap) => Readonly<Record<string, Point>>>> = {
+  npc: (map) => map.npcs,
+  spot: (map) => map.spots,
+  station: (map) => map.stations,
+  glide: (map) => map.glides,
+};
+
+/** The character, gathering spot, station or glide spot on `tile`, if any. */
 export function targetAt(map: WorldMap, tile: Point): Target | null {
-  const npc = idAt(map.npcs, tile);
-  if (npc !== null) return { kind: 'npc', id: npc };
-  const spot = idAt(map.spots, tile);
-  if (spot !== null) return { kind: 'spot', id: spot };
-  const station = idAt(map.stations, tile);
-  return station === null ? null : { kind: 'station', id: station };
+  for (const kind of ['npc', 'spot', 'station', 'glide'] as const) {
+    const id = idAt(TARGET_POINTS[kind](map), tile);
+    if (id !== null) return { kind, id };
+  }
+  return null;
 }
 
 /** Where a target stands on `map`, or null when it is not on it. */
 export function targetTile(map: WorldMap, target: Target): Point | null {
-  const points = target.kind === 'npc' ? map.npcs : target.kind === 'spot' ? map.spots : map.stations;
-  return points[target.id] ?? null;
+  return TARGET_POINTS[target.kind](map)[target.id] ?? null;
 }
 
 /** The character on the tile your courier faces from `tile`, if any. */
@@ -112,7 +117,7 @@ export function facedNpc(map: WorldMap, tile: Point, facing: Direction): string 
   return npcAt(map, stepFrom(tile, facing));
 }
 
-/** The character, spot or station on the tile your courier faces from `tile`, if any. */
+/** The character, spot, station or glide spot on the tile your courier faces from `tile`, if any. */
 export function facedTarget(map: WorldMap, tile: Point, facing: Direction): Target | null {
   return targetAt(map, stepFrom(tile, facing));
 }

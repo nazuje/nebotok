@@ -1,6 +1,5 @@
-import { WorldSettings, samePoint, walkMessage, type Language, type LoginResponse, type Point, type StringId } from '@nebotok/core';
+import { samePoint, walkMessage, type Language, type LoginResponse, type Point, type StringId, type WorldMap } from '@nebotok/core';
 import { AUTO, Game, Scale } from 'phaser';
-import worldSettings from '../../../content/world.json';
 import { addPin, listProfiles, logout } from './api.ts';
 import { createArena } from './arena/arena-link.ts';
 import { createBattles } from './battles.ts';
@@ -11,8 +10,10 @@ import { createTrades } from './trades.ts';
 import { connect, type ConnectionStatus, type WorldConnection, type WorldRoom } from './connection.ts';
 import { initialControls, otherControls, saveControls, type Controls } from './controls-choice.ts';
 import { element } from './dom.ts';
+import { createGlides } from './glides.ts';
 import { createHud } from './hud.ts';
 import { createInput } from './input.ts';
+import { ISLANDS, START_MAP } from './islands.ts';
 import { createJobs } from './jobs-link.ts';
 import { initialLanguage, otherLanguage, saveLanguage } from './language.ts';
 import { loadMap } from './map-loader.ts';
@@ -44,9 +45,6 @@ import { WorldScene } from './world-scene.ts';
 import { createWorldView } from './world-view.ts';
 import { integerView } from './zoom.ts';
 
-/** Shown behind the profile screens, before the server has said which map the player is on. */
-const START_MAP = WorldSettings.parse(worldSettings).startMap;
-
 let language: Language = initialLanguage();
 let controls: Controls = initialControls();
 let room: WorldRoom | null = null;
@@ -73,6 +71,9 @@ let stopSkills: () => void = () => {};
 let stopJobs: () => void = () => {};
 let stopPlayerSettings: () => void = () => {};
 let stopBubbles: () => void = () => {};
+let stopGlides: () => void = () => {};
+/** Every island's map once loaded, so the compass can point the way to a goal on another island. */
+let islandMaps: readonly WorldMap[] = [];
 
 /** Talk, battle, skill and board requests share the server's limit, so they share one pacer. */
 const requests = createRequestPacer({
@@ -156,7 +157,11 @@ const speech = createSpeech({ language: () => language, readToMe: () => playerSe
 const duels = createDuels(element<HTMLElement>('#duel'), {
   language: () => language,
   couriers: () => view.shown(performance.now()),
-  standing: () => view.predicted()?.tile ?? null,
+  standing: () => {
+    const tile = view.predicted()?.tile;
+    const map = view.standing()?.map.id;
+    return tile && map ? { map, ...tile } : null;
+  },
   requests,
   speech,
   toast: (id) => hud.toast(id, 'news'),
@@ -214,6 +219,7 @@ const story = createStory({
   language: () => language,
   blocked: () => !inWorld || pinSetup.isOpen() || creaturesUp() || talks.isOpen() || storyCues.playing() || skills.overlay() !== null || jobs.overlay() !== null,
   standing: () => view.standing(),
+  maps: () => islandMaps,
   skills: () => skills.message(),
   lookAt: (tile) => scene.lookAt(tile),
   changed: () => {
@@ -262,6 +268,18 @@ const bubbles = createBubbles(element<HTMLButtonElement>('.say-button'), element
   sound,
   toast: (id) => hud.toast(id),
   changed: () => input.release(),
+});
+const glides = createGlides(element<HTMLElement>('#glide'), {
+  language: () => language,
+  standing: () => view.standing(),
+  flags: () => story.flags(),
+  gliding: () => view.gliding(),
+  requests,
+  changed: () => {
+    input.release();
+    if (scene.mapId !== null) scene.setMarker(null);
+    showScreen();
+  },
 });
 /** How long a spot rests after a success, in ms: its skill's `restSeconds`. */
 const restMs = (spot: string): number => {
@@ -335,11 +353,11 @@ const input = createInput({
   joystick: { base: element<HTMLElement>('.joystick'), knob: element<HTMLElement>('.joystick-knob') },
   outbox,
   controls: () => controls,
-  active: () => inWorld && room !== null && connection === 'connected' && !settings.isOpen() && !pinSetup.isOpen() && !creaturesUp() && duels.overlay() === null && trades.overlay() === null && story.overlay() === null && skills.overlay() === null && jobs.overlay() === null && !talks.isOpen() && !storyCues.playing() && !bubbles.isOpen(),
+  active: () => inWorld && room !== null && connection === 'connected' && !settings.isOpen() && !pinSetup.isOpen() && !creaturesUp() && duels.overlay() === null && trades.overlay() === null && glides.overlay() === null && story.overlay() === null && skills.overlay() === null && jobs.overlay() === null && !talks.isOpen() && !storyCues.playing() && !bubbles.isOpen(),
   screenToTile: (x, y) => scene.screenToTile(x, y),
   canReach: (tile) => view.canReach(tile),
   marker: (tile, refused) => scene.setMarker(tile, refused),
-  ...useControls(view, talks, skills),
+  ...useControls(view, talks, skills, glides),
   tapped: (tile) => duels.tapped(tile),
 });
 
@@ -357,6 +375,7 @@ function frame(now: number) {
   arena.frame(now);
   duels.frame(now);
   trades.frame(now);
+  glides.frame();
   talks.frame(now);
   story.frame();
   skills.frame(now);
@@ -393,7 +412,7 @@ function setLanguage(next: Language) {
 }
 
 function screen(): Screen {
-  return !inWorld ? profiles.state().view : pinSetup.isOpen() ? 'pinSetup' : (arena.overlay() ?? battles.overlay() ?? duels.overlay() ?? trades.overlay() ?? story.overlay() ?? skills.overlay() ?? jobs.overlay() ?? 'world');
+  return !inWorld ? profiles.state().view : pinSetup.isOpen() ? 'pinSetup' : (arena.overlay() ?? battles.overlay() ?? duels.overlay() ?? trades.overlay() ?? glides.overlay() ?? story.overlay() ?? skills.overlay() ?? jobs.overlay() ?? 'world');
 }
 
 function showScreen() {
@@ -430,6 +449,8 @@ async function showMap(id: string) {
   try {
     const map = await loadMap(id);
     await scene.booted;
+    // A glide may have taken the courier on while this map loaded: only the island it is on is drawn.
+    if (roomMap !== null && id !== roomMap) return;
     await scene.showMap(map);
     if (id === roomMap) view.setMap(map.world);
     mapFailed = false;
@@ -477,6 +498,8 @@ function forgetRoom() {
   stopPlayerSettings = () => {};
   stopBubbles();
   stopBubbles = () => {};
+  stopGlides();
+  stopGlides = () => {};
   room = null;
   input.release();
   outbox.reset();
@@ -505,6 +528,7 @@ async function leaveWorld() {
   speech.stop();
   cries.reset();
   bubbles.reset();
+  glides.reset();
   await leaving?.leave();
 }
 
@@ -573,6 +597,8 @@ function enterWorld() {
       stopJobs = jobs.joined(joined);
       stopPlayerSettings = playerSettings.joined(joined);
       stopBubbles = bubbles.joined(joined);
+      stopGlides = glides.joined(joined);
+      if (islandMaps.length < ISLANDS.length) void loadIslandMaps();
       stopFeed = feedWorldView(joined, view, {
         map: (id) => {
           roomMap = id;
@@ -587,6 +613,12 @@ function enterWorld() {
       });
     },
   });
+}
+
+/** Loads every island's map for the compass; one that fails is asked for again on the next join. */
+async function loadIslandMaps() {
+  const loaded = await Promise.allSettled(ISLANDS.map((island) => loadMap(island.map)));
+  islandMaps = loaded.flatMap((each) => (each.status === 'fulfilled' ? [each.value.world] : []));
 }
 
 async function switchPlayer() {
@@ -693,6 +725,7 @@ installTestHook({
       ...skills.snapshot(performance.now()),
       ...jobs.snapshot(),
       ...bubbles.snapshot(),
+      ...glides.snapshot(),
       spots: scene.drawnSpots(),
       looking: scene.lookingAt,
     };

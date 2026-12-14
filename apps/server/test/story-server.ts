@@ -149,18 +149,20 @@ type StoryServerOptions = {
   readonly arenaBattles?: boolean;
   /** Every zone's weather instead of its own; null for clear skies. */
   readonly zoneWeather?: string | null;
+  /** Changes the world last, as a test that locks an island or moves a map's things does. */
+  readonly change?: (world: WorldContent) => WorldContent;
 };
 
 /**
  * A real server whose world has the test story, wild creatures that appear at every step in the
  * grass and always take their favourite treat, and a clock tests can move on with `clock.offset`.
  */
-export async function storyServer({ arenaBattles = false, zoneWeather }: StoryServerOptions = {}) {
+export async function storyServer({ arenaBattles = false, zoneWeather, change = (world) => world }: StoryServerOptions = {}) {
   const clock = { offset: 0 };
   const logged = capturedLog('info');
   const temp = tempServices(() => Date.now() + clock.offset);
   const real = temp.services.world;
-  const world: WorldContent = {
+  const world: WorldContent = change({
     ...real,
     story: testStory(real.battle),
     encounters: new Map(
@@ -173,18 +175,21 @@ export async function storyServer({ arenaBattles = false, zoneWeather }: StorySe
       ...real.battle,
       befriending: { basePercent: 0, tiredPercent: 0, favouritePercent: 100, likedPercent: 0, levelPenaltyPer10Levels: 0, minPercent: 0, maxPercent: 100, windowPercent: 100 },
     },
-  };
+  });
   const fights = createFightBook();
   const server = createGameServer({ ...temp.config, arenaBattles }, logged.log, { ...temp.services, world }, { fights });
   await server.listen(await freePort(), '127.0.0.1');
   const colyseus = new ColyseusTestServer(server);
 
-  /** Joins a player saved at `at` with `progress`, after taking `welcome` and the first `progress`. */
-  async function player(name: string, at: Point, progress: Partial<Progress> = {}): Promise<Player & { readonly token: string }> {
+  /**
+   * Joins a player saved at `at` with `progress`, after taking `welcome` and the first `progress`.
+   * `at` is on the start map unless it names another island `map`.
+   */
+  async function player(name: string, at: Point & { readonly map?: string }, progress: Partial<Progress> = {}): Promise<Player & { readonly token: string }> {
     const made = await temp.services.profiles.create({ name, avatar: 'green' });
     if (!made.ok) throw new Error(made.error);
     const { id } = made.value;
-    const position = { map: world.map.id, ...at, facing: 'left' as const };
+    const position = { map: at.map ?? world.map.id, x: at.x, y: at.y, facing: 'left' as const };
     temp.services.progress.save(id, createSave({ settings: defaultSettings(), name, language: 'en', createdAt: '2026-05-01T09:00:00.000Z', position, ...emptyProgress(), ...progress }));
     const login = await temp.services.profiles.login({ profileId: id });
     if (!login.ok) throw new Error(login.error);

@@ -1,12 +1,13 @@
 import { samePoint, type Point } from '@nebotok/core';
+import type { Glides } from './glides.ts';
 import type { InputDeps } from './input.ts';
 import type { Skills } from './skills-link.ts';
 import { facedTarget, standBeside, targetAt, targetTile } from './talk.ts';
 import type { Talks } from './talks.ts';
 import type { WorldView } from './world-view.ts';
 
-/** What input needs to walk up to characters, spots and stations and use them, from the world view, the talks and the skills. */
-export function useControls(view: WorldView, talks: Talks, skills: Skills): Pick<InputDeps, 'targetAt' | 'standFor' | 'standsOn' | 'use'> {
+/** What input needs to walk up to characters, spots, stations and glide spots and use them, from the world view, the talks, the skills and the glides. */
+export function useControls(view: WorldView, talks: Talks, skills: Skills, glides: Pick<Glides, 'open'>): Pick<InputDeps, 'targetAt' | 'standFor' | 'standsOn' | 'use'> {
   /** Whether your courier stands still on `tile`, as this page predicts and as the server last said. */
   const standsOn = (tile: Point): boolean => {
     const predicted = view.predicted();
@@ -34,6 +35,7 @@ export function useControls(view: WorldView, talks: Talks, skills: Skills): Pick
       if (what?.kind === 'npc') talks.start(what.id);
       else if (what?.kind === 'spot') skills.gather(what.id);
       else if (what?.kind === 'station') skills.useStation(what.id);
+      else if (what?.kind === 'glide') glides.open(what.id);
     },
   };
 }

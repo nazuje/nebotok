@@ -1,4 +1,4 @@
-import { CLIENT_MESSAGES, DUEL_ANSWER_MS, SERVER_MESSAGES, inDuelReach, inTradeReach, type DuelAnsweredMessage, type DuelAskedMessage, type DuelCreature, type Language, type Point, type Refused, type StringId } from '@nebotok/core';
+import { CLIENT_MESSAGES, DUEL_ANSWER_MS, SERVER_MESSAGES, inDuelReach, inTradeReach, type DuelAnsweredMessage, type DuelAskedMessage, type DuelCreature, type Language, type Placed, type Point, type Refused, type StringId } from '@nebotok/core';
 import { levelBadge } from './arena/arena-buttons.ts';
 import { avatarPortrait } from './avatars.ts';
 import { speciesName } from './battle-content.ts';
@@ -22,8 +22,8 @@ export type DuelsOptions = {
   language(): Language;
   /** Everyone in the world as this page draws them. */
   couriers(): readonly ShownPlayer[];
-  /** Your courier's tile as this page predicts it. */
-  standing(): Point | null;
+  /** Your courier's island map and tile as this page predicts it. */
+  standing(): Placed | null;
   requests: RequestPacer;
   speech: Pick<Speech, 'onHint' | 'say' | 'has'>;
   toast(id: StringId): void;
@@ -136,7 +136,7 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
   function menu(to: string, language: Language): Node[] {
     const player = courier(to);
     const from = options.standing();
-    const duel = arena && from !== null && player !== null && inDuelReach(from, player.tile);
+    const duel = arena && from !== null && player !== null && inDuelReach(from, { map: from.map, ...player.tile });
     const free = !busy(to);
     const asks = (made: HTMLButtonElement) => {
       made.disabled = !free;
@@ -261,7 +261,7 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
       const from = options.standing();
       if (!from || shown) return false;
       const other = options.couriers().find((player) => !player.self && player.connected && (!player.inBattle || player.duelling) && Math.round(player.at.x) === tile.x && Math.round(player.at.y) === tile.y);
-      if (!other || (other.duelling ? !arena : !inTradeReach(from, other.tile))) return false;
+      if (!other || (other.duelling ? !arena : !inTradeReach(from, { map: from.map, ...other.tile }))) return false;
       set({ kind: other.duelling ? 'watch' : 'menu', with: other.id });
       return true;
     },

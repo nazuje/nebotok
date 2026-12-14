@@ -63,6 +63,10 @@ changing Phaser code, and use Phaser 4 APIs only.
   player card in `src/duels.ts`, which offers Trade first and a duel only while arena fights are on.
   The server decides every slot, ready mark and swap; the screen draws its latest trade state.
   `scripts/trade-check.mjs` plays a whole trade in both browsers at verify level 4.
+- **Islands** (`src/glides.ts`, `src/islands.ts`): every island shares the one world room; the view
+  model shows only the couriers on your own island and not gliding, and the page draws the map of
+  the island your courier is on. Tapping a glide spot opens the glide card; `scripts/glide-check.mjs`
+  glides there and back in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of

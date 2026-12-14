@@ -9,6 +9,7 @@ import type { TestSounds } from './sound.ts';
 import type { Controls } from './controls-choice.ts';
 import type { TestTogether } from './bubbles.ts';
 import type { DuelOverlay, TestDuel } from './duels.ts';
+import type { GlideOverlay, TestGlide } from './glides.ts';
 import type { TestTrade, TradeOverlay } from './trades.ts';
 import type { Input } from './input.ts';
 import type { JobsOverlay, TestJobs } from './jobs-link.ts';
@@ -26,7 +27,7 @@ import type { WorldView } from './world-view.ts';
 import type { PinSetupState } from './pin-setup.ts';
 import type { ProfileScreenState, ProfileView } from './profile-screen.ts';
 
-export type Screen = ProfileView | 'world' | 'pinSetup' | ArenaOverlay | BattleOverlay | DuelOverlay | TradeOverlay | StoryOverlay | SkillOverlay | JobsOverlay;
+export type Screen = ProfileView | 'world' | 'pinSetup' | ArenaOverlay | BattleOverlay | DuelOverlay | TradeOverlay | GlideOverlay | StoryOverlay | SkillOverlay | JobsOverlay;
 
 type TestCreature = { species: string; level: number; hp: number; maxHp: number };
 
@@ -162,6 +163,8 @@ export type TestSnapshot = TestStory &
   duel: TestDuel | null;
   /** The trade up, if any: your ask waiting, an ask to answer, the open trade with both trays and ready marks, or the swap just made. */
   trade: TestTrade | null;
+  /** The glide card up, if any: the islands a glide spot reaches, or your glide under way. */
+  glide: TestGlide | null;
   /** The bubble button and its grid, the bubbles this page sent, and those shown and seen over couriers. */
   together: TestTogether;
   /** Your creatures, treats and whether you still choose a starter, as the server last sent them. */

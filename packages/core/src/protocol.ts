@@ -32,8 +32,10 @@ import type { PlayerSettings } from './save.ts';
  * 18: a move offered mid-trade: `move.choose` is taken while trading and sends the trade back to
  * picking, `trade.ready` is refused while a move offer waits, and an offer whose team place now
  * holds another species is refused `invalid`. Same messages, so the contract hash is 17's.
+ * 19: islands: `map` and `gliding` on each player instead of the room-wide `map`, `glide.start`
+ * with its rule (`GLIDE_MS`) and the refusal `locked`, and duels, trades and watching only on the same island.
  */
-export const PROTOCOL_VERSION = 18;
+export const PROTOCOL_VERSION = 19;
 
 /**
  * The client-server contract each protocol version stands for, as hashed by
@@ -53,6 +55,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   16: '1a61c246104a08',
   17: '0c016f839672f9',
   18: '0c016f839672f9',
+  19: '0b6c8ec1806b83',
 };
 
 export type WorldInfo = {
@@ -90,7 +93,7 @@ export function isCompatibleProtocol(clientProtocol: number): boolean {
   return clientProtocol === PROTOCOL_VERSION;
 }
 
-/** Messages a client sends to the world room, by type. See docs/protocol.md; the payload schemas are in messages.ts (battle and team), story-messages.ts (talking), skill-messages.ts (skills and jobs), duel-messages.ts (duels), trade-messages.ts (trades) and together-messages.ts (bubbles). */
+/** Messages a client sends to the world room, by type. See docs/protocol.md; the payload schemas are in messages.ts (battle and team), story-messages.ts (talking), skill-messages.ts (skills and jobs), duel-messages.ts (duels), trade-messages.ts (trades), together-messages.ts (bubbles) and islands.ts (gliding). */
 export const CLIENT_MESSAGES = {
   ping: 'ping',
   walkTo: 'walk.to',
@@ -127,6 +130,7 @@ export const CLIENT_MESSAGES = {
   tradeReady: 'trade.ready',
   tradeConfirm: 'trade.confirm',
   say: 'say',
+  glideStart: 'glide.start',
 } as const;
 
 /** Messages the world room sends to a client, by type. Each goes only to the player it is about. */

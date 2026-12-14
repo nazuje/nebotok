@@ -50,7 +50,8 @@ beforeAll(async () => {
   // The board moves next to the tile beside Tobolko, so one tile reaches both.
   stand = beside(real.map, real.map.npcs['tobolko']!);
   const board = DIRECTIONS.map((direction) => stepFrom(stand, direction)).find((tile) => !samePoint(tile, real.map.npcs['tobolko']!))!;
-  world = { ...real, map: { ...real.map, stations: { ...real.map.stations, 'post-board': board } } };
+  const map = { ...real.map, stations: { ...real.map.stations, 'post-board': board } };
+  world = { ...real, map, maps: new Map([...real.maps, [map.id, map]]) };
   colyseus = await boot();
 });
 afterAll(async () => {

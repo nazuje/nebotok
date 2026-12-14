@@ -118,6 +118,16 @@ cooking turns them into treats for befriending, and building will shape your hom
   move the courier a little. Free chat may come later.
 - Each player owns a home island that others can visit when invited.
 
+## Islands
+
+The sky has several islands, each its own map, all in the one shared world. You see only the
+couriers on your island. A glide spot (a kite) at an island's edge flies you to the islands it
+reaches: walk up to it and tap the picture of the island. The glide takes a few seconds, and you
+land by the glide spot back. New islands open as the story goes on; one not open yet shows greyed
+out with a lock. Trading and duels need both couriers on the same island. When your next goal is
+on another island, the compass points at the glide spot that gets you there, with that island's
+picture.
+
 ## Real world
 
 Some quests happen away from the screen, in the real world. They are optional bonus content: the

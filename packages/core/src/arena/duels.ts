@@ -1,4 +1,4 @@
-import type { Point } from '../grid.ts';
+import type { Placed } from '../islands.ts';
 import { grownLoadout, repairLoadout, type LoadoutContent } from '../loadout.ts';
 import type { CreatureInstance } from '../save.ts';
 import { abs, div } from './fixed.ts';
@@ -35,8 +35,8 @@ export function duelLineup<T extends Owned>(team: readonly T[]): { readonly plac
 /** Whether a team has the `DUEL_TEAM` standing creatures a duel needs. */
 export const canDuel = (team: readonly Owned[]): boolean => duelLineup(team).length === DUEL_TEAM;
 
-/** Whether two couriers are near enough for one to ask the other. */
-export const inDuelReach = (from: Point, to: Point): boolean => Math.max(abs(from.x - to.x), abs(from.y - to.y)) <= DUEL_REACH;
+/** Whether two couriers are on the same island and near enough for one to ask the other. */
+export const inDuelReach = (from: Placed, to: Placed): boolean => from.map === to.map && Math.max(abs(from.x - to.x), abs(from.y - to.y)) <= DUEL_REACH;
 
 /** A team's average level, rounded half up; 1 for an empty team. */
 function averageLevel(team: readonly Pick<CreatureInstance, 'level'>[]): number {

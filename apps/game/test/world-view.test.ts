@@ -1,3 +1,4 @@
+import { mapFromRows } from '@nebotok/core';
 import { describe, expect, it } from 'vitest';
 import { extendTrack, sampleTrack, startTrack } from '../src/track.ts';
 import { OTHERS_DELAY_MS, createWorldView, type PlayerFacts } from '../src/world-view.ts';
@@ -53,6 +54,8 @@ describe('a player track', () => {
 const facts = (x: number, y: number, extra: Partial<PlayerFacts> = {}): PlayerFacts => ({
   name: 'Mia Oblak',
   avatar: 'green',
+  map: 'isle',
+  gliding: false,
   x,
   y,
   facing: 'down',
@@ -70,11 +73,18 @@ const facts = (x: number, y: number, extra: Partial<PlayerFacts> = {}): PlayerFa
   ...extra,
 });
 
+/** A view of the island map `isle` with your own courier, `me`, standing on it at 1,1. */
+function islandView() {
+  const view = createWorldView();
+  view.setMap(mapFromRows('isle', Array.from({ length: 8 }, () => '........')));
+  view.setSelf('me');
+  view.update('me', facts(1, 1), 0);
+  return view;
+}
+
 describe('the world view', () => {
   it('draws others a little in the past and marks who is who', () => {
-    const view = createWorldView();
-    view.setSelf('me');
-    view.update('me', facts(1, 1), 0);
+    const view = islandView();
     view.update('them', facts(5, 5), 0);
     view.update('them', facts(6, 5, { facing: 'right', moving: true }), 1_000);
     const [me, them] = view.shown(1_000 + OTHERS_DELAY_MS + STEP / 2);
@@ -83,12 +93,12 @@ describe('the world view', () => {
   });
 
   it('shows an away player standing, and forgets everyone on reset', () => {
-    const view = createWorldView();
+    const view = islandView();
     view.update('them', facts(5, 5), 0);
     view.update('them', facts(6, 5, { connected: false }), 1_000);
-    expect(view.shown(1_000 + OTHERS_DELAY_MS + 50)[0]).toMatchObject({ connected: false, walking: false });
+    expect(view.shown(1_000 + OTHERS_DELAY_MS + 50).find((player) => player.id === 'them')).toMatchObject({ connected: false, walking: false });
     view.remove('them');
-    expect(view.shown(2_000)).toEqual([]);
+    expect(view.shown(2_000).map((player) => player.id)).toEqual(['me']);
     view.update('them', facts(5, 5), 0);
     view.setSelf('them');
     view.reset();
@@ -97,10 +107,27 @@ describe('the world view', () => {
   });
 
   it('ignores a facing it does not know and a nonsense step length', () => {
-    const view = createWorldView();
+    const view = islandView();
     view.setStepMs(0);
     expect(view.stepMs()).toBe(STEP);
     view.update('them', facts(1, 1, { facing: 'sideways' }), 0);
-    expect(view.shown(0)[0]?.facing).toBe('down');
+    expect(view.shown(0).find((player) => player.id === 'them')?.facing).toBe('down');
+  });
+
+  it('shows only the couriers on your island, none gliding, and nobody until your island is the map shown', () => {
+    const view = islandView();
+    view.update('near', facts(3, 3), 0);
+    view.update('away', facts(3, 3, { map: 'cove' }), 0);
+    view.update('flying', facts(4, 4, { gliding: true }), 0);
+    expect(view.shown(0).map((player) => player.id)).toEqual(['me', 'near']);
+    expect(view.standing()?.tile).toEqual({ x: 1, y: 1 });
+
+    view.update('me', facts(2, 2, { gliding: true }), 10);
+    expect([view.shown(10), view.standing(), view.gliding()]).toEqual([[], null, true]);
+    view.update('me', facts(2, 2, { map: 'cove' }), 20);
+    expect([view.shown(20), view.standing(), view.gliding()]).toEqual([[], null, false]);
+    view.setMap(mapFromRows('cove', ['....']));
+    expect(view.shown(30).map((player) => player.id)).toEqual(['me', 'away']);
+    expect(view.standing()?.map.id).toBe('cove');
   });
 });
