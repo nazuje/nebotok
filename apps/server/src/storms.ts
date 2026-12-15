@@ -37,8 +37,9 @@ export type StormPhase = '' | 'active' | StormEnd;
 
 /**
  * A courier as storms see them, sorted by profile id. `connected` couriers count for when and where
- * a storm comes; `free` ones (on the island, not in a fight or a glide) pop wisps and count for
- * its calm target.
+ * a storm comes; connected and `free` ones (on the island, not in a fight or a glide) pop wisps and
+ * count for its calm target and gusts. A courier who dropped keeps their seat for a while, but stands
+ * beside no gust and raises no target until they are back.
  */
 export type StormSeat = StormCourier & { readonly map: string; readonly flags: readonly string[]; readonly connected: boolean; readonly free: boolean };
 
@@ -68,7 +69,7 @@ export type StormDeskOptions = {
 };
 
 /** The couriers who may pop wisps on `map`, in profile id order. */
-const couriersOn = (seats: readonly StormSeat[], map: string): StormCourier[] => seats.filter((seat) => seat.free && seat.map === map).map(({ id, x, y }) => ({ id, x, y }));
+const couriersOn = (seats: readonly StormSeat[], map: string): StormCourier[] => seats.filter((seat) => seat.connected && seat.free && seat.map === map).map(({ id, x, y }) => ({ id, x, y }));
 
 /** The islands where a storm may come: some connected courier who heard Bavko's hint stands there. */
 function candidates(storms: StormsFile, islands: readonly Island[], seats: readonly StormSeat[]): string[] {

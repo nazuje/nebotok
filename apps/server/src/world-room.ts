@@ -1414,6 +1414,11 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
         this.closeAsk(ask, askerFree ? 'gone' : 'cancelled');
         return;
       }
+      if (!inDuelReach(placed(asker), placed(seat))) {
+        this.refuse(client, CLIENT_MESSAGES.duelAnswer, 'tooFar');
+        this.closeAsk(ask, 'cancelled');
+        return;
+      }
       // Closed at once, so a second yes on the way finds no ask while the duel's room is made.
       this.duels.close(ask, 'accepted', now());
       void this.openDuel(ask, [ask.from, asker], [client.sessionId, seat]);
@@ -2088,10 +2093,14 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       log.info('storm ended', { roomId: this.roomId, island: storm.island, end, helpers: storm.helpers.length, calm: storm.calm, target: storm.target });
     }
 
-    /** Gives the seat the storm reward it is owed, once it is not in a fight or a trade, whose ends would overwrite it. */
+    /**
+     * Gives the seat the storm reward it is owed once it is free: not in a fight or a trade, whose ends
+     * would overwrite it, nor in a talk, a skill tiny game or a move offer, which its items and level
+     * ups would land on top of.
+     */
     private giveStormReward(sessionId: string, seat: Seat) {
       const owed = this.stormRewardsOwed.get(seat.playerId);
-      if (owed === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade) return;
+      if (owed === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade || seat.talk || seat.offer || seat.skills.attempt) return;
       this.stormRewardsOwed.delete(seat.playerId);
       if ((profiles.get(seat.playerId)?.createdAt ?? Infinity) > owed.at) return;
       const { island } = owed;
