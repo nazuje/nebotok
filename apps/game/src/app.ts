@@ -379,7 +379,7 @@ function frame(now: number) {
   arena.frame(now);
   duels.frame(now);
   trades.frame(now);
-  glides.frame(now);
+  glides.frame();
   talks.frame(now);
   story.frame();
   skills.frame(now);
@@ -729,7 +729,7 @@ installTestHook({
       ...skills.snapshot(performance.now()),
       ...jobs.snapshot(),
       ...bubbles.snapshot(),
-      ...glides.snapshot(performance.now()),
+      ...glides.snapshot(),
       spots: scene.drawnSpots(),
       looking: scene.lookingAt,
     };

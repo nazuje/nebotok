@@ -47,11 +47,11 @@ export type Glides = {
   /** Opens the sky chart from the glide spot `glide` the courier stands beside. */
   open(glide: string): void;
   /** Called every frame. */
-  frame(now: number): void;
+  frame(): void;
   overlay(): GlideOverlay | null;
   /** Forgets the chart and any flight, as when the world is left. */
   reset(): void;
-  snapshot(now: number): { glide: TestGlide | null };
+  snapshot(): { glide: TestGlide | null };
 };
 
 /** A glide asked for and not yet under way after this long was refused (the refusal's toast says why), so the flight goes. */
@@ -61,7 +61,9 @@ const TOUCHDOWN_MAX_MS = 5_000;
 /** The flight fades into the world over this long. */
 const FADE_MS = 400;
 /** The island's card shows over the world this long after landing, fade included. */
-const LANDING_MS = 2_800;
+const LANDING_MS = 3_500;
+/** The island's card fades out over its last this long. */
+const LEAVE_MS = 500;
 /** How much of the gap to where the player steers the glider closes each frame. */
 const STEER_EASE = 0.12;
 
@@ -224,11 +226,11 @@ export function createGlides(root: HTMLElement, landingRoot: HTMLElement, option
   function drawLanding(now: number, language: Language) {
     const shown = landing !== null && now < landing.until ? islandById(landing.island) : undefined;
     landingRoot.hidden = shown === undefined;
+    landingRoot.classList.toggle('leaving', landing !== null && now > landing.until - LEAVE_MS);
     const next = shown ? JSON.stringify([shown.id, language, landing?.until]) : '';
     if (next === landingKey) return;
     landingKey = next;
     if (!shown) return landingRoot.replaceChildren();
-    landingRoot.style.setProperty('--landing-ms', `${LANDING_MS}ms`);
     landingRoot.replaceChildren(...landingCard(shown, language));
   }
 
@@ -286,7 +288,9 @@ export function createGlides(root: HTMLElement, landingRoot: HTMLElement, option
       draw(performance.now());
       options.speech.onHint(text('glide.pick', options.language()));
     },
-    frame: (now) => {
+    frame: () => {
+      // The page's clock rather than the frame's, which a slow page's game loop holds back, so the flight and the test hook agree.
+      const now = performance.now();
       // A chart for a glide spot the courier no longer stands by, as after a battle or a drop, goes.
       if (picking !== null && (options.gliding() || reaches(picking).length === 0)) {
         picking = null;
@@ -304,7 +308,8 @@ export function createGlides(root: HTMLElement, landingRoot: HTMLElement, option
       fadingUntil = 0;
       close();
     },
-    snapshot: (now) => {
+    snapshot: () => {
+      const now = performance.now();
       if (picking !== null) {
         return { glide: { kind: 'chart', from: picking, islands: chart(picking).map(({ island, state }) => ({ id: island.id, state })), selected, refused: refused?.island ?? null } };
       }

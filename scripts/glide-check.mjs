@@ -235,6 +235,9 @@ async function land(player, island, landing, expect, shoot = '') {
   if (shoot) {
     // The flight fades away a moment after landing, and the island's card stays a while longer.
     await player.page.locator('#glide').waitFor({ state: 'hidden', timeout: 5_000 });
+    expect(await player.page.locator('#glide-landing').isVisible(), `${player.label}: the landing card on ${island.id} went before the flight faded`);
+    // Between popping in and fading out the card stands still, so the screenshot shows it whole.
+    await player.page.waitForFunction(() => document.querySelector('#glide-landing').getAnimations().length === 0, null, { timeout: 5_000 });
     await player.shot(shoot);
   }
   const me = landed.players.find((each) => each.self);

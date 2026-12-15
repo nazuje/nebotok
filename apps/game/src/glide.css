@@ -35,7 +35,7 @@
 
 .chart-map {
   position: relative;
-  width: min(100%, max(17rem, calc(100dvh - 22rem)));
+  width: min(100%, max(17rem, calc(100dvh - 19rem)));
   aspect-ratio: 1;
   margin: 0 auto;
   overflow: hidden;
@@ -80,7 +80,7 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  width: 88px;
+  width: 112px;
   min-height: var(--tap);
   padding: 0;
   border: 0;
@@ -408,7 +408,12 @@
   background: white;
   box-shadow: var(--shadow);
   pointer-events: none;
-  animation: landing-fade var(--landing-ms) ease-out forwards;
+  animation: landing-in 300ms ease-out;
+}
+
+/* Set for the card's last half second (src/glides.ts), so no animation waits on it while it is read. */
+.glide-landing.leaving {
+  animation: landing-out 500ms ease-in forwards;
 }
 
 .landing-picture {
@@ -423,7 +428,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .glide-landing {
+  .glide-landing:not(.leaving) {
     animation-name: landing-pop;
   }
 }
@@ -442,17 +447,14 @@
   }
 }
 
-@keyframes landing-fade {
-  0% {
+@keyframes landing-in {
+  from {
     opacity: 0;
   }
+}
 
-  10%,
-  85% {
-    opacity: 1;
-  }
-
-  100% {
+@keyframes landing-out {
+  to {
     opacity: 0;
   }
 }
@@ -463,19 +465,8 @@
     transform: translateY(-16px) scale(0.8);
   }
 
-  10% {
+  60% {
     opacity: 1;
     transform: translateY(0) scale(1.06);
-  }
-
-  16%,
-  85% {
-    opacity: 1;
-    transform: none;
-  }
-
-  100% {
-    opacity: 0;
-    transform: none;
   }
 }
