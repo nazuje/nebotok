@@ -13,7 +13,8 @@
 // card, and both saves hold the reward. The phone has "Read to me" on, with every clip answered
 // silently: it asks for the banner's island name and line, the arrival with the gust rule, "needs
 // two" for the gust tapped alone and the reward's thanks; the tablet, with it off, asks for none.
-// Fails on any console error, failed or outside request, small touch target or sideways scrolling.
+// Fails on any console error, failed or outside request, small touch target or sideways scrolling;
+// only a clip the page cut off while it loaded, for the next line, may fail.
 //   node scripts/storm-check.mjs --browser chromium|webkit [--out <dir>]
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +26,7 @@ import { createLog } from '../apps/server/src/log.ts';
 import { createServices } from '../apps/server/src/services.ts';
 import { STORM_AFTER_MS } from '../apps/server/src/storms.ts';
 import { PLAYER_SPAWN, createSave, defaultSettings, emptyProgress, glidesTo, isWalkable, newCreature, shrineAt } from '../packages/core/src/index.ts';
-import { BROWSERS, DEVICES, animationsSettled, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, selfIn, tappable, tilesToScreen, until, walkByTaps, watch } from './lib/game-page.mjs';
+import { BROWSERS, DEVICES, animationsSettled, cameraStill, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, selfIn, settledOn, tappable, tilesToScreen, until, walkByTaps, watch } from './lib/game-page.mjs';
 import { inTurn, poll, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort } from './lib/server-process.mjs';
 import { runTag, stormName } from './lib/test-players.mjs';
@@ -155,8 +156,8 @@ const heard = (state, id) => state.sounds.played.some((each) => each.id === id);
 
 /**
  * Waits for `player`'s page to ask for the narrator's clip of each of `words`, in order, after its
- * first `from` asks; a problem if it does not. Headless WebKit never ends the silenced empty clip,
- * so there only the first of `words` is asked for and checked.
+ * first `from` asks; a problem if it does not. Headless WebKit on a Mac never ends the silenced
+ * empty clip (on Linux it does), so there only the first of `words` is sure to be asked for and checked.
  */
 async function readAloud(player, from, words, where, expect) {
   const clips = (chosen.name === 'webkit' ? words.slice(0, 1) : words).map((line) => clipFor(player.spec.language, null, line));
@@ -189,22 +190,28 @@ async function askStorm(island) {
   if (!started) throw new Error(`the room did not start a storm over ${island}: ${JSON.stringify(lines.filter((line) => line.msg === 'storm requested'))}`);
 }
 
-/** Free tiles beside `tile`, diagonals too, with no wisp on them, nearest `from` first. */
-function beside(tile, wisps, from) {
+/**
+ * Free tiles beside `tile`, diagonals too, with no wisp and no other courier on them in `state`,
+ * nearest its own courier first. A tap on another courier opens its player card instead of walking.
+ */
+function beside(tile, state) {
+  const from = selfIn(state);
+  const taken = [...state.stormEvent.wisps, ...state.players.filter((player) => !player.self)];
   return [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]
     .map(([dx, dy]) => ({ x: tile.x + dx, y: tile.y + dy }))
-    .filter((each) => free(each) && !wisps.some((wisp) => wisp.x === each.x && wisp.y === each.y))
+    .filter((each) => free(each) && !taken.some((other) => other.x === each.x && other.y === each.y))
     .toSorted((a, b) => Math.abs(a.x - from.x) + Math.abs(a.y - from.y) - (Math.abs(b.x - from.x) + Math.abs(b.y - from.y)));
 }
 
 /** Taps the wisp `id` on `player`'s screen: from beside it the page sends `storm.pop`, from farther it walks into it. Waits for it to pop. */
 async function tapWisp(player, id, notes) {
-  const state = await readState(player.page);
+  const state = await until(player.page, (s) => settledOn(s), `${player.label}: standing still before tapping wisp ${id}`);
+  await cameraStill(player.page);
   const wisp = state.stormEvent.wisps.find((each) => each.id === id);
   if (!wisp) return;
   let [spot] = await tilesToScreen(player.page, [wisp]);
   if (!tappable(player.page, spot)) {
-    const near = beside(wisp, state.stormEvent.wisps, selfIn(state))[0];
+    const near = beside(wisp, state)[0];
     if (!near) throw new Error(`${player.label}: nowhere to stand beside wisp ${id}`);
     await walkByTaps(player.page, world, near, { notes });
     [spot] = await tilesToScreen(player.page, [wisp]);
@@ -284,7 +291,7 @@ async function checkStorm(browser) {
     // The gust: alone beside it the lead is told it needs another courier; with the helper beside it too it pops for both.
     const start = await readState(lead.page);
     const gust = start.stormEvent.wisps.find((wisp) => wisp.gust);
-    const leadSpot = beside(gust, start.stormEvent.wisps, selfIn(start))[0];
+    const leadSpot = beside(gust, start)[0];
     if (!leadSpot) throw new Error(`nowhere to stand beside the gust at ${gust.x},${gust.y}`);
     await walkByTaps(lead.page, world, leadSpot, { notes });
     expect((await readState(lead.page)).stormEvent.wisps.some((wisp) => wisp.id === gust.id), `${lead.label}: the gust popped before the helper came`);
@@ -297,7 +304,7 @@ async function checkStorm(browser) {
     await readAloud(lead, beforeGust, [say('stormEvent.needTwo', lead.spec.language)], 'the gust tapped alone', expect);
     await lead.shot('4-gust-needs-two');
     const now = await readState(helper.page);
-    const helperSpot = beside(gust, now.stormEvent.wisps, selfIn(now)).find((tile) => !(tile.x === leadSpot.x && tile.y === leadSpot.y));
+    const helperSpot = beside(gust, now).find((tile) => !(tile.x === leadSpot.x && tile.y === leadSpot.y));
     if (!helperSpot) throw new Error(`nowhere for the helper beside the gust at ${gust.x},${gust.y}`);
     await walkByTaps(helper.page, world, helperSpot, { notes });
     await inTurn(both, (player) => until(player.page, (s) => !s.stormEvent.wisps.some((wisp) => wisp.id === gust.id), `${player.label}: the gust to pop for two`, 10_000));
@@ -311,7 +318,7 @@ async function checkStorm(browser) {
     const beforeEnd = lead.asked.length;
     const first = afterGust.stormEvent.wisps.find((wisp) => !wisp.gust);
     if (first) {
-      const near = beside(first, afterGust.stormEvent.wisps, selfIn(afterGust))[0];
+      const near = beside(first, afterGust)[0];
       if (near) await walkByTaps(lead.page, world, near, { notes });
       await tapWisp(lead, first.id, notes);
     }
