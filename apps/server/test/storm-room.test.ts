@@ -71,6 +71,16 @@ function clearPlain(who: Player): number {
   if (!clear) throw new Error('no plain wisp to walk onto without passing over another');
   return clear.id;
 }
+
+/** A tile beside `point` that `who` can walk to without stepping on any wisp. */
+function clearBeside(who: Player, point: Point): Point {
+  const all = wisps(who);
+  const onWisp = (tile: Point) => all.some((wisp) => wisp.x === tile.x && wisp.y === tile.y);
+  const clear = around(point).find((tile) => !onWisp(tile) && (findPath(post(), at(who), tile) ?? []).every((step) => !onWisp(step)));
+  if (!clear) throw new Error(`no tile beside ${point.x},${point.y} to walk to without passing over a wisp`);
+  return clear;
+}
+
 /** Two walkable tiles around `point`, diagonals too, off shrines. */
 function around(point: Point): Point[] {
   const tiles: Point[] = [];
@@ -188,6 +198,24 @@ describe('storm events', () => {
     await sleep(300);
     expect(elsewhere.box.has('storm.reward')).toBe(false);
     expect(itemsOf(elsewhere, 'storm-treat')).toBe(0);
+  });
+
+  it('counts a dropped courier for neither the target nor a gust', async () => {
+    const first = await server.player('Test First', spawn(), flagged());
+    const dropper = await server.player('Test Dropper', spawn(), flagged());
+    await askStorm(first);
+    expect(storm(first).target).toBe(TARGETS[1]);
+    const gust = wisps(first).find((wisp) => wisp.gust);
+    if (!gust) throw new Error('no gust with two couriers');
+    // Walking onto a plain wisp pops it, so the dropper goes beside the gust without touching one.
+    await walkTo(dropper, clearBeside(dropper, gust));
+    expect({ helpers: storm(first).helpers, calm: storm(first).calm }).toEqual({ helpers: 0, calm: 0 });
+    await dropper.room.leave(false);
+    await until(() => first.room.state.players.get(dropper.room.sessionId)?.connected === false, 'the drop to show');
+    // Left alone, the courier who stayed gets one courier's target, and the gust calms into a plain wisp they can pop.
+    await until(() => storm(first).target === TARGETS[0], 'the target to fall back for one');
+    expect(storm(first).wisps.get(String(gust.id))?.gust).toBe(false);
+    expect({ helpers: storm(first).helpers, calm: storm(first).calm }).toEqual({ helpers: 0, calm: 0 });
   });
 
   it('drifts away when time runs out, with no reward and no penalty', async () => {
