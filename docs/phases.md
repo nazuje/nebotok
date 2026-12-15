@@ -173,9 +173,12 @@ part in.
   maps, `glide.start` with a 3 s glide, islands opened by story flags, saves on any island (a save
   on an island gone or not yet opened starts at the start map), waking at a shrine on any open
   island, and a compass that points at the glide spot towards a goal on another island. Duels,
-  trades and watching need the same island. The glide card is plain until the sky chart (#240),
-  and storms are #241. `scripts/glide-check.mjs` glides there and back in both browsers at verify
-  level 4.
+  trades and watching need the same island. Storms are #241.
+- **The sky chart and the glide** (#240): a glide spot opens a picture map of every island
+  (`chart` places and locked islands' `hint` in `world.json`), the 3 s flight over clouds with
+  the island ahead (a still with reduced motion) and the island's picture and name on landing.
+  `scripts/glide-check.mjs` covers the chart, a locked island refusing, the flight, the landing
+  and the compass across islands in both browsers at verify level 4.
 - **Three placeholder islands** (#239): Vetrnica, Kapljica and Ivje, each with a shrine, tall
   grass with its own weather, gathering spots, a glide spot home and onward, and a character, and
   chapter 3, Letters to the Islands, whose deliveries open them in turn and end with the storm

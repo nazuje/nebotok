@@ -340,6 +340,10 @@ export const REQUIRED_STRING_IDS = [
   'glide.gliding',
   'glide.locked',
   'glide.close',
+  'glide.go',
+  'glide.pick',
+  'glide.here',
+  'glide.far',
   'together.button',
   'together.emotes',
   'together.phrases',
@@ -391,10 +395,17 @@ export type AvatarsFile = z.infer<typeof AvatarsFile>;
 /** Ids of creatures, moves and weather types: short lowercase words joined by dashes. */
 export const ContentId = z.string().regex(/^[a-z][a-z0-9-]{0,23}$/, 'ids are short lowercase words, such as "sun-tap"');
 
+/** Where an island sits on the sky chart: percent of the chart's width (`x`) and height (`y`) from its top left. */
+export const ChartPlace = z.strictObject({ x: z.number().int().min(0).max(100), y: z.number().int().min(0).max(100) });
+export type ChartPlace = z.infer<typeof ChartPlace>;
+
 /**
  * An island of the shared world: its id (what glide spots' `reaches` name), its map, the story
  * flag a player needs before they may glide there (null: open from the start), its picture of the
- * picture kit and its name. `placeholder` marks a stand-in for tests, to be replaced.
+ * picture kit and its name. `chart` places it on the sky chart (without it, the start island is
+ * in the middle and the others on a ring around it), and `hint` is what the chart says of it
+ * while it is not open yet: where it lies and who knows the way. `placeholder` marks a stand-in
+ * for tests, to be replaced.
  */
 export const Island = z.strictObject({
   id: MapId,
@@ -402,6 +413,8 @@ export const Island = z.strictObject({
   unlockFlag: ContentId.nullable(),
   picture: z.enum(PICTURES),
   name: LocalizedText,
+  chart: ChartPlace.optional(),
+  hint: LocalizedText.optional(),
   placeholder: z.boolean().optional(),
 });
 export type Island = z.infer<typeof Island>;

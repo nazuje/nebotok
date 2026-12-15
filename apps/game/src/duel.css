@@ -138,33 +138,3 @@
   opacity: 0.45;
   filter: grayscale(1);
 }
-
-/* The glide card (src/glides.ts) borrows the duel card: a big picture button for each island a glide spot reaches. */
-.glide-islands {
-  display: grid;
-  gap: 10px;
-}
-
-.glide-card .glide-island .picture {
-  flex: none;
-}
-
-.glide-flying .picture {
-  animation: glide-bob 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes glide-bob {
-  from {
-    transform: translateY(-4px);
-  }
-
-  to {
-    transform: translateY(4px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glide-flying .picture {
-    animation: none;
-  }
-}

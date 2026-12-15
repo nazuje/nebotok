@@ -271,12 +271,16 @@ const bubbles = createBubbles(element<HTMLButtonElement>('.say-button'), element
   toast: (id) => hud.toast(id),
   changed: () => input.release(),
 });
-const glides = createGlides(element<HTMLElement>('#glide'), {
+const glides = createGlides(element<HTMLElement>('#glide'), element<HTMLElement>('#glide-landing'), {
   language: () => language,
   standing: () => view.standing(),
   flags: () => story.flags(),
   gliding: () => view.gliding(),
+  landed: () => worldDrawn(),
+  avatar: () => session?.profile?.avatar ?? null,
   requests,
+  speech,
+  sound,
   changed: () => {
     input.release();
     if (scene.mapId !== null) scene.setMarker(null);

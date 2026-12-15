@@ -549,6 +549,30 @@
       "layers": [
         { "kind": "tone", "startMs": 0, "volume": 100, "envelope": { "attackMs": 6, "releaseMs": 35 }, "wave": "triangle", "steps": [{ "hz": 360, "ms": 35 }, { "hz": 400, "ms": 30 }], "glide": true }
       ]
+    },
+    {
+      "id": "glide.start",
+      "volume": 40,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 70, "envelope": { "attackMs": 180, "releaseMs": 380 }, "ms": 600, "filterHz": 1400 },
+        { "kind": "tone", "startMs": 0, "volume": 45, "envelope": { "attackMs": 60, "releaseMs": 260 }, "wave": "sine", "steps": [{ "hz": 330, "ms": 40 }, { "hz": 660, "ms": 420 }], "glide": true }
+      ]
+    },
+    {
+      "id": "glide.wind",
+      "volume": 25,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 100, "envelope": { "attackMs": 700, "releaseMs": 1300 }, "ms": 2800, "filterHz": 520 },
+        { "kind": "noise", "startMs": 900, "volume": 50, "envelope": { "attackMs": 500, "releaseMs": 800 }, "ms": 1500, "filterHz": 950 }
+      ]
+    },
+    {
+      "id": "glide.land",
+      "volume": 45,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 3, "releaseMs": 130 }, "wave": "sine", "steps": [{ "hz": 180, "ms": 20 }, { "hz": 90, "ms": 140 }], "glide": true },
+        { "kind": "tone", "startMs": 140, "volume": 55, "envelope": { "attackMs": 5, "releaseMs": 220 }, "wave": "triangle", "steps": [{ "hz": 660, "ms": 100 }, { "hz": 880, "ms": 240 }], "glide": false }
+      ]
     }
   ]
 }

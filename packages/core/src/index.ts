@@ -49,6 +49,7 @@ export {
   StringsFile,
   WorldSettings,
   Island,
+  ChartPlace,
   MAX_ISLANDS,
   Avatar,
   AvatarsFile,

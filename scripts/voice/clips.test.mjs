@@ -80,6 +80,16 @@ describe('voiceLines', () => {
     expect(spoken.filter(({ language }) => language === 'en').map(({ text }) => text)).toContain('Take 4 fish.');
   });
 
+  it("voices each island's name, and its hint when it has one, as the narrator", () => {
+    const world = { islands: [{ id: 'home', name: say('Home', 'Dom') }, { id: 'far', name: say('Far', 'Daleč'), hint: say('Ask Oli.', 'Vprašaj Olija.') }] };
+    const spoken = voiceLines({ ...STORY, world }).lines.filter(({ from }) => from.startsWith('world.json'));
+    expect(spoken.filter(({ language }) => language === 'en').map(({ voice, text, from }) => [voice, text, from])).toEqual([
+      [null, 'Home', 'world.json home name'],
+      [null, 'Far', 'world.json far name'],
+      [null, 'Ask Oli.', 'world.json far hint'],
+    ]);
+  });
+
   it('voices each form of a Slovenian line written for boys and girls apart', () => {
     const story = { ...STORY, quests: { quests: [{ ...STORY.quests.quests[0], name: say('Done', { m: 'Prišel si', f: 'Prišla si' }) }] } };
     const sl = voiceLines(story).lines.filter((line) => line.language === 'sl').map(({ text }) => text);

@@ -1,7 +1,7 @@
 /*
  * A storm event: on its island the calm meter everyone fills, elsewhere a banner with the way there,
  * and once it ends a rainbow or a cloud with a line. Under the HUD at the top, clear of the joystick
- * and the compass; a quest toast showing there covers it.
+ * and the compass; a quest toast or the island's card after a glide showing there covers it.
  */
 .storm-event {
   position: fixed;
@@ -19,7 +19,7 @@ body:has(.talk:not([hidden]), .storm-cue:not([hidden])) .storm-event {
   display: none;
 }
 
-body:has(.quest-toast:not([hidden])) .storm-event {
+body:has(.quest-toast:not([hidden]), .glide-landing:not([hidden])) .storm-event {
   visibility: hidden;
 }
 

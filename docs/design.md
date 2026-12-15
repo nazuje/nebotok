@@ -122,9 +122,13 @@ cooking turns them into treats for befriending, and building will shape your hom
 
 The sky has several islands, each its own map, all in the one shared world. You see only the
 couriers on your island. A glide spot (a kite) at an island's edge flies you to the islands it
-reaches: walk up to it and tap the picture of the island. The glide takes a few seconds, and you
-land by the glide spot back. New islands open as the story goes on; one not open yet shows greyed
-out with a lock. Trading and duels need both couriers on the same island. When your next goal is
+reaches: walk up to it and it opens the sky chart, a picture map of every island with the post island
+in the middle and your own marked "you are here". Tap an island, then the big check. The glide
+takes a few seconds: your courier hangs under the glider over clouds while the island grows ahead
+(touch the sky to steer a little, just for fun), and you land by the glide spot back, where the
+island's picture and name show for a moment. With reduced motion the glide is a still picture that
+fades in and out. New islands open as the story goes on; one not open yet shows greyed out with a
+lock, and tapping it says where it opens (read aloud with "Read to me"). Trading and duels need both couriers on the same island. When your next goal is
 on another island, the compass points at the glide spot that gets you there, with that island's
 picture.
 

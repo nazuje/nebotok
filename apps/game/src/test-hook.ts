@@ -166,7 +166,7 @@ export type TestSnapshot = TestStory &
   duel: TestDuel | null;
   /** The trade up, if any: your ask waiting, an ask to answer, the open trade with both trays and ready marks, or the swap just made. */
   trade: TestTrade | null;
-  /** The glide card up, if any: the islands a glide spot reaches, or your glide under way. */
+  /** Gliding, if any: the sky chart open, your glide under way, or the island's card just after landing. */
   glide: TestGlide | null;
   /** The bubble button and its grid, the bubbles this page sent, and those shown and seen over couriers. */
   together: TestTogether;
