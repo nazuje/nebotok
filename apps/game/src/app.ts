@@ -269,12 +269,16 @@ const bubbles = createBubbles(element<HTMLButtonElement>('.say-button'), element
   toast: (id) => hud.toast(id),
   changed: () => input.release(),
 });
-const glides = createGlides(element<HTMLElement>('#glide'), {
+const glides = createGlides(element<HTMLElement>('#glide'), element<HTMLElement>('#glide-landing'), {
   language: () => language,
   standing: () => view.standing(),
   flags: () => story.flags(),
   gliding: () => view.gliding(),
+  landed: () => worldDrawn(),
+  avatar: () => session?.profile?.avatar ?? null,
   requests,
+  speech,
+  sound,
   changed: () => {
     input.release();
     if (scene.mapId !== null) scene.setMarker(null);
@@ -375,7 +379,7 @@ function frame(now: number) {
   arena.frame(now);
   duels.frame(now);
   trades.frame(now);
-  glides.frame();
+  glides.frame(now);
   talks.frame(now);
   story.frame();
   skills.frame(now);
@@ -725,7 +729,7 @@ installTestHook({
       ...skills.snapshot(performance.now()),
       ...jobs.snapshot(),
       ...bubbles.snapshot(),
-      ...glides.snapshot(),
+      ...glides.snapshot(performance.now()),
       spots: scene.drawnSpots(),
       looking: scene.lookingAt,
     };
