@@ -70,6 +70,8 @@ changing Phaser code, and use Phaser 4 APIs only.
   until the island landed on is drawn, then its picture and name show for a moment. Reduced motion
   makes the flight a still. `scripts/glide-check.mjs` covers the chart, a locked island refusing,
   the flight, the landing and the compass across islands in both browsers at verify level 4.
+  Storm events (`src/storm-event.ts`, `src/storm-event-scene.ts`) draw the room's `storm`;
+  `scripts/storm-check.mjs` pushes one back with two players in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of

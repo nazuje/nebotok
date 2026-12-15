@@ -329,5 +329,16 @@
   "together.button": { "en": "Say something", "sl": "Reci nekaj" },
   "together.emotes": { "en": "Emotes", "sl": "Izrazi" },
   "together.phrases": { "en": "Phrases", "sl": "Fraze" },
-  "together.wait": { "en": "One at a time!", "sl": "Po vrsti!" }
+  "together.wait": { "en": "One at a time!", "sl": "Po vrsti!" },
+  "stormEvent.here": { "en": "Storm! Pop the wisps.", "sl": "Nevihta! Razpihaj oblačke." },
+  "stormEvent.calm": { "en": "Calm {calm} / {target}", "sl": "Mir {calm} / {target}" },
+  "stormEvent.meter": { "en": "How calm the storm is", "sl": "Kako mirna je nevihta" },
+  "stormEvent.gust": { "en": "Big gusts pop only with two couriers beside them.", "sl": "Močan sunek razpihata le dva kurirja ob njem." },
+  "stormEvent.needTwo": { "en": "This gust needs another courier beside it.", "sl": "Za ta sunek potrebuješ še enega kurirja zraven." },
+  "stormEvent.elsewhere": { "en": "A storm over {island}! Go and help.", "sl": "Nevihta: {island}! Pojdi pomagat." },
+  "stormEvent.way": { "en": "Show the way", "sl": "Pokaži pot" },
+  "stormEvent.hide": { "en": "Hide", "sl": "Skrij" },
+  "stormEvent.calmed": { "en": "The storm is pushed back. A rainbow!", "sl": "Nevihta se umakne. Mavrica!" },
+  "stormEvent.drifted": { "en": "The storm moved on.", "sl": "Nevihta odpotuje naprej." },
+  "stormEvent.thanks": { "en": "Thanks for helping with the storm!", "sl": "Hvala za pomoč pri nevihti!" }
 }

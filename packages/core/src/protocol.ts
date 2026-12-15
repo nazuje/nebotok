@@ -34,8 +34,10 @@ import type { PlayerSettings } from './save.ts';
  * holds another species is refused `invalid`. Same messages, so the contract hash is 17's.
  * 19: islands: `map` and `gliding` on each player instead of the room-wide `map`, `glide.start`
  * with its rule (`GLIDE_MS`) and the refusal `locked`, and duels, trades and watching only on the same island.
+ * 20: storm events: `storm` in the world state with its wisps and calm meter, `storm.pop` with its
+ * rule (`STORM_REACH`), and `storm.ended` and `storm.reward`.
  */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /**
  * The client-server contract each protocol version stands for, as hashed by
@@ -56,6 +58,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   17: '0c016f839672f9',
   18: '0c016f839672f9',
   19: '0b6c8ec1806b83',
+  20: '1124ba110a6869',
 };
 
 export type WorldInfo = {
@@ -93,7 +96,7 @@ export function isCompatibleProtocol(clientProtocol: number): boolean {
   return clientProtocol === PROTOCOL_VERSION;
 }
 
-/** Messages a client sends to the world room, by type. See docs/protocol.md; the payload schemas are in messages.ts (battle and team), story-messages.ts (talking), skill-messages.ts (skills and jobs), duel-messages.ts (duels), trade-messages.ts (trades), together-messages.ts (bubbles) and islands.ts (gliding). */
+/** Messages a client sends to the world room, by type. See docs/protocol.md; the payload schemas are in messages.ts (battle and team), story-messages.ts (talking), skill-messages.ts (skills and jobs), duel-messages.ts (duels), trade-messages.ts (trades), together-messages.ts (bubbles), islands.ts (gliding) and storm-messages.ts (storms). */
 export const CLIENT_MESSAGES = {
   ping: 'ping',
   walkTo: 'walk.to',
@@ -131,6 +134,7 @@ export const CLIENT_MESSAGES = {
   tradeConfirm: 'trade.confirm',
   say: 'say',
   glideStart: 'glide.start',
+  stormPop: 'storm.pop',
 } as const;
 
 /** Messages the world room sends to a client, by type. Each goes only to the player it is about. */
@@ -166,6 +170,8 @@ export const SERVER_MESSAGES = {
   tradeState: 'trade.state',
   tradeDone: 'trade.done',
   tradeEnded: 'trade.ended',
+  stormEnded: 'storm.ended',
+  stormReward: 'storm.reward',
 } as const;
 
 /** Messages the arena room sends to its players. Its input stream is `ARENA_INPUT_FIELDS` and `arena.pick` is in `ARENA_CLIENT_MESSAGES` (arena-messages.ts). */

@@ -1,0 +1,117 @@
+/*
+ * A storm event: on its island the calm meter everyone fills, elsewhere a banner with the way there,
+ * and once it ends a rainbow or a cloud with a line. Under the HUD at the top, clear of the joystick
+ * and the compass; a quest toast or the island's card after a glide showing there covers it.
+ */
+.storm-event {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  top: calc(var(--top) + var(--tap) + 8px);
+  transform: translateX(-50%);
+  width: min(92vw, 26rem);
+  pointer-events: none;
+}
+
+.storm-event[hidden],
+body:not([data-screen='world']) .storm-event,
+body:has(.talk:not([hidden]), .storm-cue:not([hidden])) .storm-event {
+  display: none;
+}
+
+body:has(.quest-toast:not([hidden]), .glide-landing:not([hidden])) .storm-event {
+  visibility: hidden;
+}
+
+.storm-event-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 3px solid #4c4f7a;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 6px 18px rgb(16 42 67 / 0.2);
+  text-align: center;
+}
+
+.storm-event[data-shown='calmed'] .storm-event-card {
+  border-color: var(--ok);
+}
+
+.storm-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.storm-meter canvas {
+  flex: none;
+}
+
+.storm-meter-bar {
+  flex: 1;
+  height: 16px;
+  overflow: hidden;
+  border: 2px solid #4c4f7a;
+  border-radius: 999px;
+  background: #e3e7f1;
+}
+
+.storm-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7fb6ff, var(--ok));
+  transition: width 250ms ease-out;
+}
+
+.storm-event-line {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.storm-event-gust {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.storm-event-gust canvas {
+  flex: none;
+}
+
+.storm-event-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.storm-event-head canvas {
+  flex: none;
+}
+
+.storm-event-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.storm-event-buttons button {
+  min-height: var(--tap);
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storm-meter-fill {
+    transition: none;
+  }
+}

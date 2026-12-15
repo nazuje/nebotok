@@ -19,6 +19,7 @@ import {
 import { playabilityProblems, readTiledMap } from './map.ts';
 import { JobsFile, RecipesFile, SkillsFile, SpotsFile, StationsFile } from './skill-content.ts';
 import { SoundsFile } from './sound-content.ts';
+import { StormsFile } from './storm-content.ts';
 import { DIALOGUE_FILE, InventoryFile, NpcsFile, QuestsFile, StoryFile, TrainersFile, dialogueFile } from './story-content.ts';
 import { TogetherFile } from './together-content.ts';
 
@@ -43,6 +44,7 @@ export const CONTENT_SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   'jobs.json': JobsFile,
   'sounds.json': SoundsFile,
   'together.json': TogetherFile,
+  'storms.json': StormsFile,
   'creatures/weather.json': WeatherFile,
   'creatures/moves.json': ArenaMovesFile,
   'creatures/species.json': SpeciesFile,

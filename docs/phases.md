@@ -184,6 +184,14 @@ part in.
   chapter 3, Letters to the Islands, whose deliveries open them in turn and end with the storm
   hint (`storm-hint-heard`) storms wait for (`docs/story.md`). The bot run's islander glides to
   every island, and a scene's player may start on any island (`map` in `scripts/scenes/README.md`).
+- **Storm events** (#241): one storm at a time over an island where a courier who heard the storm
+  hint is playing, every 20 to 40 minutes of such play or on demand (`scripts/admin.sh storm
+  <island>`), with no battles: wisps drift on the paths and pop when walked into or tapped, a shared
+  calm meter whose target grows with the couriers there, gusts that need two couriers, a rainbow
+  and a reward for everyone who helped, or after 3 minutes the storm drifts away with no penalty.
+  Other islands see a banner with the way there (protocol 20, `content/storms.json`,
+  "Storms" in `docs/protocol.md`). A bot of the bot run calms one alone, and
+  `scripts/storm-check.mjs` plays one with a phone and a tablet in both browsers at verify level 4.
 
 ### Slice F: Placeholder sound
 

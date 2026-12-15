@@ -33,8 +33,9 @@ export const DEFAULT_COURIER = 'couriers/courier';
  * yet. `arrow` points right; the game mirrors it to point left. The arena's pictures follow: a shape
  * picture for each arena shape, a corner mark for each kind, the fight's and duel's buttons, and
  * `digits`, one frame per digit. Then trading's pictures, and one picture for each emote and phrase of
- * content/together.json (trading's swap screen uses `swap`). Last, gliding's: the glide spot on the
- * map, and the picture of each island in world.json.
+ * content/together.json (trading's swap screen uses `swap`). Then gliding's: the glide spot on the
+ * map, and the picture of each island in world.json. Last, storm events': a wisp and a gust drifting
+ * on the map (each with a `drift` animation), the storm cloud and the rainbow after it.
  */
 export const PICTURES = [
   'check', 'cross', 'heart', 'lock', 'clock', 'trophy', 'arrow', 'again', 'envelope', 'compass', 'footprints', 'bag-full', 'stamp', 'star-burst', 'speaker', 'flag', 'cloud-off', 'exclamation', 'puff', 'plus', 'minus', 'grown-up',
@@ -45,6 +46,7 @@ export const PICTURES = [
   'emote-wave', 'emote-laugh', 'emote-dance', 'emote-jump', 'emote-thumbs-up', 'emote-sleepy', 'emote-cheer', 'emote-shrug', 'emote-heart',
   'phrase-hi', 'phrase-come-here', 'phrase-follow-me', 'phrase-look', 'phrase-help', 'phrase-thank-you', 'phrase-good-game', 'phrase-want-to-trade',
   'glide', 'island-post', 'island-vetrnica', 'island-kapljica', 'island-ivje',
+  'storm-wisp', 'storm-gust', 'storm-cloud', 'rainbow',
 ] as const;
 export type PictureId = (typeof PICTURES)[number];
 

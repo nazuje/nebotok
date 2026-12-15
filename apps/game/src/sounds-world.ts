@@ -1,5 +1,6 @@
 import type { BattleResult, BattleView, BefriendResult, JobChanged, QuestChanged, SkillAttemptMessage, SkillOutcome, StoryContent, TalkNode } from '@nebotok/core';
 import { resultLines } from './battle-model.ts';
+import type { StormHeard } from './storm-event-model.ts';
 
 const QUEST_SOUNDS: Readonly<Record<QuestChanged['change'], string>> = { started: 'world.quest.new', step: 'world.quest.step', done: 'quest.done' };
 
@@ -36,3 +37,15 @@ export function battleEndSound(result: BattleResult, befriended: BefriendResult 
 
 /** The sound of a job's news: a job done, or none for one only further along. */
 export const jobSound = (change: Pick<JobChanged, 'change'>): string | null => (change.change === 'done' ? 'world.job-done' : null);
+
+const STORM_SOUNDS: Readonly<Record<StormHeard, string>> = {
+  arrive: 'world.storm.arrive',
+  far: 'world.storm.far',
+  pop: 'world.storm.pop',
+  gust: 'world.storm.gust',
+  calmed: 'world.storm.calmed',
+  drifted: 'world.storm.drifted',
+};
+
+/** The sound of a storm event: it comes to your island or another, a wisp or a gust pops, it is calmed or drifts away. */
+export const stormSound = (heard: StormHeard): string => STORM_SOUNDS[heard];

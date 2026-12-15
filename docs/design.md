@@ -132,6 +132,29 @@ lock, and tapping it says where it opens (read aloud with "Read to me"). Trading
 on another island, the compass points at the glide spot that gets you there, with that island's
 picture.
 
+## Storm events
+
+Now and then a storm rolls over one island, and everyone there pushes it back together. No battles:
+the sky darkens, wind blows across the screen, and little cloud wisps (the Oblakojed's, a
+placeholder creature) drift along the paths. Walk into a wisp, or tap one beside you, and it pops
+with a puff. Every pop fills one shared calm meter at the top of the screen. Now and then a big
+gust comes that needs two couriers beside it at once, so it pops only when friends stand by it
+together. When the meter is full the clouds break into a rainbow, and everyone who popped at least
+one wisp gets a reward: storm treats, an ingredient and experience for the whole team.
+
+- A storm comes only to an island where at least one courier is playing, after Bavko's storm hint
+  (the story flag `storm-hint-heard`), on an island open to them. There is at most one storm at a
+  time, and one comes every 20 to 40 minutes of such play, drawn by the server. The person who runs
+  the server can call one with `scripts/admin.sh storm <island>`.
+- The meter needs more calm the more couriers are on the island, so one courier alone pushes a storm
+  back in about a minute and a crowd still has something to do. A courier who arrives late joins in
+  and counts as soon as they pop a wisp.
+- A storm not pushed back within 3 minutes drifts away with no penalty: a grey cloud sails off and
+  the meter says it moved on.
+- Couriers on other islands see a banner with the storm and the island's picture, hear a far-off
+  rumble, and can tap "Show the way" for the glide spot that gets them there, or hide the banner.
+- The numbers (how often, how long, how many wisps, the calm targets and the rewards) are in
+  `content/storms.json`.
 ## Real world
 
 Some quests happen away from the screen, in the real world. They are optional bonus content: the

@@ -27,7 +27,7 @@ describe('database migrations', () => {
   it('builds a fresh database up to the newest version, with WAL and foreign keys on', () => {
     const db = openDatabase(join(folder(), 'world.sqlite3'));
     expect(schemaVersion(db)).toBe(readMigrations().length);
-    expect(tables(db)).toEqual(['player_progress', 'players', 'sessions', 'trades']);
+    expect(tables(db)).toEqual(['player_progress', 'players', 'sessions', 'storm_requests', 'trades']);
     expect(db.prepare('PRAGMA journal_mode').get()).toEqual({ journal_mode: 'wal' });
     expect(db.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 });
     expect(db.prepare('PRAGMA busy_timeout').get()).toEqual({ timeout: 5000 });

@@ -1,9 +1,11 @@
-// Profile admin for the person who runs the server. In the container: scripts/admin.sh <command>.
+// Profile admin for the person who runs the server, and a storm on demand. In the container: scripts/admin.sh <command>.
 // Outside it: node apps/server/src/admin.ts <command>, against DATA_DIR (default .local-data/).
 // It prints names to the terminal it runs in and nowhere else.
 import { readConfig } from './config.ts';
+import type { Island } from '@nebotok/core';
 import type { ProfileStore } from './profiles.ts';
 import { createServices } from './services.ts';
+import type { StormRequestStore } from './storm-requests.ts';
 import { TRADES_KEPT, type TradedSlot, type TradeStore } from './trade-store.ts';
 
 export const ADMIN_USAGE = `usage: admin.ts <command>
@@ -11,15 +13,39 @@ export const ADMIN_USAGE = `usage: admin.ts <command>
   trades [n]         the newest n trades (default 20, at most ${TRADES_KEPT}): when, who and what each gave
   reset-pin <name>   give the profile a new random PIN, printed once, and sign it out everywhere
   remove-pin <name>  take the PIN off, so the profile opens without one
-  delete <name>      delete the profile with its progress (only a backup can bring it back)`;
+  delete <name>      delete the profile with its progress (only a backup can bring it back)
+  storm <island>     start a storm over the island (its id in content/world.json) within a few seconds`;
 
 /** How many trades `trades` prints without a number. */
 export const TRADES_SHOWN = 20;
 
 type Output = { out(line: string): void; error(line: string): void };
 
-/** What the admin commands read and change. */
-export type AdminStores = { readonly profiles: ProfileStore; readonly trades: TradeStore };
+/** What the admin commands read and change, and the islands a storm may be asked for. */
+export type AdminStores = {
+  readonly profiles: ProfileStore;
+  readonly trades: TradeStore;
+  readonly stormRequests: StormRequestStore;
+  readonly world: { readonly islands: readonly Island[] };
+  readonly now: () => number;
+};
+
+/** Asks the running server for a storm over `island`; the world room starts it unless one is under way. */
+function askStorm({ stormRequests, world, now }: AdminStores, rest: readonly string[], output: Output): number {
+  const ids = world.islands.map((island) => island.id);
+  const [island] = rest;
+  if (rest.length !== 1 || island === undefined) {
+    output.error(ADMIN_USAGE);
+    return 2;
+  }
+  if (!ids.includes(island)) {
+    output.error(`no island is called "${island}". Islands: ${ids.join(', ')}`);
+    return 1;
+  }
+  stormRequests.request(island, now());
+  output.out(`A storm is on its way to ${island}. The running server starts it within a few seconds, unless a storm is already under way there or anywhere.`);
+  return 0;
+}
 
 function listLines(profiles: ProfileStore): string[] {
   const rows = profiles.list();
@@ -53,8 +79,10 @@ function tradeLimit(rest: readonly string[]): number | null {
 }
 
 /** Runs one admin command and returns the process exit code. */
-export async function runAdmin(args: readonly string[], { profiles, trades }: AdminStores, output: Output): Promise<number> {
+export async function runAdmin(args: readonly string[], stores: AdminStores, output: Output): Promise<number> {
+  const { profiles, trades } = stores;
   const [command, ...rest] = args;
+  if (command === 'storm') return askStorm(stores, rest, output);
   if (command === 'list' && rest.length === 0) {
     for (const line of listLines(profiles)) output.out(line);
     return 0;

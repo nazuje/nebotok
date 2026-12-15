@@ -144,6 +144,7 @@ scripts/admin.sh trades 50                 # the newest 50 trades (default 20, a
 scripts/admin.sh reset-pin "Name Here"     # a new random PIN, printed once; signs the profile out
 scripts/admin.sh remove-pin "Name Here"    # no PIN any more
 scripts/admin.sh delete "Name Here"        # the profile and its progress, for good
+scripts/admin.sh storm vetrnica            # a storm over that island (its id in content/world.json) within a few seconds
 ```
 
 Names match in any capitals. The server keeps the newest 500 trades; a deleted profile's trades stay,
@@ -156,6 +157,15 @@ child's next join: a game already open keeps playing until it reconnects. On a d
 Five wrong PINs in a row lock a profile for a minute, and each lock after that twice as long, up to
 an hour, until the right PIN. It unlocks by itself, and `reset-pin` unlocks it at once. A reset or a
 delete closes that player's open game within 30 seconds.
+
+## A storm on demand
+
+`scripts/admin.sh storm <island>` (an island id from `content/world.json`, such as `vetrnica`)
+starts a storm event over that island within a few seconds, for everyone, whether or not anyone
+there has heard the storm hint, unless a storm is already under way anywhere. As after any storm,
+the wait for the next one by itself starts over. Try it with a child on that island: with nobody there it just
+drifts away after three minutes. A request the server has not picked up within ten minutes (it was
+down) is dropped.
 
 ## Backups
 

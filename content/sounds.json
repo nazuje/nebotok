@@ -357,6 +357,53 @@
       ]
     },
     {
+      "id": "world.storm.arrive",
+      "volume": 38,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 100, "envelope": { "attackMs": 200, "releaseMs": 450 }, "ms": 850, "filterHz": 420 },
+        { "kind": "tone", "startMs": 0, "volume": 55, "envelope": { "attackMs": 150, "releaseMs": 450 }, "wave": "sine", "steps": [{ "hz": 98, "ms": 120 }, { "hz": 73, "ms": 730 }], "glide": true }
+      ]
+    },
+    {
+      "id": "world.storm.far",
+      "volume": 26,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 100, "envelope": { "attackMs": 250, "releaseMs": 400 }, "ms": 750, "filterHz": 240 }
+      ]
+    },
+    {
+      "id": "world.storm.pop",
+      "volume": 40,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 2, "releaseMs": 70 }, "wave": "sine", "steps": [{ "hz": 520, "ms": 20 }, { "hz": 980, "ms": 70 }], "glide": true },
+        { "kind": "noise", "startMs": 0, "volume": 45, "envelope": { "attackMs": 1, "releaseMs": 50 }, "ms": 60, "filterHz": 3200 }
+      ]
+    },
+    {
+      "id": "world.storm.gust",
+      "volume": 46,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 90, "envelope": { "attackMs": 40, "releaseMs": 240 }, "ms": 320, "filterHz": 1500 },
+        { "kind": "tone", "startMs": 0, "volume": 70, "envelope": { "attackMs": 5, "releaseMs": 160 }, "wave": "triangle", "steps": [{ "hz": 392, "ms": 40 }, { "hz": 784, "ms": 180 }], "glide": true }
+      ]
+    },
+    {
+      "id": "world.storm.calmed",
+      "volume": 50,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 5, "releaseMs": 300 }, "wave": "triangle", "steps": [{ "hz": 523, "ms": 110 }, { "hz": 659, "ms": 110 }, { "hz": 784, "ms": 110 }, { "hz": 1047, "ms": 420 }], "glide": false },
+        { "kind": "tone", "startMs": 0, "volume": 55, "envelope": { "attackMs": 60, "releaseMs": 400 }, "wave": "sine", "steps": [{ "hz": 262, "ms": 750 }], "glide": false }
+      ]
+    },
+    {
+      "id": "world.storm.drifted",
+      "volume": 30,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 90, "envelope": { "attackMs": 100, "releaseMs": 600 }, "ms": 900, "filterHz": 300 },
+        { "kind": "tone", "startMs": 0, "volume": 50, "envelope": { "attackMs": 60, "releaseMs": 500 }, "wave": "sine", "steps": [{ "hz": 196, "ms": 100 }, { "hz": 131, "ms": 800 }], "glide": true }
+      ]
+    },
+    {
       "id": "world.job-done",
       "volume": 50,
       "layers": [

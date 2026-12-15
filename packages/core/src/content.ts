@@ -349,6 +349,17 @@ export const REQUIRED_STRING_IDS = [
   'together.phrases',
   'together.wait',
   'together.close',
+  'stormEvent.here',
+  'stormEvent.calm',
+  'stormEvent.meter',
+  'stormEvent.gust',
+  'stormEvent.needTwo',
+  'stormEvent.elsewhere',
+  'stormEvent.way',
+  'stormEvent.hide',
+  'stormEvent.calmed',
+  'stormEvent.drifted',
+  'stormEvent.thanks',
 ] as const;
 export type StringId = (typeof REQUIRED_STRING_IDS)[number];
 

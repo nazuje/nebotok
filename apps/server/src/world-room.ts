@@ -34,6 +34,7 @@ import {
   SkillFinishMessage,
   StarterChooseMessage,
   StorageSwapMessage,
+  StormPopMessage,
   TalkEndMessage,
   TalkNextMessage,
   TalkStartMessage,
@@ -92,6 +93,7 @@ import {
   setTurtle,
   shrineAt,
   stepWalker,
+  stormReward,
   swapStorage,
   talkNodeMessage,
   trainerMind,
@@ -133,6 +135,8 @@ import {
   type Side,
   type SettingsMessage,
   type StorageMessage,
+  type StormEndedMessage,
+  type StormRewardMessage,
   type StoryMessage,
   type TalkEnded,
   type TalkStep,
@@ -166,6 +170,8 @@ import { sessionKey, type ProfileStore } from './profiles.ts';
 import type { ProgressStore } from './progress.ts';
 import { boardOpen, jobsJoined } from './jobs.ts';
 import { createRateLimiter } from './rate-limit.ts';
+import type { StormRequestStore } from './storm-requests.ts';
+import { STORM_REQUEST_CHECK_MS, createStormDesk, type StormEnded, type StormSeat } from './storms.ts';
 import type { TradeStore } from './trade-store.ts';
 import { backToPick, createTradeAsks, openTrade, otherSide, readyRefusal, sideOf, tradeRefusal, tradeState, type OpenTrade, type TradeAsk } from './trades.ts';
 import { cookStart, endAttempt, gatherStart, skillCancel, skillFinish, skillSeats, skillsJoined, tickSkills, type AttemptEnd, type SkillRoom, type SkillSeat } from './skills.ts';
@@ -223,6 +229,8 @@ export type WorldServices = {
   readonly progress: ProgressStore;
   /** Where a swap writes both players' saves and its row, in one transaction. */
   readonly trades: TradeStore;
+  /** Storms admin.ts asked for. */
+  readonly stormRequests: StormRequestStore;
   readonly now: () => number;
   /** A fresh 32-bit seed from the server's randomness, for the encounter RNG and each battle. */
   readonly seed?: () => number;
@@ -336,7 +344,7 @@ function arrivedAt(before: Walker, after: Walker): Point | null {
  * The one shared family world, wired to its services. Colyseus builds rooms itself, so the
  * services ride on the class.
  */
-export function worldRoom({ log, world, profiles, progress, trades, now, seed = cryptoSeed, fights, arenaBattles }: WorldServices) {
+export function worldRoom({ log, world, profiles, progress, trades, stormRequests, now, seed = cryptoSeed, fights, arenaBattles }: WorldServices) {
   const { stepMs } = world;
   const startMap = world.map;
   // Without arena fights no trainer is in the story, so no `canFight` holds and no talk offers one.
@@ -379,6 +387,22 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
     private tradeCount = 0;
     /** One bubble a player every `BUBBLE_GAP_MS`; more are dropped. */
     private readonly bubbleLimit = createRateLimiter({ limit: 1, windowMs: BUBBLE_GAP_MS, maxKeys: MAX_PLAYERS * 2 });
+    /** Brings storms and plays them. Its RNG is made on first use, like attemptRng. */
+    private stormRng: Rng | null = null;
+    private readonly stormDesk = createStormDesk({
+      storms: world.storms,
+      islands: world.islands,
+      maps: world.maps,
+      rng: () => (this.stormRng ??= createRng(seed())),
+      shown: this.state.storm,
+      started: (storm, couriers, asked) => log.info('storm started', { roomId: this.roomId, island: storm.island, couriers, target: storm.target, asked }),
+    });
+    /**
+     * The island of the storm each profile helped push back and has not had its reward for yet,
+     * because they were in a fight or a trade, or had left. Given as soon as they are free in this room.
+     * `at` is when the storm ended: a profile made after it only has the id of a deleted helper.
+     */
+    private readonly stormRewardsOwed = new Map<number, { readonly island: string; readonly at: number }>();
 
     override messages = {
       [CLIENT_MESSAGES.ping]: validate(z.strictObject({ sentAt: z.number().finite() }), (client: Client, { sentAt }) => {
@@ -421,6 +445,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       [CLIENT_MESSAGES.tradeConfirm]: validate(TradeConfirmMessage, (client: Client) => this.tradeConfirm(client)),
       [CLIENT_MESSAGES.say]: validate(SayMessage, (client: Client, { id }) => this.say(client, id)),
       [CLIENT_MESSAGES.glideStart]: validate(GlideStartMessage, (client: Client, { to }) => this.glideStart(client, to)),
+      [CLIENT_MESSAGES.stormPop]: validate(StormPopMessage, (client: Client, { wisp }) => this.stormPop(client, wisp)),
     };
 
     static override async onAuth(token: string, options: unknown): Promise<SeatAuth> {
@@ -434,6 +459,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       this.setFixedTimestep((context) => this.tick(Math.round(context.dtMs)), TICK_RATE);
       this.clock.setInterval(() => this.checkSeats(), SAVE_EVERY_MS);
       this.clock.setInterval(() => this.checkBattles(), BATTLE_CHECK_MS);
+      this.clock.setInterval(() => this.checkStormRequests(), STORM_REQUEST_CHECK_MS);
       this.stopListening = profiles.onSignedOut((playerId) => this.signOut(playerId));
       log.info('room created', { room: this.roomName, roomId: this.roomId });
     }
@@ -744,6 +770,7 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       });
       this.checkAsks(at);
       this.checkTrades(at);
+      this.tickStorm(at);
     }
 
     /** A step ended on `tile`: rest at a shrine in reach, reach the marks in reach, then maybe meet a wild creature in tall grass. */
@@ -2015,6 +2042,63 @@ export function worldRoom({ log, world, profiles, progress, trades, now, seed = 
       if (change.storyChanged) client?.send(SERVER_MESSAGES.story, seat.progress.story satisfies StoryMessage);
       sendAll(client, extras.last);
       return true;
+    }
+
+    /** Every seat as storms see it, in profile id order. A seat being taken over or closed is left out. */
+    private stormSeats(): StormSeat[] {
+      const seats: StormSeat[] = [];
+      for (const seat of this.seats.values()) if (!seat.replaced && !seat.closing) seats.push(this.stormSeat(seat));
+      return seats.toSorted((a, b) => a.id - b.id);
+    }
+
+    private stormSeat(seat: Seat): StormSeat {
+      const { x, y } = seat.walker;
+      return { id: seat.playerId, x, y, map: seat.map.id, flags: seat.progress.story.flags, connected: seat.reconnection === null, free: !fighting(seat) && seat.glide === null };
+    }
+
+    /** `storm.pop`: the player pops the wisp beside them; the state shows it on the next tick. */
+    private stormPop(client: Client, wisp: number) {
+      const seat = this.requestingSeat(client);
+      if (!seat) return;
+      const popped = this.stormDesk.pop(this.stormSeat(seat), wisp, this.stormSeats());
+      if (typeof popped === 'string') this.refuse(client, CLIENT_MESSAGES.stormPop, popped);
+    }
+
+    /** Runs every STORM_REQUEST_CHECK_MS: starts a storm admin.ts asked for. */
+    checkStormRequests() {
+      const island = stormRequests.take(now());
+      if (island === null) return;
+      const answer = this.stormDesk.request(island, now(), this.stormSeats());
+      log.info('storm requested', { roomId: this.roomId, island, answer });
+    }
+
+    private tickStorm(at: number) {
+      const ended = this.stormDesk.tick(at, this.stormSeats());
+      if (ended) this.stormEnded(ended);
+      if (this.stormRewardsOwed.size > 0) this.forEachSeat('stormRewards', (sessionId, seat) => this.giveStormReward(sessionId, seat));
+    }
+
+    /** Tells everyone how the storm ended, and owes each helper of a calmed one their reward. */
+    private stormEnded({ storm, end }: StormEnded) {
+      for (const [sessionId, seat] of this.seats) {
+        const message: StormEndedMessage = { island: storm.island, end, helped: storm.helpers.includes(seat.playerId) };
+        this.clients.get(sessionId)?.send(SERVER_MESSAGES.stormEnded, message);
+      }
+      if (end === 'calmed') for (const helper of storm.helpers) this.stormRewardsOwed.set(helper, { island: storm.island, at: now() });
+      log.info('storm ended', { roomId: this.roomId, island: storm.island, end, helpers: storm.helpers.length, calm: storm.calm, target: storm.target });
+    }
+
+    /** Gives the seat the storm reward it is owed, once it is not in a fight or a trade, whose ends would overwrite it. */
+    private giveStormReward(sessionId: string, seat: Seat) {
+      const owed = this.stormRewardsOwed.get(seat.playerId);
+      if (owed === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade) return;
+      this.stormRewardsOwed.delete(seat.playerId);
+      if ((profiles.get(seat.playerId)?.createdAt ?? Infinity) > owed.at) return;
+      const { island } = owed;
+      const { progress: next, reward } = stormReward(seat.progress, world.storms, story);
+      const message: StormRewardMessage = { ...reward, island };
+      this.applyStory(sessionId, seat, { progress: next, changes: [] }, { ...NO_EXTRAS, last: [{ type: SERVER_MESSAGES.stormReward, message }] });
+      log.info('storm reward given', { roomId: this.roomId, playerId: seat.playerId, island, items: reward.items.length, creatures: reward.creatures.length });
     }
 
     /** The messages a talk step's finished jobs send around its story change. */

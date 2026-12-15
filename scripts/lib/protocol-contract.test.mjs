@@ -45,6 +45,7 @@ const CLIENT_SCHEMAS = {
   TradeConfirmMessage: core.TradeConfirmMessage,
   SayMessage: core.SayMessage,
   GlideStartMessage: core.GlideStartMessage,
+  StormPopMessage: core.StormPopMessage,
 };
 
 // Who may ask whom for a duel, and how long an ask and a decline last: a client that offers asks
@@ -102,6 +103,8 @@ const contract = {
   together: TOGETHER_RULES,
   // How long a glide keeps a player busy and hidden: a client that shows them landing sooner is wrong.
   glideMs: core.GLIDE_MS,
+  // How close a courier must stand to pop a wisp: a client that offers pops from farther is refused.
+  storms: { STORM_REACH: core.STORM_REACH, STORM_ENDS: core.STORM_ENDS },
   // The fields of `welcome`, which the page reads before anything else.
   welcome: Object.keys(core.welcome({ name: 'sky' }, 1)).toSorted(),
   server: { STARTER_NEEDS_TALK, SKILLS_NEED_STARTER },

@@ -14,7 +14,7 @@ export const WORLD_SCENE = 'world';
 const SKY = '#8fd3ff';
 /** How much of the gap to its courier the camera closes each frame. */
 const FOLLOW_LERP = 0.15;
-const PLAYER_DEPTH = 100;
+export const PLAYER_DEPTH = 100;
 const MARKER_DEPTH = PLAYER_DEPTH - 1;
 const MARKER_COLOUR = 0xffffff;
 const REFUSED_COLOUR = 0xd64545;
