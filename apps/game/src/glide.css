@@ -394,19 +394,20 @@
 .glide-landing {
   position: fixed;
   z-index: 3;
-  left: 50%;
+  inset-inline: 0;
   top: calc(var(--top) + 64px);
   display: flex;
   align-items: center;
   gap: 12px;
+  width: max-content;
   max-width: calc(100vw - 32px);
+  margin-inline: auto;
   padding: 10px 20px;
   border: 3px solid var(--ink);
   border-radius: 20px;
   background: white;
   box-shadow: var(--shadow);
   pointer-events: none;
-  transform: translateX(-50%);
   animation: landing-fade var(--landing-ms) ease-out forwards;
 }
 
@@ -418,7 +419,7 @@
   margin: 0;
   font-size: 1.4rem;
   font-weight: 800;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -459,22 +460,22 @@
 @keyframes landing-pop {
   0% {
     opacity: 0;
-    transform: translate(-50%, -16px) scale(0.8);
+    transform: translateY(-16px) scale(0.8);
   }
 
   10% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1.06);
+    transform: translateY(0) scale(1.06);
   }
 
   16%,
   85% {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: none;
   }
 
   100% {
     opacity: 0;
-    transform: translate(-50%, 0) scale(1);
+    transform: none;
   }
 }

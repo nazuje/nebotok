@@ -1,14 +1,20 @@
-// Level 4 glide check: gliding between islands in the real client (apps/game/src/glides.ts) against
-// the real server, in headless, muted Chromium or WebKit. The server runs in this process, from the
-// built game. Two players, a phone and a tablet in the two languages (crossed between the browsers),
-// stand on the post island from prepared saves: the phone beside the glide spot, with the story flag
-// that opens the first island it reaches, the tablet a few tiles off. The phone taps the glide spot
-// and sees the glide card with a picture button for each island it reaches, only that one open, taps
-// it, sees the gliding card, and lands on its landing, where the map drawn is that island and the
-// tablet's courier is gone. The tablet sees the phone's courier vanish
-// as it takes off and stay gone. Then the phone glides back, lands beside the glide spot it left, and
-// the tablet sees it again. Each step checks the test hook and the server's saves. Fails on any
-// console error, failed or outside request, small touch target or sideways scrolling.
+// Level 4 glide check: the sky chart, the glide and the landing in the real client
+// (apps/game/src/glides.ts, sky-chart.ts, glide-flight.ts) against the real server, in headless,
+// muted Chromium or WebKit. The server runs in this process, from the built game. Two players, a
+// phone and a tablet in the two languages (crossed between the browsers), stand on the post island
+// from prepared saves, both with the story flag that opens the first island its glide spot reaches:
+// the phone beside the glide spot, the tablet a few tiles off. The phone taps the glide spot and
+// sees the sky chart: every island with its picture and name, its own marked "you are here", that
+// one island open and the others locked. A locked island tapped refuses, with its picture, a lock
+// and the hint of where it opens, and the check stays off. The phone picks the open island and
+// glides: the flight shows the island ahead and where to, then lands on its landing, where the
+// island's picture and name show over the world, the map drawn is that island and the tablet's
+// courier is gone. The tablet sees the phone's courier vanish as it takes off and stay gone. There,
+// the compass points to the glide spot home with the post island's picture. The phone glides back
+// with reduced motion, a still flight, and lands beside the glide spot it left, where the tablet sees
+// it again. Last the tablet walks up to the glide spot by tapping it and glides away too. Each step
+// checks the test hook and the server's saves. Fails on any console error, failed or outside
+// request, small touch target or sideways scrolling.
 //   node scripts/glide-check.mjs --browser chromium|webkit [--out <dir>]
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,9 +84,17 @@ const [outward] = glidesTo(home, away.id);
 const [homeward] = glidesTo(awayMap, homeIsland.id);
 if (!homeward) throw new Error(`glide-check: no glide spot on ${away.map} reaches ${homeIsland.id}`);
 const free = (map, tile) => isWalkable(map, tile) && encounterZoneAt(map, tile) === null && shrineAt(map, tile) === null;
-/** The flyer has the story flag that opens the island it glides to, and no other. */
-const flyerFlags = away.unlockFlag === null ? [] : [away.unlockFlag];
-const cardIslands = home.glides[outward].reaches.map((id) => ({ id, open: islandOpen(world.islands.find((island) => island.id === id), flyerFlags) }));
+/** Both players have the story flag that opens the island they glide to, and no other. */
+const flags = away.unlockFlag === null ? [] : [away.unlockFlag];
+/** How the sky chart opened by `glide` on `map` shows each island, as apps/game/src/sky-chart.ts works it out. */
+const chartFrom = (map, glide) =>
+  world.islands.map((island) => ({
+    id: island.id,
+    state: island.map === map.id ? 'here' : !islandOpen(island, flags) ? 'locked' : map.glides[glide].reaches.includes(island.id) ? 'open' : 'far',
+  }));
+/** A locked island the glide spot reaches, which refuses when tapped. */
+const locked = world.islands.find((island) => home.glides[outward].reaches.includes(island.id) && !islandOpen(island, flags));
+if (!locked) throw new Error(`glide-check: the glide spot ${outward} reaches no island locked without ${away.unlockFlag}`);
 const besideGlide = DIRECTIONS.map((direction) => stepFrom(home.glides[outward], direction)).find((tile) => free(home, tile));
 const spawn = home.spawns[PLAYER_SPAWN];
 /** The tablet stands two or three tiles from the flyer, so both couriers are on its screen. */
@@ -102,7 +116,6 @@ async function preparePlayer(spec) {
   if (!made.ok) throw new Error(`glide-check: making ${name}: ${made.error}`);
   const at = spec.role === 'flyer' ? besideGlide : stayerTile;
   const position = { map: home.id, x: at.x, y: at.y, facing: 'down' };
-  const flags = spec.role === 'flyer' ? flyerFlags : [];
   const progress = { ...emptyProgress(), team: [newCreature('glowbun', 5, world.battle)], story: { ...emptyProgress().story, flags } };
   services.progress.save(made.value.id, createSave({ settings: defaultSettings(), name, language: spec.language, createdAt: new Date().toISOString(), position, ...progress }));
   return { id: made.value.id, name, tile: at };
@@ -152,41 +165,81 @@ async function openPlayer(browser, spec, problems, screenshots) {
 
 const say = (id, language) => STRINGS[id][language];
 
-/** Taps the glide spot `glide` on the map the flyer stands on: its card opens with the islands it reaches. */
-async function openGlide(flyer, map, glide, expect) {
-  const [spot] = await tilesToScreen(flyer.page, [map.glides[glide]]);
-  if (!tappable(flyer.page, spot)) throw new Error(`${flyer.label}: the glide spot ${glide} at ${JSON.stringify(spot)} is under the interface, not tappable`);
-  await flyer.page.touchscreen.tap(spot.x, spot.y);
-  const state = await until(flyer.page, (s) => s.glide?.kind === 'pick' && s.screen === 'glide', `${flyer.label}: the glide card of ${glide}`, 10_000);
-  await flyer.page.locator('#glide .glide-island').first().waitFor({ timeout: 5_000 });
-  expect(state.glide.from === glide, `${flyer.label}: the glide card is for ${state.glide.from}, not ${glide}`);
+/** Taps the glide spot `glide` on the map `player` stands on, walking up to it when it is not beside it: the sky chart opens, every island on it as it should show. */
+async function openChart(player, map, glide, expect) {
+  const [spot] = await tilesToScreen(player.page, [map.glides[glide]]);
+  if (!tappable(player.page, spot)) throw new Error(`${player.label}: the glide spot ${glide} at ${JSON.stringify(spot)} is under the interface, not tappable`);
+  await player.page.touchscreen.tap(spot.x, spot.y);
+  const state = await until(player.page, (s) => s.glide?.kind === 'chart' && s.screen === 'glide', `${player.label}: the sky chart of ${glide}`, 10_000);
+  await player.page.locator('#glide .chart-island').first().waitFor({ timeout: 5_000 });
+  expect(state.glide.from === glide, `${player.label}: the sky chart is for ${state.glide.from}, not ${glide}`);
+  expect(JSON.stringify(state.glide.islands) === JSON.stringify(chartFrom(map, glide)), `${player.label}: the sky chart shows ${JSON.stringify(state.glide.islands)}`);
+  const shown = await player.page.locator('#glide .chart-island').evaluateAll((buttons) =>
+    Object.fromEntries(buttons.map((button) => [button.dataset.island, { pictures: [...button.querySelectorAll('[data-picture]')].map((each) => each.dataset.picture), words: button.textContent }])),
+  );
+  for (const island of world.islands) {
+    expect(shown[island.id]?.pictures.includes(`pictures/${island.picture}`), `${player.label}: the chart shows no picture ${island.picture} for ${island.id}`);
+    expect(shown[island.id]?.words.includes(island.name[player.spec.language]), `${player.label}: the chart does not name ${island.id}`);
+  }
+  const here = world.islands.find((island) => island.map === map.id);
+  expect((await player.page.locator(`#glide .chart-island[data-island="${here.id}"] .chart-here`).count()) === 1, `${player.label}: the chart marks no "you are here" on ${here.id}`);
+  expect(await player.page.locator('#glide .chart-go').isDisabled(), `${player.label}: the chart's check is on before an island is picked`);
   return state;
 }
 
-/** The flyer taps the island `island` on the open glide card, glides, and lands on `map` at `landing`; `watcher`, if given, sees the courier vanish as it takes off. */
-async function glideTo(flyer, island, map, landing, expect, { shoot, watcher = null }) {
-  const button = flyer.page.locator(`#glide .glide-island[data-island="${island.id}"]`);
-  // The card is drawn on the frame after the test hook shows it.
-  await button.waitFor({ timeout: 5_000 }).catch(() => {});
-  expect((await button.count()) === 1 && !(await button.isDisabled()), `${flyer.label}: the glide card has no open button for ${island.id}`);
-  expect((await button.locator(`[data-picture="pictures/${island.picture}"]`).count()) === 1, `${flyer.label}: the ${island.id} button shows no picture ${island.picture}`);
-  expect((await button.getAttribute('aria-label'))?.includes(island.name[flyer.spec.language]) || (await button.textContent())?.includes(island.name[flyer.spec.language]), `${flyer.label}: the ${island.id} button does not name it`);
-  await button.tap();
+/** `player` taps the locked island on the open chart: it refuses with its picture, a lock and the hint of where it opens, and the check stays off. */
+async function refuseLocked(player, expect) {
+  await player.tap(`#glide .chart-island[data-island="${locked.id}"]`);
+  await until(player.page, (s) => s.glide?.kind === 'chart' && s.glide.refused === locked.id, `${player.label}: ${locked.id} refusing`, 5_000);
+  const note = player.page.locator('#glide .chart-note');
+  await note.locator(`[data-picture="pictures/${locked.picture}"]`).waitFor({ timeout: 5_000 });
+  expect((await player.page.locator(`#glide .chart-island[data-island="${locked.id}"] [data-picture="pictures/lock"]`).count()) === 1, `${player.label}: ${locked.id} on the chart shows no lock`);
+  expect((await note.locator('[data-picture="pictures/lock"]').count()) === 1, `${player.label}: the note on ${locked.id} shows no lock`);
+  const hint = locked.hint?.[player.spec.language] ?? say('glide.locked', player.spec.language);
+  expect((await note.locator('.chart-note-words').textContent()) === hint, `${player.label}: the note on ${locked.id} does not say its hint "${hint}"`);
+  expect((await note.locator('.chart-speaker').count()) === 1, `${player.label}: the hint of ${locked.id} has no speaker button to read it aloud`);
+  expect(await player.page.locator('#glide .chart-go').isDisabled(), `${player.label}: the check is on for the locked ${locked.id}`);
+}
+
+/** `player` picks the island `island` on the open chart and taps the check: the flight shows it ahead. Returns the flight as the test hook saw it mid-glide. */
+async function takeOff(player, island, expect, { shoot = '', watcher = null } = {}) {
+  await player.tap(`#glide .chart-island[data-island="${island.id}"]`);
+  await until(player.page, (s) => s.glide?.kind === 'chart' && s.glide.selected === island.id, `${player.label}: ${island.id} picked`, 5_000);
+  const go = player.page.locator('#glide .chart-go');
+  await go.and(player.page.locator(':enabled')).waitFor({ timeout: 5_000 });
+  expect((await player.page.locator('#glide .chart-note-words').textContent()) === island.name[player.spec.language], `${player.label}: the note does not name ${island.id}`);
+  expect((await go.locator('[data-picture="pictures/check"]').count()) === 1, `${player.label}: the check shows no tick`);
+  await go.tap();
   // Mid-glide the courier is on no map, so the test hook is not `ready`.
-  const flying = await until(flyer.page, (s) => s.glide?.kind === 'gliding', `${flyer.label}: the gliding card`, 5_000, { ready: false });
-  expect((await flyer.page.locator('#glide .duel-line').textContent())?.includes(say('glide.gliding', flyer.spec.language)), `${flyer.label}: the gliding card does not say glide.gliding`);
-  expect(flying.players.length === 0, `${flyer.label}: ${flying.players.length} couriers shown while gliding`);
-  if (watcher) {
-    await until(watcher.page, (s) => !s.players.some((each) => each.name === flyer.name), `${watcher.label}: ${flyer.name} gone while gliding`, 2_000);
-    if (shoot) await watcher.shot(`2-other-gliding`);
-  }
+  const flying = await until(player.page, (s) => s.glide?.kind === 'flight' && s.glide.to === island.id && s.players.length === 0, `${player.label}: the flight to ${island.id}`, 5_000, { ready: false });
+  expect((await player.page.locator('#glide .flight-line').textContent())?.includes(island.name[player.spec.language]), `${player.label}: the flight does not say where to`);
+  expect((await player.page.locator(`#glide .flight-goal [data-picture="pictures/${island.picture}"]`).count()) === 1, `${player.label}: the flight shows no ${island.picture} ahead`);
+  expect((await player.page.locator('#glide .flight-courier').count()) === 1, `${player.label}: the flight shows no courier under the glider`);
+  if (watcher) await until(watcher.page, (s) => !s.players.some((each) => each.name === player.name), `${watcher.label}: ${player.name} gone while gliding`, 2_000);
   if (shoot) {
-    await flyer.fits('the gliding card');
-    await flyer.shot(`2-gliding-to-${island.id}`);
+    // The flight fades in over a quarter of a second, and the server says it is under way sooner.
+    await player.page.waitForFunction(() => getComputedStyle(document.querySelector('#glide')).opacity === '1', null, { timeout: 5_000 });
+    await player.fits('the flight');
+    await player.shot(shoot);
   }
-  const landed = await until(flyer.page, (s) => s.glide === null && s.screen === 'world' && s.map === map.id && s.players.some((each) => each.self), `${flyer.label}: the landing on ${map.id}`, 15_000);
+  return flying;
+}
+
+/** `player`, gliding to `island`, lands on its map by `landing`: the island's picture and name show over the world for a moment. */
+async function land(player, island, landing, expect, shoot = '') {
+  const map = world.maps.get(island.map);
+  const landed = await until(player.page, (s) => s.glide?.kind === 'landing' && s.glide.island === island.id && s.screen === 'world' && s.map === map.id && s.players.some((each) => each.self), `${player.label}: the landing on ${map.id}`, 15_000);
+  const card = player.page.locator('#glide-landing');
+  expect((await card.locator(`[data-picture="pictures/${island.picture}"]`).count()) === 1, `${player.label}: the landing shows no ${island.picture}`);
+  expect((await card.locator('.landing-name').textContent()) === island.name[player.spec.language], `${player.label}: the landing does not name ${island.id}`);
+  if (shoot) {
+    // The flight fades away a moment after landing, and the island's card stays a while longer.
+    await player.page.locator('#glide').waitFor({ state: 'hidden', timeout: 5_000 });
+    await player.shot(shoot);
+  }
   const me = landed.players.find((each) => each.self);
-  expect(Math.abs(me.x - landing.x) + Math.abs(me.y - landing.y) <= 2, `${flyer.label}: landed at ${me.x},${me.y}, not by the landing ${landing.x},${landing.y}`);
+  expect(Math.abs(me.x - landing.x) + Math.abs(me.y - landing.y) <= 2, `${player.label}: landed at ${me.x},${me.y}, not by the landing ${landing.x},${landing.y}`);
+  await until(player.page, (s) => s.glide === null, `${player.label}: the landing card gone`, 5_000);
   return landed;
 }
 
@@ -205,21 +258,26 @@ async function checkGlide(browser) {
     await until(stayer.page, (s) => sees(s) && s.tags.some((tag) => tag.name === flyer.name), `${stayer.label}: ${flyer.name} on the post island`);
     await stayer.shot('0-both-on-home');
 
-    // The glide card: a picture button for each island the spot reaches, and a close button.
-    const card = await openGlide(flyer, home, outward, expect);
-    expect(JSON.stringify(card.glide.islands) === JSON.stringify(cardIslands), `${flyer.label}: the glide card offers ${JSON.stringify(card.glide.islands)}`);
-    expect((await flyer.page.locator('#glide .duel-title').textContent()) === say('glide.title', flyer.spec.language), `${flyer.label}: the glide card is not titled glide.title`);
-    expect((await flyer.page.locator('#glide .glide-close [data-picture="pictures/cross"]').count()) === 1, `${flyer.label}: the glide card has no close button with its cross`);
-    await flyer.fits('the glide card');
-    await flyer.shot('1-glide-card');
+    // The sky chart: every island with its picture and name, a locked one refusing with its hint, and a close button.
+    await openChart(flyer, home, outward, expect);
+    expect((await flyer.page.locator('#glide .chart-title').textContent()) === say('glide.title', flyer.spec.language), `${flyer.label}: the sky chart is not titled glide.title`);
+    expect((await flyer.page.locator('#glide .chart-close [data-picture="pictures/cross"]').count()) === 1, `${flyer.label}: the sky chart has no close button with its cross`);
+    await flyer.fits('the sky chart');
+    await flyer.shot('1-sky-chart');
+    await refuseLocked(flyer, expect);
+    await flyer.shot(`1-locked-${locked.id}`);
+    notes.push(`the sky chart showed every island, and ${locked.id} refused with its picture, a lock and its hint`);
     // Close, then open again: closing sends nothing.
-    await flyer.tap('#glide .glide-close');
-    await until(flyer.page, (s) => s.glide === null && s.screen === 'world', `${flyer.label}: the glide card closed`, 5_000);
+    await flyer.tap('#glide .chart-close');
+    await until(flyer.page, (s) => s.glide === null && s.screen === 'world', `${flyer.label}: the sky chart closed`, 5_000);
     await flyer.page.locator('#glide').waitFor({ state: 'hidden', timeout: 5_000 });
-    await openGlide(flyer, home, outward, expect);
+    await openChart(flyer, home, outward, expect);
 
     // Off to the other island: the tablet sees the courier vanish, and it stays gone.
-    const there = await glideTo(flyer, away, awayMap, awayMap.landings[outward] ?? awayMap.spawns[PLAYER_SPAWN], expect, { shoot: true, watcher: stayer });
+    const flight = await takeOff(flyer, away, expect, { shoot: `2-gliding-to-${away.id}`, watcher: stayer });
+    expect(!flight.glide.reducedMotion, `${flyer.label}: the flight is the reduced-motion still without asking for it`);
+    await stayer.shot('2-other-gliding');
+    const there = await land(flyer, away, awayMap.landings[outward] ?? awayMap.spawns[PLAYER_SPAWN], expect, `3-landing-on-${away.id}`);
     expect(!sees(await readState(stayer.page)), `${stayer.label}: still sees ${flyer.name} after it landed on ${away.id}`);
     expect(there.players.length === 1, `${flyer.label}: sees ${there.players.length - 1} other couriers on ${away.id}`);
     await stayer.shot('3-other-gone');
@@ -227,19 +285,37 @@ async function checkGlide(browser) {
     await flyer.shot(`4-on-${away.id}`);
     const saved = services.progress.load(flyer.id)?.data.position;
     expect(saved?.map === away.map, `${flyer.label}: saved on ${saved?.map}, not ${away.map}`);
-    notes.push(`glided to ${away.id} and was saved there; the other courier vanished from the tablet`);
+    notes.push(`glided to ${away.id}, saw its name and picture on landing and was saved there; the other courier vanished from the tablet`);
 
-    // And back: the tablet sees the courier again beside the glide spot it left.
-    await openGlide(flyer, awayMap, homeward, expect);
-    await flyer.shot(`5-glide-card-on-${away.id}`);
-    await glideTo(flyer, homeIsland, home, home.landings[homeward] ?? spawn, expect, { shoot: false });
+    // The compass on another island than the goal's points to a glide spot there, with the goal island's picture.
+    const pointing = await until(flyer.page, (s) => s.compassIsland !== null, `${flyer.label}: the compass pointing off ${away.id}`, 5_000);
+    const goalIsland = world.islands.find((island) => island.id === pointing.compassIsland);
+    expect(glidesTo(awayMap, goalIsland.id).some((glide) => awayMap.glides[glide].x === pointing.compass.x && awayMap.glides[glide].y === pointing.compass.y), `${flyer.label}: the compass shows ${JSON.stringify(pointing.compass)}, not a glide spot to ${goalIsland.id}`);
+    expect((await flyer.page.locator(`.compass-button .compass-island [data-picture="pictures/${goalIsland.picture}"]`).count()) === 1, `${flyer.label}: the compass shows no picture of ${goalIsland.id}`);
+    notes.push(`on ${away.id} the compass pointed to a glide spot to ${goalIsland.id}, with its picture`);
+
+    // And back, with reduced motion: the flight is a still, and the tablet sees the courier again beside the glide spot it left.
+    await openChart(flyer, awayMap, homeward, expect);
+    await flyer.shot(`5-sky-chart-on-${away.id}`);
+    await flyer.page.emulateMedia({ reducedMotion: 'reduce' });
+    const still = await takeOff(flyer, homeIsland, expect, { shoot: '6-still-gliding-home' });
+    expect(still.glide.reducedMotion, `${flyer.label}: the flight with reduced motion is not the still`);
+    await land(flyer, homeIsland, home.landings[homeward] ?? spawn, expect);
     // Drawn with its name tag, not only in the test hook: a slow headless WebKit draws a frame later.
     await until(stayer.page, (s) => sees(s) && s.tags.some((tag) => tag.name === flyer.name), `${stayer.label}: ${flyer.name} back on the post island`, 10_000);
     // Headless WebKit can paint the courier a moment after its page has it.
     await sleep(800);
-    await stayer.shot('6-other-back');
-    await flyer.shot('6-back-home');
-    notes.push('glided back home, where the tablet saw the courier again');
+    await stayer.shot('7-other-back');
+    await flyer.shot('7-back-home');
+    notes.push('glided back home as a still with reduced motion, where the tablet saw the courier again');
+
+    // The tablet walks up to the glide spot by tapping it from a few tiles off, and glides away too.
+    await openChart(stayer, home, outward, expect);
+    await stayer.fits('the sky chart');
+    await stayer.shot('8-sky-chart');
+    await takeOff(stayer, away, expect, { shoot: `9-gliding-to-${away.id}` });
+    await land(stayer, away, awayMap.landings[outward] ?? awayMap.spawns[PLAYER_SPAWN], expect, `10-landing-on-${away.id}`);
+    notes.push(`the tablet walked up to the glide spot, opened the sky chart and glided to ${away.id}`);
   } catch (error) {
     problems.push(error.message.split('\n')[0]);
   } finally {
@@ -262,7 +338,7 @@ try {
   await gameServer.gracefullyShutdown(false);
   services.close();
   const serverProblems = lines.filter((line) => line.level === 'error').map((line) => `server error log: ${line.msg}`);
-  if (lines.filter((line) => line.msg === 'glide landed').length < 2) serverProblems.push('the server landed fewer than two glides');
+  if (lines.filter((line) => line.msg === 'glide landed').length < 3) serverProblems.push('the server landed fewer than three glides');
   results.push({ label: 'server', ok: serverProblems.length === 0, problems: serverProblems, screenshots: [] });
   writeFileSync(join(out, 'logs', `glide-check-${chosen.name}-server.log`), `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
   rmSync(dataDir, { recursive: true, force: true });
