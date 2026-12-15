@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, emptyProgress, isWalkable, newCreature, shrineAt, type CreatureInstance, type Point, type Progress, type Refused, type StormEndedMessage, type StormRewardMessage } from '@nebotok/core';
+import { PROTOCOL_VERSION, emptyProgress, findPath, isWalkable, newCreature, shrineAt, type CreatureInstance, type Point, type Progress, type Refused, type StormEndedMessage, type StormRewardMessage } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { STORM_AFTER_MS } from '../src/storms.ts';
 import type { WorldState } from '../src/world-state.ts';
@@ -63,6 +63,13 @@ async function walkOnto(who: Player, id: number) {
   await until(() => !storm(who).wisps.has(String(id)), `wisp ${id} to pop`, Date.now() + 6_000);
 }
 
+/** A plain wisp `who` can walk onto without passing over another, so walking there pops exactly one. */
+function clearPlain(who: Player): number {
+  const all = wisps(who);
+  const clear = all.find((wisp) => !wisp.gust && (findPath(post(), at(who), wisp) ?? []).every((tile) => !all.some((other) => other.id !== wisp.id && other.x === tile.x && other.y === tile.y)));
+  if (!clear) throw new Error('no plain wisp to walk onto without passing over another');
+  return clear.id;
+}
 /** Two walkable tiles around `point`, diagonals too, off shrines. */
 function around(point: Point): Point[] {
   const tiles: Point[] = [];
@@ -184,12 +191,11 @@ describe('storm events', () => {
     const leaver = await server.player('Test Leaver', spawn(), flagged());
     const stayer = await server.player('Test Stayer', spawn(), flagged());
     await askStorm(leaver);
-    const plain = wisps(leaver).find((wisp) => !wisp.gust);
-    if (!plain) throw new Error('no plain wisp');
-    await walkOnto(leaver, plain.id);
+    // One wisp each, so the storm is pushed back only once both have helped.
+    await walkOnto(leaver, clearPlain(leaver));
     await leaver.room.leave();
     await until(() => storm(stayer).target === TARGETS[0], 'the target to fall back for one');
-    await popPlain(stayer);
+    await walkOnto(stayer, clearPlain(stayer));
     await until(() => storm(stayer).phase === 'calmed', 'the rainbow');
     await stayer.box.take('storm.reward');
     expect(itemsOf(leaver, 'storm-treat')).toBe(0);
@@ -206,12 +212,11 @@ describe('storm events', () => {
     const stayer = await server.player('Test Stayer', spawn(), flagged());
     const leaver = await server.player('Test Leaver', spawn(), flagged());
     await askStorm(leaver);
-    const plain = wisps(leaver).find((wisp) => !wisp.gust);
-    if (!plain) throw new Error('no plain wisp');
-    await walkOnto(leaver, plain.id);
+    // One wisp each, so the storm is pushed back only once both have helped.
+    await walkOnto(leaver, clearPlain(leaver));
     await leaver.room.leave();
     await until(() => storm(stayer).target === TARGETS[0], 'the target to fall back for one');
-    await popPlain(stayer);
+    await walkOnto(stayer, clearPlain(stayer));
     await until(() => storm(stayer).phase === 'calmed', 'the rainbow');
     await stayer.box.take('storm.reward');
 
