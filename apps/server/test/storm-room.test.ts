@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, emptyProgress, findPath, isWalkable, newCreature, shrineAt, xpToNextLevel, type CreatureInstance, type MoveOffer, type Point, type Progress, type Refused, type StormEndedMessage, type StormRewardMessage, type TalkNode } from '@nebotok/core';
+import { PROTOCOL_VERSION, createRng, emptyProgress, findPath, isWalkable, newCreature, shrineAt, xpToNextLevel, type CreatureInstance, type MoveOffer, type Point, type Progress, type Refused, type Rng, type StormEndedMessage, type StormRewardMessage, type TalkNode } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { STORM_AFTER_MS } from '../src/storms.ts';
 import type { WorldState } from '../src/world-state.ts';
@@ -108,6 +108,10 @@ async function walkTo(who: Player, tile: Point) {
 const roomOf = (who: Player) => server.colyseus.getRoomById<WorldRoom>(who.room.roomId);
 const seatOf = (who: Player) => (roomOf(who) as unknown as { seats: Map<string, { progress: Progress }> }).seats.get(who.room.sessionId)!;
 const owedRewards = (who: Player) => (roomOf(who) as unknown as { stormRewardsOwed: Map<number, { island: string; at: number }> }).stormRewardsOwed;
+/** Gives the room of `who` a storm RNG from `seed`, so its next storm lays out its wisps the same way every run. */
+const seedStorms = (who: Player, seed: string) => {
+  (roomOf(who) as unknown as { stormRng: Rng | null }).stormRng = createRng(seed);
+};
 
 /** The first walkable tile off shrines `distance` steps from `from` (in a square ring), or a failed test. */
 function ringTile(from: Point, distance: number): Point {
@@ -203,6 +207,8 @@ describe('storm events', () => {
   it('counts a dropped courier for neither the target nor a gust', async () => {
     const first = await server.player('Test First', spawn(), flagged());
     const dropper = await server.player('Test Dropper', spawn(), flagged());
+    // A freshly seeded storm sometimes leaves no way to the gust that misses every wisp; this seed leaves one.
+    seedStorms(first, 'dropped courier');
     await askStorm(first);
     expect(storm(first).target).toBe(TARGETS[1]);
     const gust = wisps(first).find((wisp) => wisp.gust);
