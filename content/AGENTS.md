@@ -100,6 +100,18 @@ is their guide. Keep to these conventions or validation fails:
   map's island is always open). Every map is one island's, and `placeholder: true` marks a stand-in island. `avatars.json` lists the looks a profile can pick; each one's courier
   is the sprite `art/couriers/<id>.json`.
 
+## Storms
+
+`storms.json` tunes storm events (`docs/design.md`, "Storm events"; schema: core
+`storm-content.ts`): the story `unlockFlag` a courier needs before storms come to their island,
+`everyMinutes` (`min` and `max` minutes of play between storms), `lastsSeconds` before a storm
+drifts away, the `wisps` (`count` out at once, every `gustEvery`-th a gust that needs two couriers
+or 0 for none, `driftMs` between drifts, and `reach`, the most steps from a courier a new wisp
+appears), the `calm` a wisp and a gust give and the `targets` that push a storm back for 1, 2, …
+couriers (never falling; the last holds for more), and the `rewards` every helper gets (`items`
+and `xp` for each team creature). `content:validate` checks the flag is declared in `story.json`
+and the items exist. Keep one courier's target near a minute of play: about one wisp every 5 to 6
+seconds.
 ## Art
 
 `art/` holds every sprite as JSON, one character per pixel, and `art/png/` the real art that

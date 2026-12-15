@@ -17,10 +17,10 @@ export type GameServerOptions = { readonly fights?: FightBook; readonly recordFi
 
 export function createGameServer(config: Config, log: Log, services: Services, { fights = createFightBook(), recordFights = false, fakeLagMs = () => config.arenaFakeLagMs }: GameServerOptions = {}) {
   closeMatchmakeCors();
-  const { world, profiles, progress, trades, now } = services;
+  const { world, profiles, progress, trades, stormRequests, now } = services;
   return defineServer({
     rooms: {
-      world: defineRoom(worldRoom({ log, world, profiles, progress, trades, now, fights, arenaBattles: config.arenaBattles })),
+      world: defineRoom(worldRoom({ log, world, profiles, progress, trades, stormRequests, now, fights, arenaBattles: config.arenaBattles })),
       [ARENA_ROOM]: defineRoom(arenaRoom({ log, world, profiles, fights, now, record: recordFights, fakeLagMs })),
     },
     routes: matchmakeRoutes(),

@@ -22,6 +22,7 @@ import type { StoryOverlay, TestStory } from './story-link.ts';
 import type { TestTalk } from './talks.ts';
 import type { TeamTab } from './team-screen.ts';
 import type { TestStorm } from './storm-cue.ts';
+import type { TestStormEvent } from './storm-event.ts';
 import type { DrawnNpc, DrawnSpot } from './world-scene.ts';
 import type { WorldView } from './world-view.ts';
 import type { PinSetupState } from './pin-setup.ts';
@@ -119,6 +120,8 @@ export type TestSnapshot = TestStory &
   talk: TestTalk | null;
   /** The story cue playing, how many have played, and whether the storm band shows. */
   storm: TestStorm;
+  /** The storm event as this page shows it: on your island, a banner for one elsewhere, or how it ended, with its wisps and what the sky draws. */
+  stormEvent: TestStormEvent;
   scene: string | null;
   /** The map whose tiles are drawn, if any. */
   map: string | null;

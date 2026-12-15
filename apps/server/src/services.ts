@@ -6,6 +6,7 @@ import { createLog, type Log } from './log.ts';
 import { createProfileStore, type ProfileStore } from './profiles.ts';
 import { createProgressStore, type ProgressStore } from './progress.ts';
 import { loadSaveRepair } from './renamed.ts';
+import { createStormRequestStore, type StormRequestStore } from './storm-requests.ts';
 import { createTradeStore, type TradeStore } from './trade-store.ts';
 import { loadWorld, type WorldContent } from './world.ts';
 
@@ -16,6 +17,8 @@ export type Services = {
   readonly profiles: ProfileStore;
   readonly progress: ProgressStore;
   readonly trades: TradeStore;
+  /** Storms admin.ts asked for, which the world room starts. */
+  readonly stormRequests: StormRequestStore;
   readonly now: () => number;
   close(): void;
 };
@@ -30,6 +33,7 @@ export function createServices(config: Config, now: () => number = Date.now, log
     profiles: createProfileStore({ db, now, avatars: world.avatars, log }),
     progress,
     trades: createTradeStore({ db, progress }),
+    stormRequests: createStormRequestStore({ db }),
     now,
     close: () => {
       if (db.isOpen) db.close();

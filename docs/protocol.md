@@ -4,8 +4,8 @@ How the browser talks to the server: an HTTP API for profiles and sessions, then
 `world`, for every island of the shared sky, and one `arena` room per real-time fight (see "Arena fights"). The shapes live in `packages/core` (`src/protocol.ts`,
 `src/profile.ts`, `src/messages.ts` for battles and teams, `src/story-messages.ts` for talks and
 `src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels, `src/trade-messages.ts` for trades and
-`src/together-messages.ts` for phrases and emotes, `src/islands.ts` for gliding), so client and server import the
-same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **19**),
+`src/together-messages.ts` for phrases and emotes, `src/islands.ts` for gliding, `src/storm-messages.ts` for storms), so client and server import the
+same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **20**),
 including a change to what the server accepts or requires with the same messages: protocol 7 is
 protocol 6 with the starter only through a talk, protocol 8 adds skills and the job board,
 protocol 9 judges the tiny games exactly as they are drawn, protocol 10 adds the player's
@@ -20,7 +20,8 @@ protocol 15 the duel island and watching (`duel.watch`, giving up, the duel mark
 protocol 18 a move offered mid-trade (`move.choose` taken while trading, `trade.ready` refused
 while a move offer waits, and a stale offer refused `invalid`), and protocol 19 islands (`map` and
 `gliding` on each player instead of the room-wide `map`, `glide.start` with `GLIDE_MS`, the refusal
-`locked`, and duels, trades and watching only on the same island; see "Islands and gliding").
+`locked`, and duels, trades and watching only on the same island; see "Islands and gliding"), and protocol 20 storms
+(`storm` in the room state, `storm.pop`, `storm.ended` and `storm.reward`; see "Storms").
 `scripts/lib/protocol-contract.test.mjs` hashes the message names, the client message schemas, the
 attempt timing constants, server switches such as `STARTER_NEEDS_TALK` and `SKILLS_NEED_STARTER`,
 the duel, trade and bubble rules, `GLIDE_MS`, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
@@ -105,6 +106,7 @@ WorldState
   playerCount  uint16   players in the room, connected or waiting to reconnect
   stepMs       uint16   how long one step takes (200 at 5 tiles a second)
   players      map<sessionId, Player>
+  storm        StormState   the one storm over an island, for everyone (protocol 20, see "Storms")
 
 Player
   name, avatar       string
@@ -938,6 +940,48 @@ with a lock. While gliding it shows the gliding card, and when the player's `map
 and draws that island. The compass points at a goal on another island by the nearest glide spot
 that reaches it, with that island's picture.
 
+## Storms
+
+Protocol 20 (#241). The design is "Storm events" in `docs/design.md`; the numbers are in
+`content/storms.json` (core `storm-content.ts`), and the rules in core `storm-event.ts`
+(`startStorm`, `stepStorm`, `popWisp`, `touchWisps`, `stormEnd`, `stormReward`). The server's
+`apps/server/src/storms.ts` decides when a storm comes and plays it every tick; the world room
+shows it in `storm` for everyone and sends the endings.
+
+```text
+WorldState.storm   StormState
+  island, map   string   the island and its map, or '' for a clear sky
+  phase         string   '', 'active', or for 8 s after its end 'calmed' (the rainbow) or 'drifted'
+  calm, target  uint16   the shared calm meter; the target follows the couriers on the island now
+  secondsLeft   uint16   whole seconds until an active storm drifts away
+  helpers       uint8    how many couriers have popped a wisp
+  wisps         map<id, StormWisp { id, x, y: uint16, gust: boolean }>
+```
+
+A storm comes every `everyMinutes` of play (drawn anew each time by the room's seeded RNG), counted
+only while some connected courier with the story flag `unlockFlag` stands free on an island, and
+picks one such island. `scripts/admin.sh storm <island>` writes a row to the `storm_requests` table,
+which the room reads every 2 s and starts unless a storm or its ending shows. Its `count` wisps
+appear 2 or more tiles (never next to) and at most `reach` steps from a courier there; each
+`driftMs` every wisp drifts a tile or stays, and one more comes while there are fewer than
+`count`. Every `gustEvery`-th wisp is a gust while two or more couriers are on the island, and
+turns plain while only one is. A courier pops a plain wisp by standing on it or tapping it within
+`STORM_REACH` (1 tile, diagonals too); a gust pops for everyone within reach once two or more stand
+there. A pop adds `calm.wisp` (a gust `calm.gust`) up to the target. At the target the storm is
+calmed; after `lastsSeconds` it drifts away.
+
+| Type | Direction | Payload | Effect |
+| --- | --- | --- | --- |
+| `storm.pop` | client to server | `{ wisp }`: a wisp id | Pops the wisp beside the player. Refused `invalid` for no such wisp, `tooFar` beyond `STORM_REACH` or on another island, and `notNow` with no storm, while busy (a fight, a glide, away), or for a gust with nobody else beside it |
+| `storm.ended` | server to client | `{ island, end, helped }`: `end` is `calmed` or `drifted` | To every player, when the storm ends; `helped` whether this player popped a wisp |
+| `storm.reward` | server to client | `{ island, items, extra, xp, creatures }` | To each helper of a calmed storm, once its `rewards` are in their save (straight after `storm.ended`, or once a fight or trade they were in is over); `extra` is what did not fit in the bag, `creatures` each team creature's `{ index, xp, level }` |
+
+The page (`apps/game/src/storm-event.ts`, `storm-event-scene.ts`) darkens the sky, draws the wind
+and the wisps on the storm's island, shows the calm meter (with a word about the gust while one is
+out) and, after the end, the rainbow or the cloud drifting away. On other islands, for a player
+with the flag who may go there, it shows a banner with the island's picture, "Show the way" (the
+camera looks at the nearest glide spot reaching it) and Hide. A reward shows as news with a
+rainbow. Nothing about a storm names a player.
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every

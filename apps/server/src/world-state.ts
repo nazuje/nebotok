@@ -42,12 +42,50 @@ export const Player = schema(
 );
 export type Player = SchemaType<typeof Player>;
 
+/** A wisp of the storm, on the storm's island map. A gust needs two couriers beside it to pop. */
+export const StormWisp = schema(
+  {
+    id: t.uint16(),
+    x: t.uint16(),
+    y: t.uint16(),
+    gust: t.boolean().default(false),
+  },
+  'StormWisp',
+);
+export type StormWisp = SchemaType<typeof StormWisp>;
+
+/**
+ * The one storm over an island (docs/protocol.md, "Storms"), for everyone: couriers there see the
+ * wisps and the calm meter, couriers elsewhere a banner. No player is named.
+ */
+export const StormState = schema(
+  {
+    /** The island and its map, or '' for a clear sky. */
+    island: t.string().default(''),
+    map: t.string().default(''),
+    /** `''`, `active`, or for `STORM_AFTER_MS` after its end `calmed` (the rainbow) or `drifted` (it moved on). */
+    phase: t.string().default(''),
+    calm: t.uint16().default(0),
+    /** The calm that pushes it back, for the couriers on the island now. */
+    target: t.uint16().default(0),
+    /** Whole seconds until it drifts away while `active`, else 0. */
+    secondsLeft: t.uint16().default(0),
+    /** How many couriers have popped a wisp of it. */
+    helpers: t.uint8().default(0),
+    /** By wisp id, so a pop removes one and a drift moves one. */
+    wisps: t.map(StormWisp),
+  },
+  'StormState',
+);
+export type StormState = SchemaType<typeof StormState>;
+
 export const WorldState = schema(
   {
     playerCount: t.uint16().default(0),
     /** How long one step takes, for clients that predict movement with the same rules. */
     stepMs: t.uint16(),
     players: t.map(Player),
+    storm: t.ref(StormState),
   },
   'WorldState',
 );

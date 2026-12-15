@@ -1,0 +1,61 @@
+{
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "k": "#1b1b2f",
+    "d": "#3d3a5c",
+    "m": "#5d5a86",
+    "l": "#8a87b8",
+    "w": "#e9f6ff"
+  },
+  "frames": {
+    "a": [
+      "................",
+      ".....kkkkkk.....",
+      "...kkddmmmdkk...",
+      "..kdmmmllmmmdk..",
+      ".kdmmllllllmmdk.",
+      ".kdmlwwkwwklmdk.",
+      ".kdmlkkkkkklmdk.",
+      "kdmmllllllllmmdk",
+      "kdmmmllllllmmmdk",
+      ".kddmmmmmmmmddk.",
+      "..kkddddddddkk..",
+      "w...kkkkkkkk...w",
+      ".ww..........ww.",
+      "...wwww..wwww...",
+      "................",
+      "................"
+    ],
+    "b": [
+      "................",
+      "................",
+      ".....kkkkkk.....",
+      "...kkddmmmdkk...",
+      "..kdmmmllmmmdk..",
+      ".kdmmllllllmmdk.",
+      ".kdmlwwkwwklmdk.",
+      ".kdmlkkkkkklmdk.",
+      "kdmmllllllllmmdk",
+      "kdmmmllllllmmmdk",
+      ".kddmmmmmmmmddk.",
+      "..kkddddddddkk..",
+      "....kkkkkkkk....",
+      "ww............ww",
+      "..wwww....wwww..",
+      "................"
+    ]
+  },
+  "animations": {
+    "drift": {
+      "frames": [
+        "a",
+        "b"
+      ],
+      "ms": [
+        260,
+        260
+      ]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { createSave, defaultSettings, emptyProgress, newCreature, type SaveFile } from '@nebotok/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runAdmin } from '../src/admin.ts';
+import { STORM_REQUEST_MAX_AGE_MS } from '../src/storm-requests.ts';
 import { TRADES_KEPT } from '../src/trade-store.ts';
 import { tempServices } from './helpers.ts';
 
@@ -122,5 +123,27 @@ describe('admin trades', () => {
     expect(codes).toEqual([2, 2, 2, 2, 2]);
     expect(errors.at(-1)).toMatch(/^usage:/);
     expect(lines).toEqual([]);
+  });
+});
+
+describe('admin storm', () => {
+  it('asks the running server for a storm over an island, which takes the newest fresh request once', async () => {
+    const now = temp.services.now();
+    expect(await admin('storm', 'vetrnica')).toBe(0);
+    expect(lines[0]).toMatch(/storm is on its way to vetrnica/);
+    expect(await admin('storm', 'kapljica')).toBe(0);
+    expect(temp.services.stormRequests.take(now)).toBe('kapljica');
+    expect(temp.services.stormRequests.take(now)).toBeNull();
+  });
+
+  it('drops a request left too long, and refuses an unknown island or a missing one', async () => {
+    temp.services.stormRequests.request('vetrnica', 0);
+    expect(temp.services.stormRequests.take(STORM_REQUEST_MAX_AGE_MS + 1)).toBeNull();
+    expect(temp.services.stormRequests.take(0)).toBeNull();
+    expect(await admin('storm', 'nowhere')).toBe(1);
+    expect(errors.at(-1)).toMatch(/Islands: post-island, vetrnica/);
+    expect(await admin('storm')).toBe(2);
+    expect(await admin('storm', 'vetrnica', 'ivje')).toBe(2);
+    expect(temp.services.stormRequests.take(temp.services.now())).toBeNull();
   });
 });

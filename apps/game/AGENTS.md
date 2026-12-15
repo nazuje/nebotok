@@ -66,7 +66,9 @@ changing Phaser code, and use Phaser 4 APIs only.
 - **Islands** (`src/glides.ts`, `src/islands.ts`): every island shares the one world room; the view
   model shows only the couriers on your own island and not gliding, and the page draws the map of
   the island your courier is on. Tapping a glide spot opens the glide card; `scripts/glide-check.mjs`
-  glides there and back in both browsers at verify level 4.
+  glides there and back in both browsers at verify level 4. Storm events (`src/storm-event.ts`,
+  `src/storm-event-scene.ts`) draw the room's `storm`; `scripts/storm-check.mjs` pushes one back
+  with two players in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of

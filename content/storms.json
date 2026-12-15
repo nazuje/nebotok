@@ -1,0 +1,15 @@
+{
+  "unlockFlag": "storm-hint-heard",
+  "everyMinutes": { "min": 20, "max": 40 },
+  "lastsSeconds": 180,
+  "wisps": { "count": 6, "gustEvery": 4, "driftMs": 2500, "reach": 7 },
+  "calm": { "wisp": 1, "gust": 3, "targets": [10, 16, 22, 27, 32, 36] },
+  "rewards": {
+    "items": [
+      { "item": "storm-treat", "count": 2 },
+      { "item": "cloudberry", "count": 1 }
+    ],
+    "xp": 25
+  },
+  "placeholder": true
+}

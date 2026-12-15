@@ -32,6 +32,7 @@ import { createPanelSounds } from './sounds-ui.ts';
 import { createSpeech } from './speech.ts';
 import { createSkills } from './skills-link.ts';
 import { createStoryCues } from './storm-cue.ts';
+import { createStormEvents } from './storm-event.ts';
 import { STORY } from './story-content.ts';
 import { createStory } from './story-link.ts';
 import { createTalkHint } from './talk-hint.ts';
@@ -72,6 +73,7 @@ let stopJobs: () => void = () => {};
 let stopPlayerSettings: () => void = () => {};
 let stopBubbles: () => void = () => {};
 let stopGlides: () => void = () => {};
+let stopStormEvents: () => void = () => {};
 /** Every island's map once loaded, so the compass can point the way to a goal on another island. */
 let islandMaps: readonly WorldMap[] = [];
 
@@ -281,6 +283,18 @@ const glides = createGlides(element<HTMLElement>('#glide'), {
     showScreen();
   },
 });
+const stormEvents = createStormEvents(element<HTMLElement>('#storm-event'), {
+  scene,
+  language: () => language,
+  standing: () => view.standing(),
+  tile: () => view.predicted()?.tile ?? null,
+  flags: () => story.flags(),
+  requests,
+  sound,
+  toast: (id) => hud.toast(id),
+  news: (lines, picture, soundId) => story.news(lines, 'good', picture, soundId),
+  lookAt: (tile) => scene.lookAt(tile),
+});
 /** How long a spot rests after a success, in ms: its skill's `restSeconds`. */
 const restMs = (spot: string): number => {
   const skill = STORY.skills?.skills.get(STORY.skills.spots.get(spot)?.skill ?? '');
@@ -358,7 +372,7 @@ const input = createInput({
   canReach: (tile) => view.canReach(tile),
   marker: (tile, refused) => scene.setMarker(tile, refused),
   ...useControls(view, talks, skills, glides),
-  tapped: (tile) => duels.tapped(tile),
+  tapped: (tile) => duels.tapped(tile) || stormEvents.tapped(tile),
 });
 
 /** Where the new player's hint points: at the character who gives the first creature, while nothing else is up. */
@@ -376,6 +390,7 @@ function frame(now: number) {
   duels.frame(now);
   trades.frame(now);
   glides.frame();
+  stormEvents.frame();
   talks.frame(now);
   story.frame();
   skills.frame(now);
@@ -500,6 +515,8 @@ function forgetRoom() {
   stopBubbles = () => {};
   stopGlides();
   stopGlides = () => {};
+  stopStormEvents();
+  stopStormEvents = () => {};
   room = null;
   input.release();
   outbox.reset();
@@ -529,6 +546,7 @@ async function leaveWorld() {
   cries.reset();
   bubbles.reset();
   glides.reset();
+  stormEvents.reset();
   await leaving?.leave();
 }
 
@@ -598,6 +616,7 @@ function enterWorld() {
       stopPlayerSettings = playerSettings.joined(joined);
       stopBubbles = bubbles.joined(joined);
       stopGlides = glides.joined(joined);
+      stopStormEvents = stormEvents.joined(joined);
       if (islandMaps.length < ISLANDS.length) void loadIslandMaps();
       stopFeed = feedWorldView(joined, view, {
         map: (id) => {
@@ -726,6 +745,7 @@ installTestHook({
       ...jobs.snapshot(),
       ...bubbles.snapshot(),
       ...glides.snapshot(),
+      ...stormEvents.snapshot(),
       spots: scene.drawnSpots(),
       looking: scene.lookingAt,
     };

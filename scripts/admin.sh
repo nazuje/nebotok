@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Profile admin inside the running game container: list profiles and the latest trades, reset or
-# remove a PIN, delete a profile. Run it on the Mac mini from the repository folder, for example:
+# remove a PIN, delete a profile, start a storm. Run it on the Mac mini from the repository folder, for example:
 #   scripts/admin.sh list
 #   scripts/admin.sh trades 50
 #   scripts/admin.sh reset-pin "Test Courier"
+#   scripts/admin.sh storm vetrnica
 # See docs/deploy.md ("Profiles and PINs").
 set -euo pipefail
 

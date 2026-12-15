@@ -7,6 +7,7 @@ import {
   EncountersFile,
   ShrinesFile,
   StartersFile,
+  StormsFile,
   TogetherFile,
   WorldSettings,
   encounterProblems,
@@ -18,6 +19,7 @@ import {
   readTiledMap,
   starterProblems,
   stepDurationMs,
+  stormProblems,
   storyMapProblems,
   type BattleContent,
   type EncounterZone,
@@ -49,6 +51,8 @@ export type WorldContent = {
   readonly story: StoryContent;
   /** The emotes and phrases a player may show in a bubble. */
   readonly together: TogetherFile;
+  /** When storms come, their wisps and calm, and what helping gives. */
+  readonly storms: StormsFile;
 };
 
 const readJson = (dir: string, file: string): unknown => JSON.parse(readFileSync(join(dir, file), 'utf8'));
@@ -93,7 +97,7 @@ function readMap(dir: string, id: string): WorldMap {
   return result.map;
 }
 
-/** Reads and checks every island's map, the walk speed, avatars, everything battles need, the story and the bubbles. Throws on anything content:validate would refuse. */
+/** Reads and checks every island's map, the walk speed, avatars, everything battles need, the story, the bubbles and the storms. Throws on anything content:validate would refuse. */
 export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const settings = WorldSettings.parse(readJson(dir, 'world.json'));
   const avatars = AvatarsFile.parse(readJson(dir, 'avatars.json'));
@@ -107,12 +111,14 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const starters = StartersFile.parse(readJson(dir, 'starters.json'));
   const story = storyContentOf(dir, battle);
   const together = TogetherFile.parse(readJson(dir, 'together.json'));
+  const storms = StormsFile.parse(readJson(dir, 'storms.json'));
   const problems = [
     ...all.flatMap((map) => [...playabilityProblems(map), ...mapLinkProblems(map, encounters, shrines)].map((problem) => `map ${map.id}: ${problem}`)),
     ...encounterProblems(encounters, battle),
     ...starterProblems(starters, battle),
     ...storyMapProblems(story, { maps: all, zones: encounters.zones.map((zone) => zone.id), shrines: shrines.shrines.map((shrine) => shrine.id) }),
     ...islandProblems(settings.islands, all, story.flags),
+    ...stormProblems(storms, story),
   ];
   if (problems.length > 0) throw new Error(`content: ${problems.join('; ')}`);
   return {
@@ -127,5 +133,6 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
     starters,
     story,
     together,
+    storms,
   };
 }

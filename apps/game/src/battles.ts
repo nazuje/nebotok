@@ -215,8 +215,8 @@ export function createBattles(options: BattlesOptions): Battles {
     model.receive(message, performance.now());
     learn.receive(message);
     if (message.type === SERVER_MESSAGES.refused && message.payload.request === CLIENT_MESSAGES.loadoutSet) picker.refused();
-    // Skill refusals are the skills' to explain.
-    if (message.type === SERVER_MESSAGES.refused && !SKILL_REQUESTS.has(message.payload.request)) {
+    // Skill refusals are the skills' to explain, and a wisp's pop the storm's.
+    if (message.type === SERVER_MESSAGES.refused && !SKILL_REQUESTS.has(message.payload.request) && message.payload.request !== CLIENT_MESSAGES.stormPop) {
       if (wasFighting && !unfinished()) options.toast('battle.interrupted', 'news');
       else options.toast(`refused.${message.payload.reason}`);
     }
