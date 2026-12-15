@@ -355,6 +355,7 @@ export const REQUIRED_STRING_IDS = [
   'stormEvent.gust',
   'stormEvent.needTwo',
   'stormEvent.elsewhere',
+  'stormEvent.goHelp',
   'stormEvent.way',
   'stormEvent.hide',
   'stormEvent.calmed',

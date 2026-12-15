@@ -4,12 +4,13 @@ import type { WorldRoom } from './connection.ts';
 import { el, pictureButton } from './dom.ts';
 import { islandById } from './islands.ts';
 import { pictureIcon } from './pictures.ts';
-import type { NewsLines, NewsPicture } from './quest-toast.ts';
+import type { NewsLines, NewsPicture, NewsSaid } from './quest-toast.ts';
 import type { RequestPacer } from './request-pacer.ts';
 import type { SoundPlayer } from './sound.ts';
 import { stormSound } from './sounds-world.ts';
+import type { Speech } from './speech.ts';
 import { StormSky, type DrawnStormSky } from './storm-event-scene.ts';
-import { stormHeard, stormRewardLines, stormShown, stormWay, wispToPop, type ShownWisp, type StormFacts, type StormShown } from './storm-event-model.ts';
+import { STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type ShownWisp, type StormFacts, type StormSaid, type StormShown } from './storm-event-model.ts';
 import { format, text } from './strings.ts';
 import type { WorldScene } from './world-scene.ts';
 
@@ -48,9 +49,10 @@ export type StormEventsOptions = {
   flags(): readonly string[];
   requests: RequestPacer;
   sound: Pick<SoundPlayer, 'play'>;
+  speech: Pick<Speech, 'onHint'>;
   toast(id: StringId): void;
-  /** Reward news for the quest toast's queue, in words and a picture, and the sound it plays then. */
-  news(lines: NewsLines, picture: NewsPicture, sound: string): void;
+  /** Reward news for the quest toast's queue, in words and a picture, and the sound it plays and the line read aloud then. */
+  news(lines: NewsLines, picture: NewsPicture, sound: string, said: NewsSaid): void;
   /** Shows the player a tile on the map. */
   lookAt(tile: Point): void;
 };
@@ -103,7 +105,8 @@ function ending(kind: 'calmed' | 'drifted', language: Language): Node[] {
  * meter everyone fills, and a tap on a wisp beside your courier sends `storm.pop`; a tap further
  * off walks there, and walking into a plain wisp pops it. On other islands a banner says where the
  * storm is, with "Show the way" to the glide spot there. A helper of a calmed storm gets its
- * reward as news with a rainbow.
+ * reward as news with a rainbow. With "Read to me" on, the arrival, the gust rule (and "needs two"
+ * when a gust is tapped alone), the banner, the ending and the reward's thanks are read aloud.
  */
 export function createStormEvents(root: HTMLElement, options: StormEventsOptions): StormEvents {
   const sky = new StormSky(options.scene);
@@ -117,6 +120,10 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
   let ended: StormEndedMessage | null = null;
   let rewards = 0;
   let key = '';
+  /** The gust rule was read aloud since your courier came to the storm's island. */
+  let gustTold = false;
+  /** `storm.ended` said you helped push the storm back, so its reward card's thanks is read instead of the calmed line. */
+  let helped = false;
 
   const canGo = (island: string): boolean => {
     const flags = options.flags();
@@ -126,7 +133,10 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
 
   function refused(message: Refused) {
     if (message.request !== CLIENT_MESSAGES.stormPop) return;
-    if (message.reason === 'notNow' && asked?.wisp.gust) options.toast('stormEvent.needTwo');
+    if (message.reason === 'notNow' && asked?.wisp.gust) {
+      options.toast('stormEvent.needTwo');
+      options.speech.onHint(text('stormEvent.needTwo', options.language()));
+    }
     asked = null;
   }
 
@@ -136,7 +146,16 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
       (language) => stormRewardLines(message, language),
       () => pictureIcon('rainbow', 48),
       'world.item',
+      (language) => text('stormEvent.thanks', language),
     );
+  }
+
+  /** Reads `said` aloud, one line after another; a storm elsewhere says the island's name first. */
+  function speak(said: readonly StormSaid[], storm: StormFacts | null) {
+    const language = options.language();
+    const name = said.includes('far') && storm ? islandById(storm.island)?.name[language] : undefined;
+    const [first, ...then] = [...(name === undefined ? [] : [name]), ...said.map((each) => text(STORM_LINES[each], language))];
+    if (first !== undefined) options.speech.onHint(first, then);
   }
 
   function banner(storm: StormFacts, language: Language): Node[] {
@@ -177,8 +196,14 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
     shown = stormShown(facts, standing?.map.id ?? null, facts !== null && canGo(facts.island));
     if (shown !== 'elsewhere') hidden = false;
     way = shown === 'elsewhere' && standing && facts ? stormWay(standing.map, facts.island, standing.tile) : null;
-    const heard = stormHeard(before, { shown, wisps: facts?.wisps ?? [] });
+    const after = { shown, wisps: facts?.wisps ?? [] };
+    const heard = stormHeard(before, after);
     if (heard !== null && !(heard === 'far' && hidden)) options.sound.play(stormSound(heard));
+    const said = stormSaid(before, after, gustTold, helped);
+    if (said.includes('gust')) gustTold = true;
+    if (shown !== 'here') gustTold = false;
+    if (shown !== before.shown) helped = false;
+    speak(said, facts);
   }
 
   return {
@@ -187,6 +212,7 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
       const stops = [
         joined.onMessage(SERVER_MESSAGES.stormEnded, (message: StormEndedMessage) => {
           ended = message;
+          helped = message.end === 'calmed' && message.helped;
         }),
         joined.onMessage(SERVER_MESSAGES.stormReward, reward),
         joined.onMessage(SERVER_MESSAGES.refused, refused),
@@ -223,6 +249,8 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
       asked = null;
       ended = null;
       key = '';
+      gustTold = false;
+      helped = false;
       root.hidden = true;
       root.replaceChildren();
       sky.draw('none', []);

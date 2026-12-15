@@ -24,8 +24,8 @@ export type Speech = {
   /** A talk line starts typing. `voice` is null for the narrator. It cuts off any clip still playing; its `choices` are read after it. */
   onLine(voice: Voice | null, text: string, mood: Mood | null, choices?: readonly string[]): void;
   onCue(cue: TalkCue): void;
-  /** A quest banner with this hint shows: read in the narrator's voice while "Read to me" is on. */
-  onHint(text: string): void;
+  /** A quest banner with this hint shows, or another line to hear: read in the narrator's voice while "Read to me" is on, then each of `then`. */
+  onHint(text: string, then?: readonly string[]): void;
   /** A speaker button was tapped: plays `text`, then any `choices`, now, setting or not. */
   say(voice: Voice | null, text: string, choices?: readonly string[]): void;
   /** Whether `text` has a clip in `voice`, so a speaker button for it would play something. */
@@ -87,8 +87,8 @@ export function createSpeech(options: SpeechOptions): Speech {
   return {
     onLine: (voice, text, _mood, choices = []) => read(lineAndChoices(voice, text, choices)),
     onCue: () => undefined,
-    onHint: (text) => {
-      if (options.readToMe()) sayAll([{ voice: null, text }]);
+    onHint: (text, then = []) => {
+      if (options.readToMe()) sayAll(lineAndChoices(null, text, then));
     },
     say: (voice, text, choices = []) => sayAll(lineAndChoices(voice, text, choices)),
     has: (voice, text) => clip(voice, text) !== null,

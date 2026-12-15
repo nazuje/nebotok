@@ -40,8 +40,9 @@ In: every dialogue node's `say` and every choice in `content/dialogue/*.json`, e
 `content/creatures/moves.json` (read by the loadout picker's speaker buttons), every job template's
 `say` in `content/jobs.json` (read by the job cards' speaker buttons), filled in for each count the
 board can ask for (core `jobCounts`) and each character a delivery goes to, and the
-`content/strings.json` ids in `SPOKEN_STRINGS` (the duel card's line, the turtle setting and the
-loadout picker's "new move"), in both languages (`lines.mjs`). A string the game reads aloud goes
+`content/strings.json` ids in `SPOKEN_STRINGS` (the duel card's line, the turtle setting, the
+loadout picker's "new move", the trade card's, the sky chart's and the storm's lines), in both
+languages (`lines.mjs`). A string the game reads aloud goes
 on that list; `npm run voice` and `content:validate` stop if one of its ids is missing. A
 Slovenian text written as forms for boys and girls gets a clip for each form. Lines with a
 `{placeholder}` are filled in while playing, so they are not voiced; `npm run voice` lists them.

@@ -15,10 +15,29 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
  * The few strings.json lines the game reads aloud besides the story: the duel card's line, the
- * turtle setting, the loadout picker's "new move", the trade card's and the sky chart's. Each is
- * said in the narrator's voice.
+ * turtle setting, the loadout picker's "new move", the trade card's, the sky chart's and the storm's
+ * (its banner says the island's name, then `stormEvent.goHelp`). Each is said in the narrator's voice.
  */
-export const SPOKEN_STRINGS = ['duel.asked', 'arena.turtle', 'loadout.newMove', 'trade.asked', 'trade.blocked.noStanding', 'trade.blocked.full', 'trade.blocked.bagFull', 'trade.backToPick', 'glide.pick', 'glide.here', 'glide.far'];
+export const SPOKEN_STRINGS = [
+  'duel.asked',
+  'arena.turtle',
+  'loadout.newMove',
+  'trade.asked',
+  'trade.blocked.noStanding',
+  'trade.blocked.full',
+  'trade.blocked.bagFull',
+  'trade.backToPick',
+  'glide.pick',
+  'glide.here',
+  'glide.far',
+  'stormEvent.here',
+  'stormEvent.gust',
+  'stormEvent.needTwo',
+  'stormEvent.goHelp',
+  'stormEvent.calmed',
+  'stormEvent.drifted',
+  'stormEvent.thanks',
+];
 
 /** npcs.json, quests.json, creatures/moves.json, strings.json, skills.json and jobs.json (as `skills`), together.json, world.json, and every dialogue file, by character, as raw JSON. */
 export function readStoryFiles(dir = CONTENT_DIR) {

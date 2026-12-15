@@ -981,7 +981,10 @@ and the wisps on the storm's island, shows the calm meter (with a word about the
 out) and, after the end, the rainbow or the cloud drifting away. On other islands, for a player
 with the flag who may go there, it shows a banner with the island's picture, "Show the way" (the
 camera looks at the nearest glide spot reaching it) and Hide. A reward shows as news with a
-rainbow. Nothing about a storm names a player.
+rainbow. With "Read to me" on, the page reads the arrival, the gust rule the first time a gust is
+out, "needs another courier" (with the gust's picture) when a gust is refused `notNow`, the banner
+(the island's name, then a fixed line), how it ended, and a helper's thanks instead of the calmed
+line. Nothing about a storm names a player.
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every

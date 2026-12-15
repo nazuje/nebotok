@@ -1,4 +1,4 @@
-import { glidesTo, STORM_REACH, type ItemCount, type Language, type Point, type StormRewardMessage, type WorldMap } from '@nebotok/core';
+import { glidesTo, STORM_REACH, type ItemCount, type Language, type Point, type StormRewardMessage, type StringId, type WorldMap } from '@nebotok/core';
 import { itemName } from './battle-content.ts';
 import { format, text } from './strings.ts';
 
@@ -56,6 +56,33 @@ export function stormHeard(before: Seen, after: Seen): StormHeard | null {
   const popped = before.wisps.filter((wisp) => !left.has(wisp.id));
   if (popped.some((wisp) => wisp.gust)) return 'gust';
   return popped.length > 0 ? 'pop' : null;
+}
+
+/** A line about the storm to read aloud: it came to your island or another, the gust rule, or how it ended. */
+export type StormSaid = 'here' | 'gust' | 'far' | 'calmed' | 'drifted';
+
+/** The words of each line read aloud. A storm elsewhere is the island's name first, then `far`'s. */
+export const STORM_LINES: Readonly<Record<StormSaid, StringId>> = {
+  here: 'stormEvent.here',
+  gust: 'stormEvent.gust',
+  far: 'stormEvent.goHelp',
+  calmed: 'stormEvent.calmed',
+  drifted: 'stormEvent.drifted',
+};
+
+/**
+ * What to read aloud between two looks at the storm: its arrival on your island, then the gust
+ * rule the first time a gust is out while you are there (`gustTold`: already read since you came),
+ * a storm on another island, or how the one on your island ended. A helper of a calmed storm hears
+ * the reward card's thanks instead of the calmed line.
+ */
+export function stormSaid(before: Seen, after: Seen, gustTold: boolean, helped: boolean): StormSaid[] {
+  const gust = after.shown === 'here' && !gustTold && after.wisps.some((wisp) => wisp.gust) ? (['gust'] as const) : [];
+  if (after.shown === before.shown) return [...gust];
+  if (after.shown === 'here') return ['here', ...gust];
+  if (after.shown === 'elsewhere') return ['far'];
+  if (after.shown === 'calmed') return helped ? [] : ['calmed'];
+  return after.shown === 'drifted' ? ['drifted'] : [];
 }
 
 /** The glide spot on `here` nearest to `from` that reaches `island`, for the banner's "Show the way"; null for none. */
