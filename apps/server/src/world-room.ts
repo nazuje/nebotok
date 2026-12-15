@@ -1414,6 +1414,11 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
         this.closeAsk(ask, askerFree ? 'gone' : 'cancelled');
         return;
       }
+      if (!inDuelReach(placed(asker), placed(seat))) {
+        this.refuse(client, CLIENT_MESSAGES.duelAnswer, 'tooFar');
+        this.closeAsk(ask, 'cancelled');
+        return;
+      }
       // Closed at once, so a second yes on the way finds no ask while the duel's room is made.
       this.duels.close(ask, 'accepted', now());
       void this.openDuel(ask, [ask.from, asker], [client.sessionId, seat]);
