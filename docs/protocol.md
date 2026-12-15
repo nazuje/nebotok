@@ -972,9 +972,9 @@ calmed; after `lastsSeconds` it drifts away.
 
 | Type | Direction | Payload | Effect |
 | --- | --- | --- | --- |
-| `storm.pop` | client to server | `{ wisp }`: a wisp id | Pops the wisp beside the player. Refused `invalid` for no such wisp, `tooFar` beyond `STORM_REACH` or on another island, and `notNow` with no storm, while busy (a fight, a glide, away), or for a gust with nobody else beside it |
+| `storm.pop` | client to server | `{ wisp }`: a wisp id | Pops the wisp beside the player. Refused `invalid` for no such wisp, `tooFar` beyond `STORM_REACH` or on another island, and `notNow` with no storm, while busy (a fight, a glide, away), or for a gust with nobody else beside it. A talk, a skill tiny game, a move offer or watching a duel does not stop a pop, since a pop changes only the storm; the reward waits until a talk, tiny game or move offer is over |
 | `storm.ended` | server to client | `{ island, end, helped }`: `end` is `calmed` or `drifted` | To every player, when the storm ends; `helped` whether this player popped a wisp |
-| `storm.reward` | server to client | `{ island, items, extra, xp, creatures }` | To each helper of a calmed storm, once its `rewards` are in their save (straight after `storm.ended`, or once a fight or trade they were in is over); `extra` is what did not fit in the bag, `creatures` each team creature's `{ index, xp, level }` |
+| `storm.reward` | server to client | `{ island, items, extra, xp, creatures }` | To each helper of a calmed storm, once its `rewards` are in their save (straight after `storm.ended`, or once a fight, trade, talk, skill tiny game or move offer they were in is over); `extra` is what did not fit in the bag, `creatures` each team creature's `{ index, xp, level }` |
 
 The page (`apps/game/src/storm-event.ts`, `storm-event-scene.ts`) darkens the sky, draws the wind
 and the wisps on the storm's island, shows the calm meter (with a word about the gust while one is
