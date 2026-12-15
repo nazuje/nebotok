@@ -172,6 +172,20 @@ describe('asking for a duel', () => {
     expect(far.box.has('duel.asked') || tired.box.has('duel.asked')).toBe(false);
   });
 
+  it('refuses a yes with tooFar and ends the ask when the two have walked apart since it', async () => {
+    const [asker, answerer] = await pair();
+    await ask(asker, answerer);
+    const away = tileAway(6);
+    asker.room.send('walk.to', away);
+    await until(() => shown(asker)?.x === away.x && shown(asker)?.y === away.y && shown(asker)?.moving === false, 'the asker to walk away', Date.now() + 6_000);
+    await send(answerer, 'duel.answer', { yes: true });
+    expect(await refusal(answerer, 'duel.answer')).toBe('tooFar');
+    expect(await answered(asker, answerer)).toEqual([false, false]);
+    await sleep(200);
+    expect(asker.box.has('arena.join') || answerer.box.has('arena.join')).toBe(false);
+    expect(server.logged.lines.filter((line) => line['msg'] === 'duel answered').map((line) => line['end'])).toEqual(['cancelled']);
+  });
+
   it('refuses while either is busy: fighting, or in another ask', async () => {
     const [asker, answerer] = await pair();
     const third = await courier('Test Third', tileAway(2));

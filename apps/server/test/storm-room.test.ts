@@ -1,9 +1,10 @@
-import { PROTOCOL_VERSION, emptyProgress, findPath, isWalkable, newCreature, shrineAt, type CreatureInstance, type Point, type Progress, type Refused, type StormEndedMessage, type StormRewardMessage } from '@nebotok/core';
+import { PROTOCOL_VERSION, emptyProgress, findPath, isWalkable, newCreature, shrineAt, xpToNextLevel, type CreatureInstance, type MoveOffer, type Point, type Progress, type Refused, type StormEndedMessage, type StormRewardMessage, type TalkNode } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { STORM_AFTER_MS } from '../src/storms.ts';
 import type { WorldState } from '../src/world-state.ts';
+import type { WorldRoom } from '../src/world-room.ts';
 import { until } from './helpers.ts';
-import { inbox, send, sleep, storyServer, type Player } from './story-server.ts';
+import { beside, inbox, send, sleep, storyServer, type Player } from './story-server.ts';
 
 const POST = 'post-island';
 const HINT = 'storm-hint-heard';
@@ -70,6 +71,16 @@ function clearPlain(who: Player): number {
   if (!clear) throw new Error('no plain wisp to walk onto without passing over another');
   return clear.id;
 }
+
+/** A tile beside `point` that `who` can walk to without stepping on any wisp. */
+function clearBeside(who: Player, point: Point): Point {
+  const all = wisps(who);
+  const onWisp = (tile: Point) => all.some((wisp) => wisp.x === tile.x && wisp.y === tile.y);
+  const clear = around(point).find((tile) => !onWisp(tile) && (findPath(post(), at(who), tile) ?? []).every((step) => !onWisp(step)));
+  if (!clear) throw new Error(`no tile beside ${point.x},${point.y} to walk to without passing over a wisp`);
+  return clear;
+}
+
 /** Two walkable tiles around `point`, diagonals too, off shrines. */
 function around(point: Point): Point[] {
   const tiles: Point[] = [];
@@ -92,6 +103,21 @@ async function popPlain(who: Player): Promise<void> {
 async function walkTo(who: Player, tile: Point) {
   await send(who, 'walk.to', tile);
   await until(() => at(who).x === tile.x && at(who).y === tile.y && who.room.state.players.get(who.room.sessionId)?.moving === false, `the walk to ${tile.x},${tile.y}`, Date.now() + 6_000);
+}
+
+const roomOf = (who: Player) => server.colyseus.getRoomById<WorldRoom>(who.room.roomId);
+const seatOf = (who: Player) => (roomOf(who) as unknown as { seats: Map<string, { progress: Progress }> }).seats.get(who.room.sessionId)!;
+const owedRewards = (who: Player) => (roomOf(who) as unknown as { stormRewardsOwed: Map<number, { island: string; at: number }> }).stormRewardsOwed;
+
+/** The first walkable tile off shrines `distance` steps from `from` (in a square ring), or a failed test. */
+function ringTile(from: Point, distance: number): Point {
+  for (let dx = -distance; dx <= distance; dx += 1) {
+    for (let dy = -distance; dy <= distance; dy += 1) {
+      const tile = { x: from.x + dx, y: from.y + dy };
+      if (Math.max(Math.abs(dx), Math.abs(dy)) === distance && isWalkable(post(), tile) && shrineAt(post(), tile) === null) return tile;
+    }
+  }
+  throw new Error(`nothing free ${distance} tiles from ${from.x},${from.y}`);
 }
 
 describe('storm events', () => {
@@ -174,6 +200,24 @@ describe('storm events', () => {
     expect(itemsOf(elsewhere, 'storm-treat')).toBe(0);
   });
 
+  it('counts a dropped courier for neither the target nor a gust', async () => {
+    const first = await server.player('Test First', spawn(), flagged());
+    const dropper = await server.player('Test Dropper', spawn(), flagged());
+    await askStorm(first);
+    expect(storm(first).target).toBe(TARGETS[1]);
+    const gust = wisps(first).find((wisp) => wisp.gust);
+    if (!gust) throw new Error('no gust with two couriers');
+    // Walking onto a plain wisp pops it, so the dropper goes beside the gust without touching one.
+    await walkTo(dropper, clearBeside(dropper, gust));
+    expect({ helpers: storm(first).helpers, calm: storm(first).calm }).toEqual({ helpers: 0, calm: 0 });
+    await dropper.room.leave(false);
+    await until(() => first.room.state.players.get(dropper.room.sessionId)?.connected === false, 'the drop to show');
+    // Left alone, the courier who stayed gets one courier's target, and the gust calms into a plain wisp they can pop.
+    await until(() => storm(first).target === TARGETS[0], 'the target to fall back for one');
+    expect(storm(first).wisps.get(String(gust.id))?.gust).toBe(false);
+    expect({ helpers: storm(first).helpers, calm: storm(first).calm }).toEqual({ helpers: 0, calm: 0 });
+  });
+
   it('drifts away when time runs out, with no reward and no penalty', async () => {
     const watcher = await server.player('Test Watcher', spawn(), flagged());
     await askStorm(watcher);
@@ -227,5 +271,45 @@ describe('storm events', () => {
     await sleep(500);
     expect(newcomer.box.has('storm.reward')).toBe(false);
     expect(itemsOf(newcomer, 'storm-treat')).toBe(0);
+  });
+
+  it('holds a helper\'s reward until their move offer is answered, so its level up never lands on another offer', async () => {
+    const lookout = post().marks['lookout']!;
+    const level = 14;
+    const learner = { ...newCreature('glowbun', level, server.world.battle), xp: xpToNextLevel(level) - 1, moves: ['sun-ray', 'storm-tap', 'sun-call', 'heat-shimmer'] };
+    const learning = await server.player('Test Learner', ringTile(lookout, 3), { ...flagged(), team: [learner] });
+    // The load repair drops the test story's quest ids from the save, so the quest is made active in memory, as Mehurka's talk would.
+    const seat = seatOf(learning);
+    seat.progress = { ...seat.progress, story: { ...seat.progress.story, active: [{ quest: 'test-walk', step: 0, count: 0 }] } };
+    await walkTo(learning, beside(post(), lookout));
+    const offer = await learning.box.take<MoveOffer>('move.offer');
+
+    await askStorm(learning);
+    await popPlain(learning);
+    await until(() => storm(learning).phase === 'calmed', 'the rainbow');
+    expect(await learning.box.take<StormEndedMessage>('storm.ended')).toMatchObject({ helped: true });
+    await sleep(300);
+    expect(learning.box.has('storm.reward')).toBe(false);
+    expect(itemsOf(learning, 'storm-treat')).toBe(0);
+
+    await send(learning, 'move.choose', { offer: offer.offer, forget: null });
+    expect(await learning.box.take<StormRewardMessage>('storm.reward')).toMatchObject({ island: POST });
+    await until(() => itemsOf(learning, 'storm-treat') === 2, 'the reward to be saved');
+  });
+
+  it('holds a helper\'s reward while they talk, and gives it once the talk ends', async () => {
+    const talker = await server.player('Test Talker', beside(post(), post().npcs['bavko']!), flagged());
+    await send(talker, 'talk.start', { npc: 'bavko' });
+    const { conversation } = await talker.box.take<TalkNode>('talk.node');
+    // Owed as a calmed storm owes it: a talk stops walking, so a talker cannot pop the last wisp themselves.
+    owedRewards(talker).set(talker.id, { island: POST, at: Date.now() + server.clock.offset });
+    await sleep(300);
+    expect(talker.box.has('storm.reward')).toBe(false);
+    expect(itemsOf(talker, 'storm-treat')).toBe(0);
+
+    await send(talker, 'talk.end', { conversation });
+    await talker.box.take('talk.ended');
+    expect(await talker.box.take<StormRewardMessage>('storm.reward')).toMatchObject({ island: POST });
+    await until(() => itemsOf(talker, 'storm-treat') === 2, 'the reward to be saved');
   });
 });
