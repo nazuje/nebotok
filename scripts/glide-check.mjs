@@ -12,8 +12,11 @@
 // courier is gone. The tablet sees the phone's courier vanish as it takes off and stay gone. There,
 // the compass points to the glide spot home with the post island's picture. The phone glides back
 // with reduced motion, a still flight, and lands beside the glide spot it left, where the tablet sees
-// it again. Last the tablet walks up to the glide spot by tapping it and glides away too. Each step
-// checks the test hook and the server's saves. Fails on any console error, failed or outside
+// it again. Last the tablet walks up to the glide spot by tapping it and glides away too. Then a phone
+// and a tablet each stand a few tiles below the mark a quest's reach step names nearest its map's top
+// edge (Vetrnica's peak), at that step, and tap the mark itself: the whole tile shows clear of the top
+// bar, the tap reaches the world, and walking there does the step. Each step checks the test hook and
+// the server's saves. Fails on any console error, failed or outside
 // request, small touch target or sideways scrolling.
 //   node scripts/glide-check.mjs --browser chromium|webkit [--out <dir>]
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,10 +28,11 @@ import { readConfig } from '../apps/server/src/config.ts';
 import { createLog } from '../apps/server/src/log.ts';
 import { createServices } from '../apps/server/src/services.ts';
 import { DIRECTIONS, PLAYER_SPAWN, createSave, defaultSettings, emptyProgress, encounterZoneAt, glidesTo, islandOpen, isWalkable, newCreature, shrineAt, stepFrom } from '../packages/core/src/index.ts';
-import { BROWSERS, DEVICES, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, tappable, tilesToScreen, until, watch } from './lib/game-page.mjs';
+import { BROWSERS, DEVICES, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, settledOn, tappable, tilesToScreen, until, watch } from './lib/game-page.mjs';
 import { inTurn, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort } from './lib/server-process.mjs';
-import { glideName, runTag } from './lib/test-players.mjs';
+import { storySaveAt } from './lib/story-saves.mjs';
+import { glideName, runTag, summitName } from './lib/test-players.mjs';
 
 const { values } = parseArgs({ options: { out: { type: 'string' }, browser: { type: 'string' } } });
 const chosen = BROWSERS.find((browser) => browser.name === values.browser);
@@ -60,6 +64,8 @@ const PLAYERS = {
     { role: 'stayer', where: 'ipad-landscape', language: 'en' },
   ],
 }[chosen.name];
+/** Who taps the summit: a phone and a tablet, each in the language its device has above. */
+const CLIMBERS = PLAYERS.map((spec) => ({ ...spec, role: 'climber' }));
 
 const lines = [];
 const dataDir = mkdtempSync(join(tmpdir(), 'nebotok-glide-check-'));
@@ -109,16 +115,47 @@ const stayerTile = [
   .find((tile) => free(home, tile));
 if (!besideGlide || !stayerTile) throw new Error('glide-check: nowhere to stand by the glide spot');
 
+/**
+ * The quest step whose mark lies nearest its map's top edge, where a phone's top bar covers the
+ * world unless the camera keeps it clear, and a free tile two or three rows below it to tap it from.
+ */
+const summit = (() => {
+  const maps = [...world.maps.values()];
+  const placed = [...world.story.quests.values()].flatMap((quest) =>
+    quest.steps.filter((step) => step.kind === 'reach').flatMap((step) => maps.filter((map) => step.mark in map.marks).map((map) => ({ quest: quest.id, step: step.id, mark: step.mark, map, at: map.marks[step.mark] }))),
+  );
+  const top = placed.toSorted((a, b) => a.at.y - b.at.y)[0];
+  if (!top) throw new Error('glide-check: no quest step asks to reach a mark on a map');
+  const npcs = Object.values(top.map.npcs);
+  const from = [
+    [-2, 2],
+    [2, 2],
+    [-1, 2],
+    [1, 2],
+    [-2, 3],
+    [2, 3],
+  ]
+    .map(([dx, dy]) => ({ x: top.at.x + dx, y: top.at.y + dy }))
+    .find((tile) => free(top.map, tile) && !npcs.some((npc) => npc.x === tile.x && npc.y === tile.y));
+  if (!from) throw new Error(`glide-check: nowhere to stand below the mark ${top.mark}`);
+  return { ...top, from };
+})();
+
 /** A player of `spec` standing on its tile with a creature, saved in this server's database. */
 async function preparePlayer(spec) {
-  const name = glideName(chosen.name, spec.where, spec.language, TAG);
+  const name = (spec.role === 'climber' ? summitName : glideName)(chosen.name, spec.where, spec.language, TAG);
   const made = await services.profiles.create({ name, avatar: spec.role === 'flyer' ? 'green' : 'purple' });
   if (!made.ok) throw new Error(`glide-check: making ${name}: ${made.error}`);
+  if (spec.role === 'climber') {
+    const save = storySaveAt({ name, language: spec.language, quest: summit.quest, step: summit.step, at: summit.from, map: summit.map.id, world });
+    services.progress.save(made.value.id, createSave({ settings: defaultSettings(), ...save }));
+    return { id: made.value.id, name, tile: summit.from, map: summit.map };
+  }
   const at = spec.role === 'flyer' ? besideGlide : stayerTile;
   const position = { map: home.id, x: at.x, y: at.y, facing: 'down' };
   const progress = { ...emptyProgress(), team: [newCreature('glowbun', 5, world.battle)], story: { ...emptyProgress().story, flags } };
   services.progress.save(made.value.id, createSave({ settings: defaultSettings(), name, language: spec.language, createdAt: new Date().toISOString(), position, ...progress }));
-  return { id: made.value.id, name, tile: at };
+  return { id: made.value.id, name, tile: at, map: home };
 }
 
 const smallTargets = (page) =>
@@ -157,7 +194,7 @@ async function openPlayer(browser, spec, problems, screenshots) {
     await page.goto(`${base}/?test=1`);
     await until(page, (s) => s.screen === 'profiles', `${label}: the profile list`);
     await page.locator(`.profile-card[data-profile-id="${player.id}"]`).tap();
-    await until(page, (s) => s.screen === 'world' && s.connection === 'connected' && s.map === home.id && s.progress !== null, `${label}: the world`);
+    await until(page, (s) => s.screen === 'world' && s.connection === 'connected' && s.map === player.map.id && s.progress !== null, `${label}: the world`);
   };
   const tap = (selector) => page.locator(selector).first().tap({ timeout: 5_000 });
   return { ...player, spec, label, page, shot, fits, signIn, tap, close: () => context.close() };
@@ -328,12 +365,55 @@ async function checkGlide(browser) {
   results.push({ label: `${chosen.name} ${PLAYERS.map((spec) => `${spec.where}-${spec.language}`).join(' with ')}`, ok: problems.length === 0, problems, notes, screenshots });
 }
 
+/** `spec`'s courier, below the summit at its quest step, taps the summit's mark itself and walks up to it, doing the step. */
+async function climbToSummit(browser, spec) {
+  const problems = [];
+  const notes = [];
+  const screenshots = [];
+  const expect = (ok, message) => {
+    if (!ok) problems.push(message);
+  };
+  const started = performance.now();
+  const climber = await openPlayer(browser, spec, problems, screenshots);
+  const steps = world.story.quests.get(summit.quest).steps;
+  const atStep = (state) => (state.story?.active ?? []).some((entry) => entry.quest === summit.quest && steps[entry.step]?.id === summit.step);
+  const { at, mark } = summit;
+  try {
+    await climber.signIn();
+    // The quest banner lets taps through to the world, except on its speaker, so the tap waits until it has gone.
+    await until(climber.page, (s) => s.questToast === null && settledOn(s, climber.tile) && atStep(s), `${climber.label}: standing below ${mark} at its step`, 15_000);
+    await nextFrames(climber.page);
+    const [spot, below] = await tilesToScreen(climber.page, [at, { x: at.x, y: at.y + 1 }]);
+    const barBottom = await climber.page.locator('.hud').evaluate((bar) => bar.getBoundingClientRect().bottom);
+    const hit = await climber.page.evaluate(({ x, y }) => {
+      const found = document.elementFromPoint(x, y);
+      return found?.matches('#world canvas') ? 'the world' : `${found?.tagName.toLowerCase()}.${found?.className}`;
+    }, spot);
+    await climber.shot('11-below-the-summit');
+    const where = `${mark} at ${at.x},${at.y} is drawn at ${Math.round(spot.x)},${Math.round(spot.y)}`;
+    expect(spot.y - (below.y - spot.y) / 2 >= barBottom, `${climber.label}: ${where}, its top under the top bar, which reaches ${Math.round(barBottom)}`);
+    // A tap that misses the world would open a screen instead, so the check stops before it.
+    if (hit !== 'the world') throw new Error(`${climber.label}: ${where}, where a tap hits ${hit}, not the world`);
+    await climber.page.touchscreen.tap(spot.x, spot.y);
+    await until(climber.page, (s) => settledOn(s, at) && !atStep(s), `${climber.label}: on ${mark}, with ${summit.quest} past its step ${summit.step}`, 15_000);
+    await climber.fits(`on ${mark}`);
+    await climber.shot('12-on-the-summit');
+    notes.push(`${where}, clear of the top bar ending at ${Math.round(barBottom)}; one tap there walked up and did ${summit.quest} step ${summit.step}`);
+  } catch (error) {
+    problems.push(error.message.split('\n')[0]);
+  } finally {
+    await climber.close();
+  }
+  results.push({ label: `${chosen.name} ${spec.where}-${spec.language} taps ${mark}`, ok: problems.length === 0, problems, notes, screenshots, durationMs: Math.round(performance.now() - started) });
+}
+
 try {
   const browser = await chosen.type.launch(chosen.options);
   try {
     const started = performance.now();
     await checkGlide(browser);
     results.at(-1).durationMs = Math.round(performance.now() - started);
+    await inTurn(CLIMBERS, (spec) => climbToSummit(browser, spec));
   } finally {
     await browser.close();
   }

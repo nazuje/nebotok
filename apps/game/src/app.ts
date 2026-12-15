@@ -671,6 +671,9 @@ window.addEventListener('resize', () => {
   game.scale.setZoom(next.zoom);
   game.scale.resize(next.width, next.height);
 });
+// The top bar grows with the safe area at the top of a phone and when its row wraps.
+const topBar = element<HTMLElement>('.hud');
+new ResizeObserver(() => scene.coverTop(topBar.getBoundingClientRect().bottom)).observe(topBar, { box: 'border-box' });
 
 void showMap(START_MAP);
 // A device that signed in before goes straight back into the world.

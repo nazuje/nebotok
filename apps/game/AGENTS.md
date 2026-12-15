@@ -69,13 +69,16 @@ changing Phaser code, and use Phaser 4 APIs only.
   and hints from `world.json`); its check covers the world with the flight (`src/glide-flight.ts`)
   until the island landed on is drawn, then its picture and name show for a moment. Reduced motion
   makes the flight a still. `scripts/glide-check.mjs` covers the chart, a locked island refusing,
-  the flight, the landing and the compass across islands in both browsers at verify level 4.
+  the flight, the landing and the compass across islands in both browsers at verify level 4, and
+  a phone and a tablet tapping the quest mark nearest a map's top edge.
   Storm events (`src/storm-event.ts`, `src/storm-event-scene.ts`) draw the room's `storm`;
   `scripts/storm-check.mjs` pushes one back with two players in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of
-  your own courier lives in the view model too (`src/self-walker.ts`), not the scene. Names over
+  your own courier lives in the view model too (`src/self-walker.ts`), not the scene. The camera
+  may scroll above the map as far as the top bar reaches (`coverTop`), so a tile on a map's top
+  rows can always come out from under the buttons to be tapped. Names over
   couriers are HTML (`src/names.ts`), and so are the emote and phrase bubbles above them
   (`src/bubble-tags.ts`), which the bubble button's grid sends (`src/bubbles.ts`).
 - **Art** comes from `content/art/`, bundled by `src/sprites.ts`, which makes each sprite a
