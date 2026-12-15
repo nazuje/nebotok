@@ -13,7 +13,7 @@
 // items, npcs, story cues, spots, stations, skills, their games and maps need, and every weather type
 // the colours that tint its moves' pictures; each tileset image must be what `npm run tiles`
 // draws from its art, and each real-art PNG must be used and the right size. Every line players hear
-// (talk lines, choices, quest text and together.json's phrases) must have its voice clip, and no clip or manifest entry may be
+// (talk lines, choices, quest text, together.json's phrases and islands' names and hints) must have its voice clip, and no clip or manifest entry may be
 // left over (scripts/voice/clips.mjs; `npm run voice` makes them).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -171,7 +171,7 @@ function checkStory(battle, maps, encounters, shrines) {
     const islands = islandProblems(WorldSettings.parse(world).islands, maps, story.flags);
     if (islands.length) fail('world.json', islands);
   }
-  checkVoice({ ...storyFiles, moves: parsed.get(BATTLE_FILES.moves), strings: parsed.get('strings.json'), together: parsed.get('together.json') });
+  checkVoice({ ...storyFiles, moves: parsed.get(BATTLE_FILES.moves), strings: parsed.get('strings.json'), together: parsed.get('together.json'), world });
 }
 
 function checkVoice(storyFiles) {

@@ -1,7 +1,8 @@
 // The lines players hear: every dialogue node's `say` and choice, every quest's name, summary
 // and step hints, every move's name (read from the loadout picker), the strings.json lines in
-// SPOKEN_STRINGS, each job card's sentence at every count it can ask for and every phrase of
-// together.json, in each language, with the voice that says them.
+// SPOKEN_STRINGS, each job card's sentence at every count it can ask for, every phrase of
+// together.json and each island's name and hint in world.json (the sky chart and the landing), in
+// each language, with the voice that says them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,11 +15,12 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
  * The few strings.json lines the game reads aloud besides the story: the duel card's line, the
- * turtle setting and the loadout picker's "new move". Each is said in the narrator's voice.
+ * turtle setting, the loadout picker's "new move", the trade card's and the sky chart's. Each is
+ * said in the narrator's voice.
  */
-export const SPOKEN_STRINGS = ['duel.asked', 'arena.turtle', 'loadout.newMove', 'trade.asked', 'trade.blocked.noStanding', 'trade.blocked.full', 'trade.blocked.bagFull', 'trade.backToPick'];
+export const SPOKEN_STRINGS = ['duel.asked', 'arena.turtle', 'loadout.newMove', 'trade.asked', 'trade.blocked.noStanding', 'trade.blocked.full', 'trade.blocked.bagFull', 'trade.backToPick', 'glide.pick', 'glide.here', 'glide.far'];
 
-/** npcs.json, quests.json, creatures/moves.json, strings.json, skills.json and jobs.json (as `skills`), together.json, and every dialogue file, by character, as raw JSON. */
+/** npcs.json, quests.json, creatures/moves.json, strings.json, skills.json and jobs.json (as `skills`), together.json, world.json, and every dialogue file, by character, as raw JSON. */
 export function readStoryFiles(dir = CONTENT_DIR) {
   const dialogue = Object.fromEntries(
     readdirSync(join(dir, 'dialogue'))
@@ -35,6 +37,7 @@ export function readStoryFiles(dir = CONTENT_DIR) {
     strings: readJson(join(dir, 'strings.json')),
     skills: { skills: readJson(join(dir, 'skills.json')), jobs: readJson(join(dir, 'jobs.json')) },
     together: readJson(join(dir, 'together.json')),
+    world: readJson(join(dir, 'world.json')),
     dialogue,
   };
 }
@@ -47,10 +50,11 @@ const formsOf = (text) => (typeof text === 'string' ? [text] : Object.values(tex
  * npcs.json voice or null for the narrator, choices, quest text, move names and job sentences.
  * Lines with a {placeholder} are in `skipped` instead, because they are filled in while playing.
  * Without `moves`, no move names; without `strings`, no SPOKEN_STRINGS, and with it, each must be
- * there; without `skills.jobs`, no job sentences; without `together`, no phrases. Phrases are
- * said in the narrator's voice, whoever sends them.
+ * there; without `skills.jobs`, no job sentences; without `together`, no phrases; without
+ * `world`, no island names and hints. Phrases are said in the narrator's voice, whoever sends them,
+ * and so are islands' names and hints.
  */
-export function voiceLines({ npcs, quests, dialogue, moves, strings, skills, together }) {
+export function voiceLines({ npcs, quests, dialogue, moves, strings, skills, together, world }) {
   const voices = new Map(npcs.npcs.map((npc) => [npc.id, npc.voice]));
   const lines = [];
   const skipped = [];
@@ -78,6 +82,10 @@ export function voiceLines({ npcs, quests, dialogue, moves, strings, skills, tog
   }
   for (const { localized, from } of jobSentences(skills)) add(localized, null, from);
   for (const phrase of together?.phrases ?? []) add(phrase.text, null, `together.json ${phrase.id} text`);
+  for (const island of world?.islands ?? []) {
+    add(island.name, null, `world.json ${island.id} name`);
+    if (island.hint) add(island.hint, null, `world.json ${island.id} hint`);
+  }
   return { lines, skipped };
 }
 
