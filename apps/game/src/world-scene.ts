@@ -179,6 +179,8 @@ export class WorldScene extends Scene {
   stormBandShown = false;
   private stormBand: GameObjects.Graphics | null = null;
   private created = false;
+  /** How far down the page the top bar reaches, in CSS pixels. */
+  private barBottom = 0;
 
   constructor(options: WorldSceneOptions) {
     super(WORLD_SCENE);
@@ -191,6 +193,7 @@ export class WorldScene extends Scene {
   create(): void {
     this.cameras.main.setBackgroundColor(SKY);
     this.scale.on(Scale.Events.RESIZE, () => {
+      if (!this.cameraHeld) this.fitBounds();
       if (!this.followed) this.centreOnSpawn();
       this.drawStormBand();
     });
@@ -215,8 +218,8 @@ export class WorldScene extends Scene {
     const tileset = tilemap.addTilesetImage(map.tilesetName, tiles.key);
     if (!tileset) throw new Error(`map ${map.id} has no tileset named ${map.tilesetName}`);
     map.tileLayers.forEach((name, index) => tilemap.createLayer(name, tileset, 0, 0)?.setDepth(index));
-    this.cameras.main.setBounds(0, 0, tilemap.widthInPixels, tilemap.heightInPixels);
     this.currentMap = tilemap;
+    this.fitBounds();
     this.tiles = tiles;
     this.spawnTile = map.world.spawns[PLAYER_SPAWN] ?? { x: 0, y: 0 };
     this.placeNpcs(map.world);
@@ -258,6 +261,23 @@ export class WorldScene extends Scene {
     // Walking off while the camera looks elsewhere brings it straight back.
     if (this.lookingAt && self?.walking) this.endLook();
     this.follow(selfSprite);
+  }
+
+  /**
+   * The top bar covers the page down to `bottom` CSS pixels. The camera may scroll that far above
+   * the map, over open sky, so a tile on the map's top rows can always come out from under the
+   * buttons to be tapped.
+   */
+  coverTop(bottom: number): void {
+    this.barBottom = bottom;
+    if (!this.cameraHeld) this.fitBounds();
+  }
+
+  private fitBounds(): void {
+    if (!this.currentMap) return;
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const covered = Math.max(0, Math.ceil((this.barBottom - canvas.top) / (canvas.width / this.scale.width)));
+    this.cameras.main.setBounds(0, -covered, this.currentMap.widthInPixels, this.currentMap.heightInPixels + covered);
   }
 
   /** Where the centre of a tile is on the page, in CSS pixels. */

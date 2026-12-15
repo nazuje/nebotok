@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ProfileName } from '../../packages/core/src/profile.ts';
-import { arenaName, battlerName, boardName, botName, deviceName, glideName, isTestPlayer, learnerName, loadoutName, lockedName, pinlessName, runTag, storyName, tradeName, trainerName, voiceName } from './test-players.mjs';
+import { arenaName, battlerName, boardName, botName, deviceName, glideName, isTestPlayer, learnerName, loadoutName, lockedName, pinlessName, runTag, storyName, summitName, tradeName, trainerName, voiceName } from './test-players.mjs';
 
 const BROWSER_NAMES = ['chromium', 'webkit'];
 const DEVICE_NAMES = ['iphone-portrait', 'ipad-landscape'];
@@ -15,6 +15,7 @@ const namesFor = (tag) => [
   ...BROWSER_NAMES.flatMap((browser) => DEVICE_NAMES.flatMap((device) => ['en', 'sl'].map((language) => trainerName(browser, device, language, tag)))),
   ...BROWSER_NAMES.flatMap((browser) => DEVICE_NAMES.flatMap((device) => ['en', 'sl'].map((language) => tradeName(browser, device, language, tag)))),
   ...BROWSER_NAMES.flatMap((browser) => DEVICE_NAMES.flatMap((device) => ['en', 'sl'].map((language) => glideName(browser, device, language, tag)))),
+  ...BROWSER_NAMES.flatMap((browser) => DEVICE_NAMES.flatMap((device) => ['en', 'sl'].map((language) => summitName(browser, device, language, tag)))),
   ...BROWSER_NAMES.flatMap((browser) => ['en', 'sl'].map((language) => pinlessName(browser, language, tag))),
   ...BROWSER_NAMES.flatMap((browser) => ['en', 'sl'].map((language) => learnerName(browser, language, tag))),
   ...BROWSER_NAMES.flatMap((browser) => ['en', 'sl'].map((language) => voiceName(browser, language, tag))),
