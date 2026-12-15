@@ -174,6 +174,22 @@ describe('storm events', () => {
     expect(itemsOf(elsewhere, 'storm-treat')).toBe(0);
   });
 
+  it('counts a dropped courier for neither the target nor a gust', async () => {
+    const first = await server.player('Test First', spawn(), flagged());
+    const dropper = await server.player('Test Dropper', spawn(), flagged());
+    await askStorm(first);
+    expect(storm(first).target).toBe(TARGETS[1]);
+    const gust = wisps(first).find((wisp) => wisp.gust);
+    if (!gust) throw new Error('no gust with two couriers');
+    await walkTo(dropper, around(gust)[0]!);
+    await dropper.room.leave(false);
+    await until(() => first.room.state.players.get(dropper.room.sessionId)?.connected === false, 'the drop to show');
+    // Left alone, the courier who stayed gets one courier's target, and the gust calms into a plain wisp they can pop.
+    await until(() => storm(first).target === TARGETS[0], 'the target to fall back for one');
+    expect(storm(first).wisps.get(String(gust.id))?.gust).toBe(false);
+    expect(storm(first).helpers).toBe(0);
+  });
+
   it('drifts away when time runs out, with no reward and no penalty', async () => {
     const watcher = await server.player('Test Watcher', spawn(), flagged());
     await askStorm(watcher);
