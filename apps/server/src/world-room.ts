@@ -400,8 +400,9 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     /**
      * The island of the storm each profile helped push back and has not had its reward for yet,
      * because they were in a fight or a trade, or had left. Given as soon as they are free in this room.
+     * `at` is when the storm ended: a profile made after it only has the id of a deleted helper.
      */
-    private readonly stormRewardsOwed = new Map<number, string>();
+    private readonly stormRewardsOwed = new Map<number, { readonly island: string; readonly at: number }>();
 
     override messages = {
       [CLIENT_MESSAGES.ping]: validate(z.strictObject({ sentAt: z.number().finite() }), (client: Client, { sentAt }) => {
@@ -2083,15 +2084,17 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
         const message: StormEndedMessage = { island: storm.island, end, helped: storm.helpers.includes(seat.playerId) };
         this.clients.get(sessionId)?.send(SERVER_MESSAGES.stormEnded, message);
       }
-      if (end === 'calmed') for (const helper of storm.helpers) this.stormRewardsOwed.set(helper, storm.island);
+      if (end === 'calmed') for (const helper of storm.helpers) this.stormRewardsOwed.set(helper, { island: storm.island, at: now() });
       log.info('storm ended', { roomId: this.roomId, island: storm.island, end, helpers: storm.helpers.length, calm: storm.calm, target: storm.target });
     }
 
     /** Gives the seat the storm reward it is owed, once it is not in a fight or a trade, whose ends would overwrite it. */
     private giveStormReward(sessionId: string, seat: Seat) {
-      const island = this.stormRewardsOwed.get(seat.playerId);
-      if (island === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade) return;
+      const owed = this.stormRewardsOwed.get(seat.playerId);
+      if (owed === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade) return;
       this.stormRewardsOwed.delete(seat.playerId);
+      if ((profiles.get(seat.playerId)?.createdAt ?? Infinity) > owed.at) return;
+      const { island } = owed;
       const { progress: next, reward } = stormReward(seat.progress, world.storms, story);
       const message: StormRewardMessage = { ...reward, island };
       this.applyStory(sessionId, seat, { progress: next, changes: [] }, { ...NO_EXTRAS, last: [{ type: SERVER_MESSAGES.stormReward, message }] });

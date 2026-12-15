@@ -201,4 +201,26 @@ describe('storm events', () => {
     expect(await box.take<StormRewardMessage>('storm.reward')).toMatchObject({ island: POST });
     await until(() => itemsOf(leaver, 'storm-treat') === 2, 'the reward to be saved');
   });
+
+  it('gives a deleted helper\'s reward to nobody, even a new profile that gets the same id', async () => {
+    const stayer = await server.player('Test Stayer', spawn(), flagged());
+    const leaver = await server.player('Test Leaver', spawn(), flagged());
+    await askStorm(leaver);
+    const plain = wisps(leaver).find((wisp) => !wisp.gust);
+    if (!plain) throw new Error('no plain wisp');
+    await walkOnto(leaver, plain.id);
+    await leaver.room.leave();
+    await until(() => storm(stayer).target === TARGETS[0], 'the target to fall back for one');
+    await popPlain(stayer);
+    await until(() => storm(stayer).phase === 'calmed', 'the rainbow');
+    await stayer.box.take('storm.reward');
+
+    server.temp.services.profiles.remove(leaver.id);
+    server.clock.offset += 1_000;
+    const newcomer = await server.player('Test Newcomer', spawn(), flagged());
+    expect(newcomer.id).toBe(leaver.id);
+    await sleep(500);
+    expect(newcomer.box.has('storm.reward')).toBe(false);
+    expect(itemsOf(newcomer, 'storm-treat')).toBe(0);
+  });
 });
