@@ -65,8 +65,11 @@ changing Phaser code, and use Phaser 4 APIs only.
   `scripts/trade-check.mjs` plays a whole trade in both browsers at verify level 4.
 - **Islands** (`src/glides.ts`, `src/islands.ts`): every island shares the one world room; the view
   model shows only the couriers on your own island and not gliding, and the page draws the map of
-  the island your courier is on. Tapping a glide spot opens the glide card; `scripts/glide-check.mjs`
-  glides there and back in both browsers at verify level 4.
+  the island your courier is on. Tapping a glide spot opens the sky chart (`src/sky-chart.ts`, places
+  and hints from `world.json`); its check covers the world with the flight (`src/glide-flight.ts`)
+  until the island landed on is drawn, then its picture and name show for a moment. Reduced motion
+  makes the flight a still. `scripts/glide-check.mjs` covers the chart, a locked island refusing,
+  the flight, the landing and the compass across islands in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of
