@@ -43,7 +43,8 @@ const team = (): CreatureInstance[] => [newCreature('glowbun', 4, server.world.b
 const flagged = (...flags: string[]): Partial<Progress> => ({ team: team(), story: { ...emptyProgress().story, flags } });
 
 const storm = (who: Player) => who.room.state.storm;
-const wisps = (who: Player) => [...storm(who).wisps.values()].map(({ id, x, y, gust }) => ({ id, x, y, gust }));
+// A courier off the storm's island is sent no wisps at all.
+const wisps = (who: Player) => [...(storm(who).wisps?.values() ?? [])].map(({ id, x, y, gust }) => ({ id, x, y, gust }));
 const at = (who: Player): Point => {
   const shown = who.room.state.players.get(who.room.sessionId);
   return { x: shown?.x ?? 0, y: shown?.y ?? 0 };

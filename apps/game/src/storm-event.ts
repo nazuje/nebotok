@@ -1,5 +1,6 @@
 import { CLIENT_MESSAGES, islandOpen, SERVER_MESSAGES, StormsFile, type Language, type Point, type Refused, type StormEndedMessage, type StormRewardMessage, type StringId, type WorldMap } from '@nebotok/core';
 import storms from '../../../content/storms.json';
+import type { StormState } from '../../server/src/world-state.ts';
 import type { WorldRoom } from './connection.ts';
 import { el, pictureButton } from './dom.ts';
 import { islandById } from './islands.ts';
@@ -72,7 +73,9 @@ function factsOf(room: WorldRoom | null): StormFacts | null {
   const storm = room?.state?.storm;
   if (!storm) return null;
   const wisps: ShownWisp[] = [];
-  storm.wisps.forEach((wisp) => wisps.push({ id: wisp.id, x: wisp.x, y: wisp.y, gust: wisp.gust }));
+  // Off the storm's island the server sends no wisps, often not even the empty map.
+  const sent: StormState['wisps'] | undefined = storm.wisps;
+  sent?.forEach((wisp) => wisps.push({ id: wisp.id, x: wisp.x, y: wisp.y, gust: wisp.gust }));
   wisps.sort((a, b) => a.id - b.id);
   const { island, map, phase, calm, target, secondsLeft, helpers } = storm;
   return { island, map, phase, calm, target, secondsLeft, helpers, wisps };
