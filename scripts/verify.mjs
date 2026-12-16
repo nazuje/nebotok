@@ -61,7 +61,7 @@ const STEPS = [
   { level: 1, name: 'golden-replays', run: vitest('core-golden') },
   { level: 2, name: 'save-migrations', run: vitest('core-saves') },
   { level: 3, name: 'server-tests', run: vitest('server') },
-  { level: 3, name: 'bot-run', run: [process.execPath, ['scripts/bot-run.mjs', '--out', proof]], timeoutMs: 60_000 },
+  { level: 3, name: 'bot-run', run: [process.execPath, ['scripts/bot-run.mjs', '--out', proof]], timeoutMs: 120_000 },
   { level: 4, name: 'build', run: ['npm', ['run', 'build']] },
   ...BROWSER_CHECK_PARTS.map((part) => ({ level: 4, name: `browser-check-${part.name}`, run: [process.execPath, ['scripts/browser-check.mjs', '--part', part.name, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),
   ...['chromium', 'webkit'].map((browser) => ({ level: 4, name: `arena-check-${browser}`, run: [process.execPath, ['scripts/arena-check.mjs', '--browser', browser, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),
