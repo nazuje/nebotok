@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ARENA } from '../src/arena/arena-content.ts';
 import { createFollower } from '../src/arena/arena-follow.ts';
 import { leadLimit } from '../src/arena/arena-input.ts';
-import { BLEND_MS, createCastEcho, createPredictor, type ShownBody, type ShownIsland } from '../src/arena/arena-predict.ts';
+import { BLEND_MS, SNAP_BODIES, createCastEcho, createPredictor, type ShownBody, type ShownIsland } from '../src/arena/arena-predict.ts';
 
 /**
  * Your creature predicted against a simulated arena room: the room's fixed step of 30 inputs a
@@ -105,12 +105,35 @@ describe('arena prediction', () => {
     // The creature answered the first input at once, not a round trip later.
     expect(run.firstMoveMs).toBeLessThanOrEqual(SEND_MS);
   });
+
+  it.each([50, 150, 250])('glides rather than jumps when a snare roots your creature mid-walk and lets it go, at %i ms', (rttMs) => {
+    const run = snared(rttMs);
+    expect(run.meters.snaps).toBe(0);
+    expect(run.largestStep).toBeLessThan(ARENA.arena.island.body / 2);
+    expect(run.settled).toEqual(run.server);
+  });
+
+  it('is corrected past 1.5 bodies as a root starts or ends with as many inputs ahead as at 150 ms of real lag', () => {
+    // This room sends a state every step and the page hears each at once, so it runs fewer inputs
+    // ahead than the real one: at 250 ms here 9 inputs wait, as the arena check sees at 150 ms.
+    expect(snared(250).meters.worstError).toBeGreaterThan(SNAP_BODIES * ARENA.arena.island.body);
+  });
 });
 
 type Timer = { at: number; order: number; run: () => void };
 
-/** Five seconds of walking with turns and dashes, then a second standing, at `rttMs`, each message up to `jitterMs` late. */
-function simulate(rttMs: number, jitterMs: number, seed: string) {
+/** icicle-poke's root (docs/arena.md, "The 13 shapes"), landing while your creature walks at full speed. */
+const snared = (rttMs: number) => simulate(rttMs, 6, `root-${rttMs}`, { atMs: 2_000, ticks: 48 });
+
+/** A root the server puts on your creature at `atMs`, as a snare or a freeze does. */
+type Root = { readonly atMs: number; readonly ticks: number };
+
+/**
+ * Five seconds of walking with turns and dashes, then a second standing, at `rttMs`, each message
+ * up to `jitterMs` late, and the server rooting your creature once when `root` says. Also the
+ * largest move of your creature on screen from one frame to the next.
+ */
+function simulate(rttMs: number, jitterMs: number, seed: string, root: Root | null = null) {
   const rng = createRng(seed);
   let clock = 0;
   let order = 0;
@@ -135,6 +158,9 @@ function simulate(rttMs: number, jitterMs: number, seed: string) {
   let heard: { shown: ShownIsland; ack: number } = { shown: shownOf(server), ack: 0 };
   let seq = 0;
   let firstMoveMs = Number.POSITIVE_INFINITY;
+  let rooted = false;
+  let drawnBefore: { x: number; y: number } | null = null;
+  let largestStep = 0;
   predictor.heard(heard.shown, heard.ack, 0);
   const startAt = predictor.at(0);
   const MOVE_MS = 5_000;
@@ -152,6 +178,11 @@ function simulate(rttMs: number, jitterMs: number, seed: string) {
       latest = input;
     }
     server = serverStep(server, input ?? { ...ARENA_IDLE, dir: latest.dir });
+    if (root && !rooted && clock >= root.atMs) {
+      rooted = true;
+      const [mine, other] = server.bodies;
+      server = { ...server, bodies: [{ ...mine, status: { ...mine.status, rootTicks: root.ticks } }, other] };
+    }
     const shown = shownOf(server);
     const ack = consumed;
     down(() => {
@@ -173,6 +204,8 @@ function simulate(rttMs: number, jitterMs: number, seed: string) {
     predictor.heard(heard.shown, heard.ack, clock);
     const drawn = predictor.at(clock);
     if (drawn && startAt && firstMoveMs === Number.POSITIVE_INFINITY && (drawn.x !== startAt.x || drawn.y !== startAt.y)) firstMoveMs = clock - 7;
+    if (drawn && drawnBefore) largestStep = Math.max(largestStep, Math.hypot(drawn.x - drawnBefore.x, drawn.y - drawnBefore.y));
+    drawnBefore = drawn;
     at(clock + FRAME_MS, frame);
   };
   at(3, serverTick);
@@ -185,7 +218,7 @@ function simulate(rttMs: number, jitterMs: number, seed: string) {
     clock = next.at;
     next.run();
   }
-  return { meters: predictor.meters(rttMs, 0, clock), settled: predictor.at(clock + BLEND_MS), server: units(server.bodies[0]), firstMoveMs };
+  return { meters: predictor.meters(rttMs, 0, clock), settled: predictor.at(clock + BLEND_MS), server: units(server.bodies[0]), firstMoveMs, largestStep };
 }
 
 describe('the other creature', () => {
