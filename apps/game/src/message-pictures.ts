@@ -43,6 +43,7 @@ const NEWS_PICTURES: Readonly<Partial<Record<StringId, string>>> = {
   'trade.ended.talk': spriteFor.picture('exclamation'),
   'trade.ended.idle': spriteFor.picture('clock'),
   'trade.ended.failed': spriteFor.picture('cloud-off'),
+  'stormEvent.needTwo': spriteFor.picture('storm-gust'),
 };
 
 const isRefusal = (reason: string): reason is RefusalReason => (REFUSAL_REASONS as readonly string[]).includes(reason);

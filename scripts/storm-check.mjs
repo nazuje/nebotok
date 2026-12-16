@@ -10,8 +10,11 @@
 // phone walks beside the gust and taps it, and is told it needs a second courier; the tablet comes
 // beside it too and the gust pops for both. The phone pops a plain wisp with a tap from beside it,
 // the tablet walks into the rest, and the storm is pushed back: both see the rainbow and the reward
-// card, and both saves hold the reward. Fails on any console error, failed or outside request,
-// small touch target or sideways scrolling.
+// card, and both saves hold the reward. The phone has "Read to me" on, with every clip answered
+// silently: it asks for the banner's island name and line, the arrival with the gust rule, "needs
+// two" for the gust tapped alone and the reward's thanks; the tablet, with it off, asks for none.
+// Fails on any console error, failed or outside request, small touch target or sideways scrolling;
+// only a clip the page cut off while it loaded, for the next line, may fail.
 //   node scripts/storm-check.mjs --browser chromium|webkit [--out <dir>]
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,10 +26,11 @@ import { createLog } from '../apps/server/src/log.ts';
 import { createServices } from '../apps/server/src/services.ts';
 import { STORM_AFTER_MS } from '../apps/server/src/storms.ts';
 import { PLAYER_SPAWN, createSave, defaultSettings, emptyProgress, glidesTo, isWalkable, newCreature, shrineAt } from '../packages/core/src/index.ts';
-import { BROWSERS, DEVICES, animationsSettled, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, selfIn, tappable, tilesToScreen, until, walkByTaps, watch } from './lib/game-page.mjs';
+import { BROWSERS, DEVICES, animationsSettled, cameraStill, nextFrames, presetLanguage, readState, reportCspViolations, screenshot, selfIn, settledOn, tappable, tilesToScreen, until, walkByTaps, watch } from './lib/game-page.mjs';
 import { inTurn, poll, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort } from './lib/server-process.mjs';
 import { runTag, stormName } from './lib/test-players.mjs';
+import { clipFor, silenceClips } from './lib/voice-check.mjs';
 
 const { values } = parseArgs({ options: { out: { type: 'string' }, browser: { type: 'string' } } });
 const chosen = BROWSERS.find((browser) => browser.name === values.browser);
@@ -93,7 +97,7 @@ const helperTile = [APART, -APART, 0].flatMap((dx) => [0, 1, -1, 2, -2].map((dy)
 if (!helperTile) throw new Error('storm-check: nowhere for the helper to stand');
 const flags = [real.storms.unlockFlag, ...(away.unlockFlag === null ? [] : [away.unlockFlag])];
 
-/** A player of `spec` with Bavko's storm hint, standing on its tile with a creature, saved in this server's database. */
+/** A player of `spec` with Bavko's storm hint, standing on its tile with a creature, saved in this server's database; the lead has "Read to me" on. */
 async function preparePlayer(spec) {
   const name = stormName(chosen.name, spec.where, spec.language, TAG);
   const made = await services.profiles.create({ name, avatar: spec.role === 'lead' ? 'green' : 'purple' });
@@ -101,7 +105,7 @@ async function preparePlayer(spec) {
   const at = spec.role === 'lead' ? spawn : helperTile;
   const position = { map: home.id, x: at.x, y: at.y, facing: 'down' };
   const progress = { ...emptyProgress(), team: [newCreature('glowbun', 5, real.battle)], story: { ...emptyProgress().story, flags } };
-  services.progress.save(made.value.id, createSave({ settings: defaultSettings(), name, language: spec.language, createdAt: new Date().toISOString(), position, ...progress }));
+  services.progress.save(made.value.id, createSave({ settings: { ...defaultSettings(), readToMe: spec.role === 'lead' }, name, language: spec.language, createdAt: new Date().toISOString(), position, ...progress }));
   return { id: made.value.id, name, tile: at };
 }
 
@@ -116,16 +120,17 @@ const smallTargets = (page) =>
   );
 const sideways = (page) => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth);
 
-/** One player's page on its device and language, with what it found wrong and its screenshots. */
+/** One player's page on its device and language, with what it found wrong, its screenshots and the clips it asked for. */
 async function openPlayer(browser, spec, problems, screenshots) {
   const player = await preparePlayer(spec);
   const device = DEVICES.find((each) => each.name === spec.where);
-  const context = await browser.newContext({ ...device.descriptor });
+  const context = await browser.newContext({ ...device.descriptor, serviceWorkers: 'block' });
+  const asked = await silenceClips(context);
   await context.addInitScript(presetLanguage, spec.language);
   await context.addInitScript(reportCspViolations);
   const page = await context.newPage();
   const label = `${chosen.name}-${spec.where}-${spec.language}`;
-  watch(context, page, problems, { allowedHost });
+  watch(context, page, problems, { allowedHost, mayCancel: (url) => url.pathname.startsWith('/voice/') });
   const shot = async (step) => {
     await nextFrames(page);
     const path = join(shots, `${label}-${step}.png`);
@@ -143,11 +148,32 @@ async function openPlayer(browser, spec, problems, screenshots) {
     await page.locator(`.profile-card[data-profile-id="${player.id}"]`).tap();
     await until(page, (s) => s.screen === 'world' && s.connection === 'connected' && s.map === home.id && s.progress !== null && s.story !== null, `${label}: the world`);
   };
-  return { ...player, spec, label, page, shot, fits, signIn, close: () => context.close() };
+  return { ...player, spec, label, page, shot, fits, signIn, asked, close: () => context.close() };
 }
 
 const say = (id, language) => STRINGS[id][language];
 const heard = (state, id) => state.sounds.played.some((each) => each.id === id);
+
+/**
+ * Waits for `player`'s page to ask for the narrator's clip of each of `words`, in order, after its
+ * first `from` asks; a problem if it does not. Headless WebKit on a Mac never ends the silenced
+ * empty clip (on Linux it does), so there only the first of `words` is sure to be asked for and checked.
+ */
+async function readAloud(player, from, words, where, expect) {
+  const clips = (chosen.name === 'webkit' ? words.slice(0, 1) : words).map((line) => clipFor(player.spec.language, null, line));
+  const inOrder = () => {
+    const after = player.asked.slice(from);
+    let at = 0;
+    for (const clip of clips) {
+      const found = clip === null ? -1 : after.indexOf(clip, at);
+      if (found < 0) return false;
+      at = found + 1;
+    }
+    return true;
+  };
+  const ok = await poll(inOrder, { deadline: Date.now() + 10_000 });
+  expect(ok, `${player.label} ${where}: "Read to me" asked for ${JSON.stringify(player.asked.slice(from))}, not ${JSON.stringify(clips)} for ${JSON.stringify(words)}`);
+}
 
 /** Asks for a storm over `island` as scripts/admin.sh does, again while the last one is still clearing, until the room starts it. */
 async function askStorm(island) {
@@ -164,22 +190,28 @@ async function askStorm(island) {
   if (!started) throw new Error(`the room did not start a storm over ${island}: ${JSON.stringify(lines.filter((line) => line.msg === 'storm requested'))}`);
 }
 
-/** Free tiles beside `tile`, diagonals too, with no wisp on them, nearest `from` first. */
-function beside(tile, wisps, from) {
+/**
+ * Free tiles beside `tile`, diagonals too, with no wisp and no other courier on them in `state`,
+ * nearest its own courier first. A tap on another courier opens its player card instead of walking.
+ */
+function beside(tile, state) {
+  const from = selfIn(state);
+  const taken = [...state.stormEvent.wisps, ...state.players.filter((player) => !player.self)];
   return [[0, -1], [1, 0], [0, 1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]
     .map(([dx, dy]) => ({ x: tile.x + dx, y: tile.y + dy }))
-    .filter((each) => free(each) && !wisps.some((wisp) => wisp.x === each.x && wisp.y === each.y))
+    .filter((each) => free(each) && !taken.some((other) => other.x === each.x && other.y === each.y))
     .toSorted((a, b) => Math.abs(a.x - from.x) + Math.abs(a.y - from.y) - (Math.abs(b.x - from.x) + Math.abs(b.y - from.y)));
 }
 
 /** Taps the wisp `id` on `player`'s screen: from beside it the page sends `storm.pop`, from farther it walks into it. Waits for it to pop. */
 async function tapWisp(player, id, notes) {
-  const state = await readState(player.page);
+  const state = await until(player.page, (s) => settledOn(s), `${player.label}: standing still before tapping wisp ${id}`);
+  await cameraStill(player.page);
   const wisp = state.stormEvent.wisps.find((each) => each.id === id);
   if (!wisp) return;
   let [spot] = await tilesToScreen(player.page, [wisp]);
   if (!tappable(player.page, spot)) {
-    const near = beside(wisp, state.stormEvent.wisps, selfIn(state))[0];
+    const near = beside(wisp, state)[0];
     if (!near) throw new Error(`${player.label}: nowhere to stand beside wisp ${id}`);
     await walkByTaps(player.page, world, near, { notes });
     [spot] = await tilesToScreen(player.page, [wisp]);
@@ -202,6 +234,7 @@ async function checkStorm(browser) {
     await helper.signIn();
 
     // A storm over another island: a banner with its picture, the way there, and a button to hide it.
+    const beforeBanner = lead.asked.length;
     await askStorm(away.id);
     await inTurn(both, async (player) => {
       const state = await until(player.page, (s) => s.stormEvent.shown === 'elsewhere' && s.stormEvent.panel, `${player.label}: the banner for ${away.id}`, 10_000);
@@ -216,6 +249,7 @@ async function checkStorm(browser) {
       await player.fits('the storm banner');
       await player.shot(`1-banner-${away.id}`);
     });
+    await readAloud(lead, beforeBanner, [away.name[lead.spec.language], say('stormEvent.goHelp', lead.spec.language)], 'the banner', expect);
     const banner = await readState(lead.page);
     await lead.page.locator('#storm-event .storm-event-way').tap();
     const looked = await until(lead.page, (s) => s.looking !== null, `${lead.label}: the camera to look at the glide spot`, 5_000);
@@ -234,6 +268,7 @@ async function checkStorm(browser) {
     await until(lead.page, (s) => s.looking === null, `${lead.label}: the camera back on the courier`, 10_000);
 
     // A storm over the post island: the dark sky, four wisps with one gust, and the calm meter.
+    const beforeArrival = lead.asked.length;
     await askStorm(homeIsland.id);
     await inTurn(both, async (player) => {
       const state = await until(player.page, (s) => s.stormEvent.shown === 'here' && s.stormEvent.sky.dark && s.stormEvent.sky.wisps === 4, `${player.label}: the storm over ${homeIsland.id}`, 10_000);
@@ -242,6 +277,7 @@ async function checkStorm(browser) {
       expect(heard(state, 'world.storm.arrive'), `${player.label}: the storm played no world.storm.arrive`);
       await player.shot('2-storm-arrives');
     });
+    await readAloud(lead, beforeArrival, ['stormEvent.here', 'stormEvent.gust'].map((id) => say(id, lead.spec.language)), 'the storm arriving with a gust', expect);
     await sleep(900);
     await inTurn(both, async (player) => {
       await player.page.locator('#storm-event .storm-meter-bar').waitFor({ timeout: 5_000 });
@@ -255,17 +291,20 @@ async function checkStorm(browser) {
     // The gust: alone beside it the lead is told it needs another courier; with the helper beside it too it pops for both.
     const start = await readState(lead.page);
     const gust = start.stormEvent.wisps.find((wisp) => wisp.gust);
-    const leadSpot = beside(gust, start.stormEvent.wisps, selfIn(start))[0];
+    const leadSpot = beside(gust, start)[0];
     if (!leadSpot) throw new Error(`nowhere to stand beside the gust at ${gust.x},${gust.y}`);
     await walkByTaps(lead.page, world, leadSpot, { notes });
     expect((await readState(lead.page)).stormEvent.wisps.some((wisp) => wisp.id === gust.id), `${lead.label}: the gust popped before the helper came`);
     const [gustSpot] = await tilesToScreen(lead.page, [gust]);
+    const beforeGust = lead.asked.length;
     await lead.page.touchscreen.tap(gustSpot.x, gustSpot.y);
     const told = await until(lead.page, (s) => s.toast === 'stormEvent.needTwo', `${lead.label}: told the gust needs two`, 5_000);
     expect(told.stormEvent.wisps.some((wisp) => wisp.id === gust.id), `${lead.label}: the gust popped for one courier`);
+    expect(told.toastPicture === 'pictures/storm-gust', `${lead.label}: the needs-two toast shows ${told.toastPicture}, not the gust`);
+    await readAloud(lead, beforeGust, [say('stormEvent.needTwo', lead.spec.language)], 'the gust tapped alone', expect);
     await lead.shot('4-gust-needs-two');
     const now = await readState(helper.page);
-    const helperSpot = beside(gust, now.stormEvent.wisps, selfIn(now)).find((tile) => !(tile.x === leadSpot.x && tile.y === leadSpot.y));
+    const helperSpot = beside(gust, now).find((tile) => !(tile.x === leadSpot.x && tile.y === leadSpot.y));
     if (!helperSpot) throw new Error(`nowhere for the helper beside the gust at ${gust.x},${gust.y}`);
     await walkByTaps(helper.page, world, helperSpot, { notes });
     await inTurn(both, (player) => until(player.page, (s) => !s.stormEvent.wisps.some((wisp) => wisp.id === gust.id), `${player.label}: the gust to pop for two`, 10_000));
@@ -275,10 +314,11 @@ async function checkStorm(browser) {
     await inTurn(both, (player) => player.shot('5-two-at-gust'));
     notes.push('the gust refused one courier and popped for two');
 
-    // The plain wisps: the lead taps one from beside it, the helper walks into the rest.
+    // The plain wisps: the lead taps one from beside it, the helper walks into the rest; the last one calms the storm.
+    const beforeEnd = lead.asked.length;
     const first = afterGust.stormEvent.wisps.find((wisp) => !wisp.gust);
     if (first) {
-      const near = beside(first, afterGust.stormEvent.wisps, selfIn(afterGust))[0];
+      const near = beside(first, afterGust)[0];
       if (near) await walkByTaps(lead.page, world, near, { notes });
       await tapWisp(lead, first.id, notes);
     }
@@ -302,6 +342,9 @@ async function checkStorm(browser) {
       expect(saved >= gift.count, `${player.label}: the save holds ${saved} ${gift.item}`);
     });
     notes.push('the storm was pushed back by two couriers: both saw the rainbow and the reward card, and both saves hold the reward');
+    await readAloud(lead, beforeEnd, [say('stormEvent.thanks', lead.spec.language)], 'the reward card', expect);
+    expect(helper.asked.length === 0, `${helper.label}: with "Read to me" off the storm asked for ${JSON.stringify(helper.asked)}`);
+    notes.push(`with "Read to me" on, ${lead.label} asked for ${new Set(lead.asked).size} different storm clips; ${helper.label}, with it off, for none`);
   } catch (error) {
     problems.push(error.message.split('\n')[0]);
   } finally {

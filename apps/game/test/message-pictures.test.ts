@@ -22,10 +22,11 @@ describe('message pictures', () => {
   });
 
   it('pictures the other short messages, each with art', () => {
-    for (const id of ['battle.interrupted', 'shrine.rested', 'profile.error.hasPin'] as const) {
+    for (const id of ['battle.interrupted', 'shrine.rested', 'profile.error.hasPin', 'stormEvent.needTwo'] as const) {
       const picture = toastPicture(id);
       expect(picture !== null && ART.sprites.has(picture), `${id}: ${picture}`).toBe(true);
     }
+    expect(toastPicture('stormEvent.needTwo')).toBe('pictures/storm-gust');
     expect(toastPicture('game.title')).toBeNull();
   });
 });

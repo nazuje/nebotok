@@ -819,6 +819,12 @@ button:active {
   pointer-events: none;
 }
 
+/* While talking the box fills the bottom, so a toast (a shrine's rest beside its keeper) goes under the top buttons instead. */
+body:has(.talk:not([hidden])) .toast {
+  top: calc(var(--top) + var(--tap) + 8px);
+  bottom: auto;
+}
+
 /* Why, as a picture: footprints for too far, a lock for a level, a clock for a rest. */
 .toast-picture {
   flex: none;
