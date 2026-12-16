@@ -21,7 +21,7 @@ import { element } from './dom.ts';
 import { createStoryButtons } from './hud.ts';
 import { ISLANDS } from './islands.ts';
 import { createJournalScreen } from './journal-screen.ts';
-import { createQuestToast, questHint, type NewsLines, type NewsPicture, type NewsTone, type QuestToastState } from './quest-toast.ts';
+import { createQuestToast, questHint, type NewsLines, type NewsPicture, type NewsSaid, type NewsTone, type QuestToastState } from './quest-toast.ts';
 import { speakerButton } from './speaker-button.ts';
 import type { SoundPlayer } from './sound.ts';
 import { questSound } from './sounds-world.ts';
@@ -46,7 +46,7 @@ export type StoryOptions = {
   lookAt(tile: Point): void;
   /** Which overlay is up changed, so the page shows another screen and input may change. */
   changed(): void;
-  /** Reads a new quest banner's hint aloud, and again from its speaker button. */
+  /** Reads a new quest banner's hint aloud, and again from its speaker button, and news' own line. */
   speech: Speech;
   /** Plays each toast's sound as it shows: a new quest, a step done, a quest's fanfare, and the news' own. */
   sound: Pick<SoundPlayer, 'play'>;
@@ -74,8 +74,8 @@ export type Story = {
   overlay(): StoryOverlay | null;
   /** Forgets the player's story, as when they leave the world. */
   reset(): void;
-  /** Shows other news in the quest toast's queue, led by a picture when it has one, with the sound it plays as it shows. */
-  news(lines: NewsLines, tone: NewsTone, picture?: NewsPicture, sound?: string): void;
+  /** Shows other news in the quest toast's queue, led by a picture when it has one, with the sound it plays and the line read aloud as it shows. */
+  news(lines: NewsLines, tone: NewsTone, picture?: NewsPicture, sound?: string, said?: NewsSaid): void;
   /** The story's flags, as the server last sent them; none before. */
   flags(): readonly string[];
   snapshot(): TestStory;
@@ -103,6 +103,7 @@ export function createStory(options: StoryOptions): Story {
       const hint = questHint(change, language);
       if (hint !== null) speech.onHint(hint);
     },
+    say: (words) => speech.onHint(words),
     play: (sound) => options.sound.play(sound),
   });
   const close = () => open(null);
@@ -197,7 +198,7 @@ export function createStory(options: StoryOptions): Story {
       toast.clear();
       close();
     },
-    news: (lines, tone, picture, sound) => toast.news(lines, tone, picture, sound),
+    news: (lines, tone, picture, sound, said) => toast.news(lines, tone, picture, sound, said),
     flags: () => saved?.flags ?? [],
     snapshot: () => ({
       story: saved,
