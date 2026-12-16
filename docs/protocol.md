@@ -549,7 +549,10 @@ is stepped at once with core's `arenaStep`, two core steps as the room runs them
 state is rebuilt as core's island and the inputs past the room's acknowledgement (`lastProcessed`)
 replayed on it. What the state leaves out (a dash still going, a knock's ticks) comes from the
 prediction's own creature at the acknowledged input. A correction is blended away over 120 ms, or
-snapped when the error is beyond 1.5 bodies (69 units). Only movement and dashes are predicted:
+snapped when the error is beyond 1.5 bodies (69 units). The correction as a root starts or ends is
+always blended (#261): the prediction cannot see a snare or a freeze coming, and keeps a rooted
+creature still until a state says it is free, so each edge is off by the walk of every input it
+runs ahead, up to 105 units at 150 ms of lag. Only movement and dashes are predicted:
 knocks and ring-outs come only from the server, and a cast you press is shown only as the start of
 its animation, the server's own cast then left out. The other creature is drawn 100 ms in the past
 (as `OTHERS_DELAY_MS` in the world), between snapshots placed by their tick (`arena-follow.ts`).

@@ -7,8 +7,11 @@ import type { STATUS_BITS as SERVER_STATUS_BITS } from '../../../server/src/aren
  * thumb without waiting a round trip. Each new server state is the base again: the inputs the
  * server has not yet acknowledged are replayed on top of it, and the gap between the old and the
  * new prediction is blended away over `BLEND_MS`, or jumped when it is past `SNAP_BODIES` bodies.
- * Only movement and dashes are predicted. Presses, knocks and ring-outs come from the server: the
- * replay holds no shots or zones, and a cast is only shown starting (`createCastEcho`).
+ * A correction as a root starts or ends is always blended, however far: the prediction cannot see
+ * a snare or a freeze coming, nor a root's end before a state says so, and either moves it by the
+ * walk of every input it runs ahead, past 1.5 bodies at 150 ms of lag. Only movement and dashes are
+ * predicted. Presses, knocks and ring-outs come from the server: the replay holds no shots or
+ * zones, and a cast is only shown starting (`createCastEcho`).
  */
 
 /** Core steps in each of the arena room's fixed steps; your input counts on the first only (apps/server/src/arena-room.ts). */
@@ -89,6 +92,7 @@ type Sent = { readonly seq: number; readonly input: ArenaInput; body: Body | nul
 type Glide = { readonly x: number; readonly y: number; readonly since: number };
 
 const tumbling = (body: ShownBody): boolean => (body.status & STATUS_BITS.tumbling) !== 0;
+const rooted = (body: ShownBody): boolean => (body.status & STATUS_BITS.rooted) !== 0;
 
 /**
  * Core's body for one the room shows. What the state leaves out comes from `carried`, the
@@ -120,7 +124,7 @@ function bodyOf(shown: ShownBody, carried: Body | null, content: ArenaContent): 
     cooldowns: [shown.cooldowns.at(0) ?? 0, shown.cooldowns.at(1) ?? 0, shown.cooldowns.at(2) ?? 0],
     turtle: shown.turtle,
     computer: false,
-    status: { slowPercent: 100, slowTicks: 0, rootTicks: (shown.status & STATUS_BITS.rooted) !== 0 ? HELD_TICKS : 0, shieldTicks: 0, shieldMove: null, reflectPercent: 0, shieldKnock: 0 },
+    status: { slowPercent: 100, slowTicks: 0, rootTicks: rooted(shown) ? HELD_TICKS : 0, shieldTicks: 0, shieldMove: null, reflectPercent: 0, shieldKnock: 0 },
     windup: null,
     lunge: null,
   };
@@ -172,6 +176,7 @@ export function createPredictor(side: Side, content: ArenaContent, sendMs: numbe
   let pending: Sent[] = [];
   let heardTick = -1;
   let heardAck = -1;
+  let heardRooted = false;
   let glide: Glide | null = null;
   const counts = { samples: 0, errorSum: 0, worstError: 0, snaps: 0, knocked: 0 };
   let corrections: number[] = [];
@@ -181,8 +186,8 @@ export function createPredictor(side: Side, content: ArenaContent, sendMs: numbe
     return glide && left > 0 ? { x: glide.x * left, y: glide.y * left } : { x: 0, y: 0 };
   };
 
-  /** Counts a correction and starts blending it, or jumps when it is too far. */
-  function correct(old: Body, next: Body, knocked: boolean, now: number) {
+  /** Counts a correction and starts blending it, or jumps when it is too far and `blendAny` is not set. */
+  function correct(old: Body, next: Body, knocked: boolean, blendAny: boolean, now: number) {
     const error = distance(old, next);
     if (knocked) counts.knocked += 1;
     else {
@@ -190,7 +195,7 @@ export function createPredictor(side: Side, content: ArenaContent, sendMs: numbe
       counts.errorSum += error;
       counts.worstError = Math.max(counts.worstError, error);
     }
-    if (error > snapUnits) {
+    if (error > snapUnits && !blendAny) {
       glide = null;
       if (!knocked) counts.snaps += 1;
       return;
@@ -226,7 +231,9 @@ export function createPredictor(side: Side, content: ArenaContent, sendMs: numbe
         sent.body = next?.bodies[side] ?? null;
       }
       const mine = shown.bodies.at(side);
-      if (!fresh && old && next && mine) correct(old, next.bodies[side], tumbling(mine), now);
+      const rootTurned = mine !== undefined && rooted(mine) !== heardRooted;
+      heardRooted = mine !== undefined && rooted(mine);
+      if (!fresh && old && next && mine) correct(old, next.bodies[side], tumbling(mine), rootTurned, now);
       if (fresh) glide = null;
       island = next;
       before = previous;
