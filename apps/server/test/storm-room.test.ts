@@ -62,7 +62,7 @@ async function walkOnto(who: Player, id: number) {
   const wisp = wisps(who).find((each) => each.id === id);
   if (!wisp) return;
   await send(who, 'walk.to', { x: wisp.x, y: wisp.y });
-  await until(() => !storm(who).wisps.has(String(id)), `wisp ${id} to pop`, Date.now() + 6_000);
+  await until(() => storm(who).wisps?.has(String(id)) === false, `wisp ${id} to pop`, Date.now() + 6_000);
 }
 
 /** A plain wisp `who` can walk onto without passing over another, so walking there pops exactly one. */
@@ -188,9 +188,9 @@ describe('storm events', () => {
     await walkTo(first, one!);
     await send(first, 'storm.pop', { wisp: gust.id });
     expect((await first.box.take<Refused>('refused')).reason).toBe('notNow');
-    expect(storm(first).wisps.has(String(gust.id))).toBe(true);
+    expect(storm(first).wisps?.has(String(gust.id))).toBe(true);
     await walkTo(second, two!);
-    await until(() => !storm(first).wisps.has(String(gust.id)), 'the gust to pop for both');
+    await until(() => storm(first).wisps?.has(String(gust.id)) === false, 'the gust to pop for both');
     expect(storm(first).helpers).toBe(2);
     await popPlain(first);
     await until(() => storm(first).phase === 'calmed', 'the rainbow');
@@ -221,7 +221,7 @@ describe('storm events', () => {
     await until(() => first.room.state.players.get(dropper.room.sessionId)?.connected === false, 'the drop to show');
     // Left alone, the courier who stayed gets one courier's target, and the gust calms into a plain wisp they can pop.
     await until(() => storm(first).target === TARGETS[0], 'the target to fall back for one');
-    expect(storm(first).wisps.get(String(gust.id))?.gust).toBe(false);
+    expect(storm(first).wisps?.get(String(gust.id))?.gust).toBe(false);
     expect({ helpers: storm(first).helpers, calm: storm(first).calm }).toEqual({ helpers: 0, calm: 0 });
   });
 
