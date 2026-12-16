@@ -179,7 +179,7 @@ device: `sounds`, the game's sound effects and haptics (on for every player unti
 off; the page plays them from `content/sounds.json` and keeps it on until the server says, see
 `apps/game/AGENTS.md` "Sound"), `turtle`, the player's easier arena setting (docs/arena.md, "The turtle setting"; off until
 they turn it on, and nothing reads it until arena fights are built), and `readToMe` ("Read to me",
-off for every player until they turn it on): while it is on, the page reads each talk line aloud in its speaker's voice and the hint of each new
+on for every new player until they turn it off; a player who has a save keeps what it holds): while it is on, the page reads each talk line aloud in its speaker's voice and the hint of each new
 quest banner in the narrator's, from the clips in `apps/game/public/voice/`. A speaker button on the
 talk box, the quest banner and each job card reads its words whatever the setting; a line without
 a clip has no button, or is silent.
@@ -1070,7 +1070,10 @@ empty button (core `gainXp`).
 
 Since v8 `settings` also hold `sounds`, the player's sound effects and haptics. A v7 save gets
 `sounds: true`, as a new player does: effects are part of the game, and the speaker in the
-settings turns them off. "Read to me" stays off until asked.
+settings turns them off. "Read to me" stays as the save has it.
+
+A player with no save yet starts with "Read to me" on (core `defaultSettings`). That changed no
+save: every save since v6 holds its own `readToMe`, so it is no new version.
 
 Since v9 a creature may also hold `firstFriend`, the name of the courier who gave it away in its
 first trade (1 to 16 characters, the rules of a profile name; see "Trading, phrases and emotes").

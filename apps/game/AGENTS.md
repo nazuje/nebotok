@@ -36,7 +36,11 @@ changing Phaser code, and use Phaser 4 APIs only.
   an automated browser sounds are made but never reach the speakers; the test hook's
   `sounds.played` lists the last 30 played, and `arena.sounds` every effect of the fight on screen.
   "Read to me" (`src/speech.ts`) plays the voice clips through one audio element
-  (`src/clip-player.ts`), while the player has it on or taps a speaker button.
+  (`src/clip-player.ts`), while the player has it on or taps a speaker button. It is on for every
+  new player (core `defaultSettings`), so a check's pages hear it unless their save turns it off;
+  under `?test=1` or in an automated browser every clip is asked for but plays muted, and the
+  checks' `watch` lets the page cut off a clip it was loading. `scripts/lib/voice-check.mjs` covers
+  a new player's first talk with it on, and a player with it on and then off.
 - **Test hook.** With `?test=1` only, `window.__nebotok` exposes `ready` (true once the map is
   drawn and the connection settled, with your own courier on it when connected), `stateAsText()`
   (JSON from `src/test-hook.ts`, including every player's tile and drawn position) and

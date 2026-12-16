@@ -1,5 +1,6 @@
 import { SoundsFile } from '@nebotok/core';
 import sounds from '../../../content/sounds.json';
+import { automatedBrowser } from './automated.ts';
 import { createSoundPlayer, type PlayedSound, type SoundPlayer } from './sound-player.ts';
 import { createWebAudioSynth } from './sound-synth.ts';
 import { tapSoundOf } from './sounds-ui.ts';
@@ -17,8 +18,7 @@ const GESTURES = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as
  * every sound but never send it to the speakers, since WebKit cannot be muted.
  */
 export function createSound(): SoundPlayer {
-  const automated = navigator.webdriver || new URLSearchParams(location.search).get('test') === '1';
-  const synth = createWebAudioSynth(automated);
+  const synth = createWebAudioSynth(automatedBrowser());
   const unlock = () => {
     if (!synth.unlock()) return;
     for (const type of GESTURES) document.removeEventListener(type, unlock, true);

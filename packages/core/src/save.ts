@@ -249,9 +249,13 @@ export const migrations: Readonly<Record<number, Migration>> = {
   8: (data) => data as z.infer<typeof SaveDataV8>,
 };
 
-/** A new player's settings: nothing is read aloud unless they ask, fights are not made easier, and game sounds are on. */
+/**
+ * A new player's settings: "Read to me" is on, so a child who can't read hears the game from the
+ * first talk (readers switch it off), fights are not made easier, and game sounds are on. Every
+ * save since v6 holds its own `readToMe`, so this reaches only players with no save yet.
+ */
 export function defaultSettings(): PlayerSettings {
-  return { readToMe: false, turtle: false, sounds: true };
+  return { readToMe: true, turtle: false, sounds: true };
 }
 
 const Envelope = z.object({ v: z.number().int().min(1), data: z.unknown() });

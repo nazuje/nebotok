@@ -19,8 +19,10 @@ rest, with no blood and no death, but spooky places and real villains are welcom
   in the settings turns them and the phone's buzzes off for that player. They play quieter under a
   "Read to me" voice. No music yet (chosen in Phase 3).
 - Text in English and Slovenian. Characters "talk" in short babble sounds while their words
-  appear. Important lines can also be read aloud with "Read to me": a computer voice now, and the
-  owner's recorded voice for the main characters later.
+  appear. Important lines are also read aloud with "Read to me": a computer voice now, and the
+  owner's recorded voice for the main characters later. It starts on for every new player, so a
+  child who can't read hears Bavko from the first talk; readers switch it off in the settings, and
+  the choice is saved with them.
 
 ## The story
 

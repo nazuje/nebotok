@@ -81,12 +81,14 @@ export function battleSave(world, { name, language }) {
 }
 
 /**
- * A new player's way to the starter choice: the hint points at the character who gives it, who
- * stands marked; tapping them walks up and opens the talk, where a tap shows the whole line at
- * once; talking on brings up the starter choice, which is checked, and the first starter taken.
+ * A new player's way to the starter choice: "Read to me" is on, the hint points at the character
+ * who gives it, who stands marked; tapping them walks up and opens the talk, where a tap shows the
+ * whole line at once; talking on brings up the starter choice, which is checked, and the first
+ * starter taken.
  */
 export async function chooseStarter(page, world, { language, say, expect, check, notes }) {
-  const hinted = await until(page, (s) => inWorld(s) && s.progress?.needsStarter === true && s.talkHint !== null && settledOn(s), 'the hint to the character who gives the first creature');
+  const hinted = await until(page, (s) => inWorld(s) && s.progress?.needsStarter === true && s.talkHint !== null && s.voice.readToMe !== null && settledOn(s), 'the hint to the character who gives the first creature');
+  expect(hinted.voice.readToMe === true, `a new player has "Read to me" ${hinted.voice.readToMe}, not on`);
   const giver = hinted.talkHint;
   expect(hinted.npcs.find((npc) => npc.id === giver)?.mark === 'newQuest', `${giver}, who gives the first creature, carries the mark ${JSON.stringify(hinted.npcs.find((npc) => npc.id === giver)?.mark)}`);
   await nextFrames(page);
