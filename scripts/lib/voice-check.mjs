@@ -1,22 +1,25 @@
 // "Read to me", played the way a player would against the real server, in muted headless Chromium
 // only: a page asks for a clip by URL, and the check answers every /voice/ request itself with an
-// empty clip, so nothing is ever heard, and notes each URL asked for. The player starts from the
-// story check's save (scripts/lib/story-check.mjs), carrying a delivery to a character. With "Read
-// to me" off, as for every player at first, the player turns it on in the settings and comes back
-// after a reload with it still on (it is saved with the player). Handing the delivery over, every
-// line with a clip is asked for as it starts, in its speaker's voice, and the banner of the step
-// done asks for its hint's clip, and again from its speaker button. A character then offering a
-// quest has its line read and then each choice in the narrator's voice, each choice showing its
-// picture, and all again from the talk box's speaker button; the quest is put off. With "Read to
-// me" turned off again, the character's next line asks for nothing until the talk box's speaker
-// button is tapped. Then a player beside the job board (scripts/lib/skill-saves.mjs) opens it and
-// taps a card's speaker button, which asks for the card's sentence. A line "Read to me" reads
-// babbles nothing; with it off, a line babbles in its speaker's voice as it types.
+// empty clip, so nothing is ever heard, and notes each URL asked for. A brand-new profile on a phone
+// and on a tablet has "Read to me" on without touching the settings: the first line of its first
+// talk, with the character who gives the starters, asks for its clip as it starts, each line of that
+// talk once, and taking a starter asks for nothing more. The story player starts from the story
+// check's save (scripts/lib/story-check.mjs), carrying a delivery to a character, with "Read to me"
+// on, as for every new player. Handing the delivery over, every line with a clip is asked for as it
+// starts, in its speaker's voice, and the banner of the step done asks for its hint's clip, and
+// again from its speaker button. A character then offering a quest has its line read and then each
+// choice in the narrator's voice, each choice showing its picture, and all again from the talk box's
+// speaker button; the quest is put off. The player turns "Read to me" off in the settings and comes
+// back after a reload with it still off (it is saved with the player): the character's next line
+// asks for nothing until the talk box's speaker button is tapped. Then a player beside the job board
+// (scripts/lib/skill-saves.mjs), who has turned it off, opens it and taps a card's speaker button,
+// which asks for the card's sentence. A line "Read to me" reads babbles nothing; with it off, a line
+// babbles in its speaker's voice as it types.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { jobLine } from '../../packages/core/src/index.ts';
 import { closeBoard, openBoard } from './board-check.mjs';
-import { inWorld, nextFrames, openTalk, readState, talkThrough, until } from './game-page.mjs';
+import { inWorld, nextFrames, offersStarter, openTalk, readState, settledOn, talkThrough, until } from './game-page.mjs';
 import { inTurn, poll } from './in-turn.mjs';
 import { ROOT } from './server-process.mjs';
 
@@ -234,15 +237,17 @@ export async function playVoice(page, world, plan, { language, asked, base, expe
     return;
   }
   const start = await until(page, (s) => inWorld(s) && s.voice.readToMe !== null, "the world with the player's settings");
-  expect(start.voice.readToMe === false, `a new player has "Read to me" ${start.voice.readToMe}, not off`);
-  await setReadToMe(page, true, { expect, check, shots: ['v1-settings-off', 'v2-settings-on'] });
-  await reload();
-  const back = await until(page, (s) => inWorld(s) && s.voice.readToMe !== null, 'the world after a reload');
-  expect(back.voice.readToMe === true, '"Read to me" was not saved with the player: off after a reload');
+  expect(start.voice.readToMe === true, `a new player has "Read to me" ${start.voice.readToMe}, not on`);
   await onTalk(page, world, plan, { language, asked, expect, check, notes });
   await choicesTalk(page, world, { language, asked, expect, check, notes });
-  await setReadToMe(page, false, { expect, check });
+  // The quest banner shows over the settings panel, so the screenshots wait until it has gone.
+  await until(page, (s) => s.questToast === null, 'the quest banner to go', 15_000).catch(() => {});
+  await setReadToMe(page, false, { expect, check, shots: ['v1-settings-on', 'v2-settings-off'] });
+  await reload();
+  const back = await until(page, (s) => inWorld(s) && s.voice.readToMe !== null, 'the world after a reload');
+  expect(back.voice.readToMe === false, '"Read to me" was not saved with the player: on again after a reload');
   await offTalk(page, world, plan, { language, asked, expect, notes });
+  await setReadToMe(page, true, { expect, check });
   expect(asked.length > 0, 'no clip was ever requested');
   await inTurn([...new Set(asked)], async (path) => {
     const response = await fetch(`${base}${path}`);
@@ -252,14 +257,53 @@ export async function playVoice(page, world, plan, { language, asked, base, expe
 }
 
 /**
- * The job board's speaker buttons, as a player beside the board with "Read to me" off: opening the
+ * A brand-new player's first talk, which "Read to me" reads without a tap in the settings: it is on
+ * as they enter the world and nothing is asked for before the talk. The first line of the character
+ * the hint points at, who gives the starters, asks for its clip in their voice as it starts, with
+ * no babble. Each line of the talk is read once, the last being the one the starter screen
+ * shows over, and taking a starter asks for nothing more. `asked` is silenceClips' list.
+ */
+export async function playFirstTalk(page, world, { language, asked, expect, check, notes }) {
+  const hinted = await until(page, (s) => inWorld(s) && s.progress?.needsStarter === true && s.voice.readToMe !== null && s.talkHint !== null && settledOn(s), 'a new player in the world, pointed at the first creature');
+  expect(hinted.voice.readToMe === true, `a new player has "Read to me" ${hinted.voice.readToMe}, not on`);
+  expect(hinted.voice.asked === 0 && asked.length === 0, `a new player asked for ${JSON.stringify(asked)} before talking to anyone`);
+  const giver = hinted.talkHint;
+  await openTalk(page, world, giver, { notes });
+  const { state, clip } = await firstLine(page, giver, language);
+  expect(clip !== null, `${giver}'s first line "${state.talk.line}" has no clip in ${language}`);
+  expect(state.voice.clip === clip, `with "Read to me" on from the start, ${giver}'s first line asked for ${state.voice.clip}, not ${clip}`);
+  expect(state.talk.babble === 0, `${giver}'s first line babbled ${state.talk.babble} syllables while "Read to me" read it`);
+  await until(page, () => asked.length > 0, "the first line's clip request", 5_000).catch(() => {});
+  expect(asked[0] === clip, `${giver}'s first line requested ${JSON.stringify(asked)}, not ${clip} first`);
+  await speakerShown(page, clip, `${giver}'s first line`, expect);
+  await check(`${giver}'s first line, read aloud`, 'v0-first-talk');
+  const offered = await talkThrough(page, { toward: offersStarter, stop: (s) => s.screen === 'starter' });
+  const last = offered.talk ? clipFor(language, offered.talk.speaker, offered.talk.line) : null;
+  if (last !== null) await until(page, () => asked.at(-1) === last, "the starter offer's clip request", 5_000).catch(() => {});
+  const shown = await readState(page);
+  expect(last === null || asked.at(-1) === last, `the line the starter screen shows over requested ${JSON.stringify(asked.at(-1))}, not ${last}`);
+  // The browser may fetch one clip more than once; the page's own count says how often a line was read.
+  const distinct = [...new Set(asked)];
+  expect(shown.voice.asked === distinct.length, `the first talk asked for ${shown.voice.asked} clips for ${distinct.length} lines with one (${JSON.stringify(distinct)}): a line was read twice`);
+  await nextFrames(page);
+  await check('the starter choice over the first talk, read aloud', 'v0b-starter');
+  await page.locator('.starter-choice').first().tap();
+  await until(page, (s) => s.screen === 'world' && s.progress?.needsStarter === false && s.talk === null, 'the world with the starter taken and the talk over');
+  // Long enough for a stray clip, such as a line read again as the talk closes, to be asked for.
+  await page.waitForTimeout(800);
+  const after = await readState(page);
+  expect(after.voice.asked === shown.voice.asked, `taking a starter asked for ${after.voice.asked - shown.voice.asked} more clips, ending ${after.voice.clip}`);
+}
+
+/**
+ * The job board's speaker buttons, as a player beside the board who turned "Read to me" off: opening the
  * board asks for nothing, each card shows its speaker button exactly when its sentence has a clip
  * (in the narrator's voice), and a tap on the delivery card's asks for its sentence's clip, which
  * the game's own server serves, while the board stays open. `plan` is boardSave's.
  */
 export async function playJobCard(page, plan, { language, asked, base, expect, check }) {
   const start = await until(page, (s) => inWorld(s) && s.voice.readToMe !== null, "the world with the board player's settings");
-  expect(start.voice.readToMe === false, `the board player has "Read to me" ${start.voice.readToMe}, not off`);
+  expect(start.voice.readToMe === false, `the board player, who turned "Read to me" off, has it ${start.voice.readToMe}`);
   const opened = await openBoard(page, plan, 'the job board');
   const before = { hook: opened.voice.asked, requests: asked.length };
   const clips = new Map(plan.jobs.map((job) => [job.job, clipFor(language, null, jobLine(TEMPLATES.get(job.template), job.count, job.to, language) ?? '')]));

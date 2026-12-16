@@ -80,11 +80,17 @@ describe('the turtle setting', () => {
   });
 });
 
+describe('"Read to me"', () => {
+  it('is on for a new player, so a child who cannot read hears the first talk', () => {
+    expect(defaultSettings().readToMe).toBe(true);
+  });
+});
+
 describe('the sounds setting', () => {
   it('is on for a new player, turns off and on, and keeps the other settings', () => {
     expect(defaultSettings().sounds).toBe(true);
     const off = setSounds({ ...defaultSettings(), turtle: true }, false);
-    expect(off).toEqual({ readToMe: false, turtle: true, sounds: false });
-    expect(setSounds(off, true)).toEqual({ readToMe: false, turtle: true, sounds: true });
+    expect(off).toEqual({ readToMe: true, turtle: true, sounds: false });
+    expect(setSounds(off, true)).toEqual({ readToMe: true, turtle: true, sounds: true });
   });
 });

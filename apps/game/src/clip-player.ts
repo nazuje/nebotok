@@ -12,6 +12,8 @@ const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
 export type ClipPlayerOptions = {
   /** A clip started or stopped playing, so sound effects play quieter under it. */
   playing?(playing: boolean): void;
+  /** Plays every clip muted: a check's page asks for each one, and none is heard. */
+  muted?: boolean;
 };
 
 /**
@@ -23,6 +25,7 @@ export type ClipPlayerOptions = {
 export function createClipPlayer(options: ClipPlayerOptions = {}): ClipPlayer & { state(): TestVoice } {
   const audio = new Audio();
   audio.preload = 'auto';
+  audio.muted = options.muted ?? false;
   let current: string | null = null;
   let last: string | null = null;
   let asked = 0;

@@ -91,16 +91,19 @@ export const reportCspViolations = () => {
   });
 };
 
-/** How each browser words a request the page cancelled itself: Chromium, then WebKit. */
-const CANCELLED = new Set(['net::ERR_ABORTED', 'Load request cancelled']);
+/** How each browser words a request the page cancelled itself: Chromium, then WebKit's two ways. */
+const CANCELLED = new Set(['net::ERR_ABORTED', 'Load request cancelled', 'cancelled']);
+
+/** A voice clip of the game's own: "Read to me" is on for every new player, and a line cuts off the clip before it. */
+const isVoiceClip = (url) => url.pathname.startsWith('/voice/');
 
 /**
  * Collects every sign of trouble on a page into `problems`, and refuses any request off
  * `allowedHost`. `expectStatus()` says when a refused login (a wrong PIN) is the point.
- * `mayCancel(url)` says which of its own server's requests the page may cancel, as an audio element
- * drops the clip it was loading when the next one starts; any other failure is a problem.
+ * `mayCancel(url)` says which of its own server's requests the page may cancel, by default a voice
+ * clip, which the audio element drops when the next line starts; any other failure is a problem.
  */
-export function watch(context, page, problems, { allowedHost, expectStatus = () => false, mayCancel = () => false }) {
+export function watch(context, page, problems, { allowedHost, expectStatus = () => false, mayCancel = isVoiceClip }) {
   page.on('console', (message) => {
     if (message.type() !== 'error') return;
     if (shooting.has(page) && SCREENSHOT_STYLE_NOISE.test(message.text())) return;

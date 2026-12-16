@@ -35,11 +35,11 @@
 // toast. Against its own server, each browser's 360px part also plays the loadout picker on a phone,
 // a tablet and at 360px (scripts/lib/loadout-check.mjs): locked buttons that a tap leaves alone, a
 // battle won to a new move, its toast, holding the move to try it, putting it on button 2, finding
-// it there after a reload, and the turtle setting. At 360px in muted
-// Chromium, against its own server, a player hears "Read to me" (scripts/lib/voice-check.mjs): the
-// right clip asked for each line and quest hint with it on, none with it off but from a speaker
-// button, and a job card's sentence from its speaker button, every clip answered with silence by
-// the check. Fails on any console
+// it there after a reload, and the turtle setting. In muted Chromium, against its own server, a
+// player hears "Read to me" (scripts/lib/voice-check.mjs): a new profile on a phone and on a tablet
+// hears its first talk without touching the settings, and at 360px the right clip is asked for each
+// line and quest hint with it on, none with it off but from a speaker button, and a job card's
+// sentence from its speaker button, every clip answered with silence by the check. Fails on any console
 // error, page error, failed or outside request, a missing connection, a language toggle that does
 // not change the text, small touch targets, or sideways scrolling at 360px wide.
 //   node scripts/browser-check.mjs [--out <dir>] [--url <base>] [--part <name>]
@@ -51,7 +51,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Client } from '@colyseus/sdk';
-import { MAX_PROFILES, PIN_LOCK_MS, PLAYER_SPAWN, PROTOCOL_VERSION, SERVER_MESSAGES, isWalkable } from '../packages/core/src/index.ts';
+import { MAX_PROFILES, PIN_LOCK_MS, PLAYER_SPAWN, PROTOCOL_VERSION, SERVER_MESSAGES, defaultSettings, isWalkable } from '../packages/core/src/index.ts';
 import {
   BROWSERS,
   DEVICES,
@@ -100,8 +100,8 @@ import { inTurn, poll, sleep } from './lib/in-turn.mjs';
 import { deleteProfile, prepareSave } from './lib/prepared-saves.mjs';
 import { ROOT, startServer } from './lib/server-process.mjs';
 import { BROWSER_CHECK_PARTS } from './lib/browser-check-parts.mjs';
-import { battlerName, boardName, botName, deviceName, learnerName, loadoutName, lockedName, pinlessName, runTag, skillerName, storyName, voiceName } from './lib/test-players.mjs';
-import { playJobCard, playVoice, silenceClips } from './lib/voice-check.mjs';
+import { battlerName, boardName, botName, deviceName, firstTalkName, learnerName, loadoutName, lockedName, pinlessName, runTag, skillerName, storyName, voiceName } from './lib/test-players.mjs';
+import { playFirstTalk, playJobCard, playVoice, silenceClips } from './lib/voice-check.mjs';
 
 const { values } = parseArgs({ options: { out: { type: 'string' }, url: { type: 'string' }, part: { type: 'string' } } });
 const parts = values.part === undefined ? BROWSER_CHECK_PARTS : BROWSER_CHECK_PARTS.filter((part) => part.name === values.part);
@@ -1213,12 +1213,12 @@ async function checkBoardNarrow(browser, browserName, bot) {
 
 /**
  * "Read to me" at 360px, on our own server only (scripts/lib/voice-check.mjs): a player prepared
- * with the story check's save, carrying a delivery, hears nothing until a speaker button is tapped,
- * turns "Read to me" on, finds it still on after a reload, and hands the delivery over with each
- * line's clip and the banner's hint asked for. A player beside the job board then taps a card's
- * speaker button and its sentence's clip is asked for. Every clip is answered with silence and
- * service workers are blocked, so each one asked for reaches the check. Each player is deleted
- * afterwards.
+ * with the story check's save, carrying a delivery, has it on as every new player does, hands the
+ * delivery over with each line's clip and the banner's hint asked for, turns it off, finds it still
+ * off after a reload, and hears nothing until a speaker button is tapped. A player beside the job
+ * board, who has turned it off, then taps a card's speaker button and its sentence's clip is asked
+ * for. Every clip is answered with silence and service workers are blocked, so each one asked for
+ * reaches the check. Each player is deleted afterwards.
  */
 async function checkVoice(browser, browserName, language, bot) {
   const label = `${browserName}-360px-${language}`;
@@ -1264,7 +1264,7 @@ async function checkVoice(browser, browserName, language, bot) {
   const boarder = await api('/profiles', { body: { name, avatar: 'orange' }, address: nextAddress() });
   if (boarder.status !== 201) throw new Error(`browser-check: making ${name} for the job board answered ${boarder.status}`);
   const board = boardSave(bot, { name, language });
-  prepareSave(dataDir, boarder.data.id, board.data);
+  prepareSave(dataDir, boarder.data.id, { ...board.data, settings: { ...defaultSettings(), readToMe: false } });
   try {
     await page.goto(`${server.base}/?test=1`);
     await until(page, (s) => s.screen === 'profiles', 'the profile list for the board player');
@@ -1279,6 +1279,59 @@ async function checkVoice(browser, browserName, language, bot) {
     deleteProfile(dataDir, boarder.data.id);
   }
   results.push({ label: `${label} (read to me)`, ok: problems.length === 0, problems, screenshots, notes });
+}
+
+/** Where a new profile hears its first talk: a phone and a tablet, in crossed languages. */
+const FIRST_TALK_RUNS = [
+  { device: 'iphone-portrait', language: 'en' },
+  { device: 'ipad-landscape', language: 'sl' },
+];
+
+/**
+ * A brand-new profile on a phone or a tablet, made with no save, hears its first talk with "Read
+ * to me" on without opening the settings (playFirstTalk in scripts/lib/voice-check.mjs). Every clip
+ * is answered with silence and service workers are blocked, so each one asked for reaches the check.
+ * The player is deleted afterwards.
+ */
+async function checkFirstTalk(browser, browserName, run, bot) {
+  const { language } = run;
+  const device = DEVICES.find((each) => each.name === run.device);
+  const label = `${browserName}-${device.name}-${language}`;
+  const problems = [];
+  const screenshots = [];
+  const notes = [];
+  const expect = (ok, message) => {
+    if (!ok) problems.push(message);
+  };
+  const name = firstTalkName(browserName, device.name, language, TAG);
+  const made = await api('/profiles', { body: { name, avatar: 'green' }, address: nextAddress() });
+  if (made.status !== 201) throw new Error(`browser-check: making ${name} answered ${made.status}`);
+  await spaceRuns();
+  const context = await browser.newContext({ ...device.descriptor, serviceWorkers: 'block', extraHTTPHeaders: asDevice(nextAddress()) });
+  const asked = await silenceClips(context);
+  await context.addInitScript(presetLanguage, language);
+  await context.addInitScript(reportCspViolations);
+  const page = await context.newPage();
+  watch(context, page, problems, { allowedHost });
+  const check = async (where, step) => {
+    for (const target of await smallTargets(page)) problems.push(`${where}: touch target under ${MIN_TARGET_PX}px: ${target}`);
+    const path = join(shots, `${label}-${step}.png`);
+    await screenshot(page, path);
+    screenshots.push(path);
+  };
+  try {
+    await page.goto(`${server.base}/?test=1`);
+    await until(page, (s) => s.screen === 'profiles', 'the profile list');
+    await page.locator(`.profile-card[data-profile-id="${made.data.id}"]`).tap();
+    await playFirstTalk(page, bot, { language, asked, expect, check, notes });
+    await signOut(page);
+  } catch (error) {
+    problems.push(error.message.split('\n')[0]);
+  } finally {
+    await context.close();
+    deleteProfile(dataDir, made.data.id);
+  }
+  results.push({ label: `${label} (first talk read to me)`, ok: problems.length === 0, problems, screenshots, notes });
 }
 
 /** Fills our own server's list to MAX_PROFILES over the API, the way a big family would. */
@@ -1385,6 +1438,7 @@ async function playPart(browser, part, bot) {
   const relock = plays('locks') && LOCAL ? await lockedTwiceLater(name) : null;
   const runs = DEVICES.filter((device) => part.devices.includes(device.name)).flatMap((device) => LANGUAGES.map((language) => ({ device, language })));
   await inTurn(runs, ({ device, language }) => timed(() => checkDevice(browser, name, device, language, bot)));
+  if (part.voice && LOCAL) await inTurn(FIRST_TALK_RUNS, (run) => timed(() => checkFirstTalk(browser, name, run, bot)));
   if (part.voice && LOCAL) await inTurn(LANGUAGES, (language) => timed(() => checkVoice(browser, name, language, bot)));
   if (plays('locks')) {
     const lockedId = LOCAL ? await lockedProfile(name) : null;

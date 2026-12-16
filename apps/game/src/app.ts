@@ -2,6 +2,7 @@ import { samePoint, walkMessage, type Language, type LoginResponse, type Point, 
 import { AUTO, Game, Scale } from 'phaser';
 import { addPin, listProfiles, logout } from './api.ts';
 import { createArena } from './arena/arena-link.ts';
+import { automatedBrowser } from './automated.ts';
 import { createBattles } from './battles.ts';
 import { createBubbles } from './bubbles.ts';
 import { createClipPlayer } from './clip-player.ts';
@@ -154,7 +155,7 @@ const playerSettings = createPlayerSettings({
     sound.setOn(playerSettings.sounds() ?? true);
   },
 });
-const clips = createClipPlayer({ playing: (playing) => sound.setDucked(playing) });
+const clips = createClipPlayer({ playing: (playing) => sound.setDucked(playing), muted: automatedBrowser() });
 const speech = createSpeech({ language: () => language, readToMe: () => playerSettings.readToMe() === true, player: clips });
 const duels = createDuels(element<HTMLElement>('#duel'), {
   language: () => language,

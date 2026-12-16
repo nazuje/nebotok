@@ -44,7 +44,7 @@ product.
 - **Clear:** an 8-year-old knows what to do within a few seconds with the sound off, without
   reading instructions.
 - **Without reading:** a child who can't read knows what to do and what happened, with the sound
-  off. Once voice exists, also with Read to me on.
+  off. Also with Read to me on, as every new player starts, and with it switched off.
 - **Touch:** targets are at least 48px, nothing scrolls sideways, thumbs reach what matters, and
   nothing needs hover or a keyboard.
 - **Both languages:** no English leaks into Slovenian or the reverse, and the longer text still fits.

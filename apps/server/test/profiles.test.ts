@@ -253,12 +253,12 @@ describe('progress', () => {
     expect(temp.services.progress.load(id)).toEqual(save);
   });
 
-  it('upgrades an old save it finds in the database', async () => {
+  it('upgrades an old save it finds in the database, keeping "Read to me" off as it was before it existed', async () => {
     const { id } = await created('Old Courier');
     temp.services.db
       .prepare('INSERT INTO player_progress (player_id, save_version, data, updated_at) VALUES (?, 1, ?, 0)')
       .run(id, JSON.stringify({ name: 'Old Courier', language: 'en', createdAt: '2026-01-01T09:00:00Z' }));
-    expect(temp.services.progress.load(id)).toEqual({ v: SAVE_VERSION, data: { name: 'Old Courier', language: 'en', createdAt: '2026-01-01T09:00:00Z', position: null, ...emptyProgress(), settings: defaultSettings() } });
+    expect(temp.services.progress.load(id)).toEqual({ v: SAVE_VERSION, data: { name: 'Old Courier', language: 'en', createdAt: '2026-01-01T09:00:00Z', position: null, ...emptyProgress(), settings: { ...defaultSettings(), readToMe: false } } });
   });
 
   it('loads a save naming a species that was renamed as the species that replaced it', async () => {
