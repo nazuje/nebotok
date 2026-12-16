@@ -153,6 +153,31 @@ export const tappable = (page, spot) => {
 export const tilesToScreen = (page, tiles) => page.evaluate(([key, list]) => list.map(({ x, y }) => window[key].tileToScreen(x, y)), [HOOK, tiles]);
 
 /**
+ * Waits until the camera has all but caught up with the courier. It eases after a courier that
+ * stops, closing a share of the gap each frame, for a second or more on a busy machine, and a tap
+ * aimed while it is still far behind lands a tile further on. Two frames in a row that move the map
+ * at most a pixel leave a few pixels to go. After `timeoutMs` the tap goes ahead anyway.
+ */
+export const cameraStill = (page, timeoutMs = 5_000) =>
+  page.evaluate(
+    ([key, wait]) =>
+      new Promise((resolve) => {
+        const ends = performance.now() + wait;
+        let last = null;
+        let still = 0;
+        const look = () => {
+          const at = window[key].tileToScreen(0, 0);
+          still = at && last && Math.abs(at.x - last.x) <= 1 && Math.abs(at.y - last.y) <= 1 ? still + 1 : 0;
+          last = at;
+          if (still >= 2 || performance.now() > ends) resolve(still >= 2);
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      }),
+    [HOOK, timeoutMs],
+  );
+
+/**
  * Waits until the page's state passes `check`, and returns that state. The page must also be
  * `ready` unless `ready: false` (a page in the middle of a dropped connection is not).
  */
@@ -350,13 +375,14 @@ async function nextTap(page, world, self, to, careful) {
 
 /**
  * Walks the page's courier to `to` by taps: on the on-screen tile nearest it on foot, waiting for
- * the courier to stop, until it stands there. Walks keep out of the tall grass when they can. A
- * wild battle on the way is run from and noted in `notes`, unless `meet` asks for one, when the walk
- * ends there instead. Returns the last state.
+ * the courier to stop and the camera to catch up, until it stands there. Walks keep out of the tall
+ * grass when they can. A wild battle on the way is run from and noted in `notes`, unless `meet`
+ * asks for one, when the walk ends there instead. Returns the last state.
  */
 export async function walkByTaps(page, world, to, { notes, meet = false, taps = MAX_TAPS }) {
   const state = await until(page, (s) => settledOn(s) || (meet && s.screen === 'battle'), 'the courier to stand still before walking');
   if (state.screen === 'battle') return state;
+  await cameraStill(page);
   const self = selfIn(state);
   if (self.x === to.x && self.y === to.y) return state;
   if (taps === 0) throw new Error(`still at ${self.x},${self.y} after ${MAX_TAPS} taps toward ${to.x},${to.y}`);

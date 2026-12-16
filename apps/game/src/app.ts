@@ -296,8 +296,9 @@ const stormEvents = createStormEvents(element<HTMLElement>('#storm-event'), {
   flags: () => story.flags(),
   requests,
   sound,
+  speech,
   toast: (id) => hud.toast(id),
-  news: (lines, picture, soundId) => story.news(lines, 'good', picture, soundId),
+  news: (lines, picture, soundId, said) => story.news(lines, 'good', picture, soundId, said),
   lookAt: (tile) => scene.lookAt(tile),
 });
 /** How long a spot rests after a success, in ms: its skill's `restSeconds`. */

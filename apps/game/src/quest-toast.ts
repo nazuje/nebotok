@@ -68,11 +68,14 @@ export type NewsLines = (language: Language) => string[];
 /** A picture leading a toast's lines, so a player who cannot read gets the news too. */
 export type NewsPicture = (language: Language) => HTMLElement | null;
 
+/** The line read aloud as a toast first comes into view, in the language shown then. */
+export type NewsSaid = (language: Language) => string;
+
 /**
  * `heard`: the toast has come into view once, so coming back after a screen covered it is not news
  * again. `sound`: the sound it plays as it first comes into view, if any.
  */
-type Entry = ({ readonly kind: 'quest'; readonly change: QuestChanged } | { readonly kind: 'news'; readonly tone: NewsTone; readonly lines: NewsLines; readonly picture: NewsPicture | null }) & {
+type Entry = ({ readonly kind: 'quest'; readonly change: QuestChanged } | { readonly kind: 'news'; readonly tone: NewsTone; readonly lines: NewsLines; readonly picture: NewsPicture | null; readonly said: NewsSaid | null }) & {
   readonly sound: string | null;
   heard: boolean;
 };
@@ -97,6 +100,8 @@ export type QuestToastOptions = {
   readonly speaker?: (change: QuestChanged, language: Language) => HTMLElement | null;
   /** A quest banner came into view for the first time, such as to read its hint aloud. */
   readonly shown?: (change: QuestChanged, language: Language) => void;
+  /** Other news with a line to read aloud came into view for the first time: reads `words`. */
+  readonly say?: (words: string) => void;
   /** Plays the sound a toast came with, as it first comes into view. */
   readonly play?: (sound: string) => void;
 };
@@ -104,8 +109,8 @@ export type QuestToastOptions = {
 export type QuestToast = {
   /** Shows a quest change for QUEST_TOAST_MS of the world being in view, after any shown or waiting before it, with the sound it plays as it shows. */
   show(change: QuestChanged, sound?: string): void;
-  /** Shows other news the same way, in the same queue: what a skill gave, a level up, a refused start, a job's progress. */
-  news(lines: NewsLines, tone: NewsTone, picture?: NewsPicture, sound?: string): void;
+  /** Shows other news the same way, in the same queue: what a skill gave, a level up, a refused start, a job's progress, a storm's reward (with `said`, its line read aloud). */
+  news(lines: NewsLines, tone: NewsTone, picture?: NewsPicture, sound?: string, said?: NewsSaid): void;
   clear(): void;
   /** Redraws in the current language when it changed. While `inView` is false (a screen covers the world) the toast waits. */
   render(inView: boolean): void;
@@ -174,6 +179,7 @@ export function createQuestToast(root: HTMLElement, language: () => Language, op
         current.heard = true;
         if (current.sound !== null) options.play?.(current.sound);
         if (current.kind === 'quest') options.shown?.(current.change, language());
+        else if (current.said !== null) options.say?.(current.said(language()));
       }
     }
     if (!visible && showing) {
@@ -205,8 +211,8 @@ export function createQuestToast(root: HTMLElement, language: () => Language, op
     show: (change, sound) => {
       waiting.push({ kind: 'quest', change, sound: sound ?? null, heard: false });
     },
-    news: (lines, tone, picture, sound) => {
-      waiting.push({ kind: 'news', tone, lines, picture: picture ?? null, sound: sound ?? null, heard: false });
+    news: (lines, tone, picture, sound, said) => {
+      waiting.push({ kind: 'news', tone, lines, picture: picture ?? null, said: said ?? null, sound: sound ?? null, heard: false });
     },
     clear: () => {
       waiting.length = 0;

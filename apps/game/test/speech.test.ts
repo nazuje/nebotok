@@ -76,6 +76,17 @@ describe('speech', () => {
     expect(on.heard).toEqual(['/voice/en/aaaa.mp3', 'stop']);
   });
 
+  it('reads a hint\'s following lines after it, one once the one before ends, and none with "Read to me" off', () => {
+    const on = speechWith(true);
+    on.speech.onHint('Find the shrine.', ['No clip.', 'Yes!']);
+    expect(on.heard).toEqual(['/voice/en/aaaa.mp3']);
+    on.end();
+    expect(on.heard).toEqual(['/voice/en/aaaa.mp3', '/voice/en/yyyy.mp3']);
+    const off = speechWith(false);
+    off.speech.onHint('Find the shrine.', ['Yes!']);
+    expect(off.heard).toEqual([]);
+  });
+
   it('plays a speaker button\'s line whatever the setting, and says which lines have a clip', () => {
     const { heard, speech } = speechWith(false);
     speech.say(PIP, 'Hello!');
