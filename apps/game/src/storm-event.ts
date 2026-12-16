@@ -1,5 +1,6 @@
 import { CLIENT_MESSAGES, islandOpen, SERVER_MESSAGES, StormsFile, type Language, type Point, type Refused, type StormEndedMessage, type StormRewardMessage, type StringId, type WorldMap } from '@nebotok/core';
 import storms from '../../../content/storms.json';
+import type { StormState } from '../../server/src/world-state.ts';
 import type { WorldRoom } from './connection.ts';
 import { el, pictureButton } from './dom.ts';
 import { islandById } from './islands.ts';
@@ -10,7 +11,7 @@ import type { SoundPlayer } from './sound.ts';
 import { stormSound } from './sounds-world.ts';
 import type { Speech } from './speech.ts';
 import { StormSky, type DrawnStormSky } from './storm-event-scene.ts';
-import { STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type ShownWisp, type StormFacts, type StormSaid, type StormShown } from './storm-event-model.ts';
+import { shownWisps, STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type ShownWisp, type StormFacts, type StormSaid, type StormShown } from './storm-event-model.ts';
 import { format, text } from './strings.ts';
 import type { WorldScene } from './world-scene.ts';
 
@@ -73,11 +74,9 @@ export type StormEvents = {
 function factsOf(room: WorldRoom | null): StormFacts | null {
   const storm = room?.state?.storm;
   if (!storm) return null;
-  const wisps: ShownWisp[] = [];
-  storm.wisps.forEach((wisp) => wisps.push({ id: wisp.id, x: wisp.x, y: wisp.y, gust: wisp.gust }));
-  wisps.sort((a, b) => a.id - b.id);
+  const sent: StormState['wisps'] | undefined = storm.wisps;
   const { island, map, phase, calm, target, secondsLeft, helpers } = storm;
-  return { island, map, phase, calm, target, secondsLeft, helpers, wisps };
+  return { island, map, phase, calm, target, secondsLeft, helpers, wisps: shownWisps(sent) };
 }
 
 /** The calm meter on the storm's island: how far the shared calm has come, and a word on gusts while one is there. */

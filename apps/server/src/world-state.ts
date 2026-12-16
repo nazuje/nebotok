@@ -4,7 +4,7 @@ import { schema, t, type SchemaType } from '@colyseus/schema';
  * What every client sees of a player: only what the world shows. No profile id, PIN, token, team or
  * battle. `x`
  * and `y` are the tile the player occupies or is stepping onto (see Walker in packages/core), on
- * the island map `map`. Clients show only the couriers on their own island.
+ * the island map `map`. Each client receives only the couriers on its own island, and its own.
  */
 export const Player = schema(
   {
@@ -72,8 +72,8 @@ export const StormState = schema(
     secondsLeft: t.uint16().default(0),
     /** How many couriers have popped a wisp of it. */
     helpers: t.uint8().default(0),
-    /** By wisp id, so a pop removes one and a drift moves one. */
-    wisps: t.map(StormWisp),
+    /** By wisp id, so a pop removes one and a drift moves one. Only the couriers on the storm's island get them (`island-views.ts`). */
+    wisps: t.map(StormWisp).view(),
   },
   'StormState',
 );
@@ -84,7 +84,8 @@ export const WorldState = schema(
     playerCount: t.uint16().default(0),
     /** How long one step takes, for clients that predict movement with the same rules. */
     stepMs: t.uint16(),
-    players: t.map(Player),
+    /** Each client gets its own courier and the others on its island (`island-views.ts`). */
+    players: t.map(Player).view(),
     storm: t.ref(StormState),
   },
   'WorldState',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type StormFacts } from '../src/storm-event-model.ts';
+import { shownWisps, STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type StormFacts } from '../src/storm-event-model.ts';
 import { ISLANDS } from '../src/islands.ts';
 import { stormSound } from '../src/sounds-world.ts';
 import { text } from '../src/strings.ts';
@@ -61,6 +61,26 @@ describe('what a page shows of the storm', () => {
     expect(stormSaid(gusty, { shown: 'calmed', wisps: [] }, true, true)).toEqual([]);
     expect(stormSaid(gusty, { shown: 'drifted', wisps: [] }, true, true)).toEqual(['drifted']);
     expect(stormSaid({ shown: 'calmed', wisps: [] }, none, false, false)).toEqual([]);
+  });
+
+  it('copies the wisps the room sends by id, and none off the storm island where it sends no map at all', () => {
+    expect(shownWisps(undefined)).toEqual([]);
+    expect(shownWisps(new Map())).toEqual([]);
+    expect(shownWisps(new Map([['2', wisp(2, 3, 3, true)], ['1', wisp(1, 1, 1)]]))).toEqual([wisp(1, 1, 1), wisp(2, 3, 3, true)]);
+  });
+
+  it('hears and reads only the banner off the storm island, and nothing pops as the wisps go with leaving it', () => {
+    const offIsland = { shown: 'elsewhere' as const, wisps: shownWisps(undefined) };
+    const gusty = { shown: 'here' as const, wisps: [wisp(1, 1, 1), wisp(2, 2, 2, true)] };
+    expect(stormHeard({ shown: 'none', wisps: [] }, offIsland)).toBe('far');
+    expect(stormSaid({ shown: 'none', wisps: [] }, offIsland, false, false)).toEqual(['far']);
+    expect(stormSaid(offIsland, offIsland, false, false)).toEqual([]);
+    // Gliding off: the server stops sending the wisps in the same patch the courier lands elsewhere.
+    expect(stormHeard(gusty, offIsland)).toBe('far');
+    expect(stormSaid(gusty, offIsland, true, false)).toEqual(['far']);
+    // Landing under it: the wisps come with the landing, and the gust rule is read with the arrival.
+    expect(stormHeard(offIsland, gusty)).toBe('arrive');
+    expect(stormSaid(offIsland, gusty, false, false)).toEqual(['here', 'gust']);
   });
 
   it('has a committed clip for every storm line it reads, the needs-two toast, the thanks and every island name, in both languages', () => {

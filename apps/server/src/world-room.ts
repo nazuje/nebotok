@@ -169,6 +169,7 @@ import type { Log } from './log.ts';
 import { sessionKey, type ProfileStore } from './profiles.ts';
 import type { ProgressStore } from './progress.ts';
 import { boardOpen, jobsJoined } from './jobs.ts';
+import { islandViews } from './island-views.ts';
 import { createRateLimiter } from './rate-limit.ts';
 import type { StormRequestStore } from './storm-requests.ts';
 import { STORM_REQUEST_CHECK_MS, createStormDesk, type StormEnded, type StormSeat } from './storms.ts';
@@ -403,6 +404,8 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
      * `at` is when the storm ended: a profile made after it only has the id of a deleted helper.
      */
     private readonly stormRewardsOwed = new Map<number, { readonly island: string; readonly at: number }>();
+    /** Each client's view of the state: the couriers on its island and its storm's wisps. */
+    private readonly views = islandViews(this.state, () => this.clients);
 
     override messages = {
       [CLIENT_MESSAGES.ping]: validate(z.strictObject({ sentAt: z.number().finite() }), (client: Client, { sentAt }) => {
@@ -523,6 +526,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       WorldRoom.seated.set(seat.playerId, { room: this, sessionId: client.sessionId });
       this.state.players.set(client.sessionId, player);
       this.show(client.sessionId, seat);
+      this.views.open(client);
       this.state.playerCount = this.state.players.size;
       client.send(SERVER_MESSAGES.welcome, welcome(WORLD, this.state.playerCount, arenaContent !== null));
       client.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
@@ -564,6 +568,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
         return;
       }
       if (player) player.connected = true;
+      this.views.open(client);
       // Messages sent while the connection was down are lost, so the client gets the truth again.
       if (seat) {
         client.send(SERVER_MESSAGES.progress, progressMessage(seat.progress, world.battle));
@@ -595,6 +600,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       this.seats.delete(client.sessionId);
       const held = seat && WorldRoom.seated.get(seat.playerId);
       if (seat && held?.room === this && held.sessionId === client.sessionId) WorldRoom.seated.delete(seat.playerId);
+      this.views.close(client);
       this.state.players.delete(client.sessionId);
       this.state.playerCount = this.state.players.size;
       log.info('player left', { roomId: this.roomId, sessionId: client.sessionId, code, playerCount: this.state.playerCount });
@@ -771,6 +777,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       this.checkAsks(at);
       this.checkTrades(at);
       this.tickStorm(at);
+      this.views.tick();
     }
 
     /** A step ended on `tile`: rest at a shrine in reach, reach the marks in reach, then maybe meet a wild creature in tall grass. */
@@ -1188,6 +1195,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       const player = this.state.players.get(sessionId);
       if (player) player.map = onMap.id;
       this.show(sessionId, seat);
+      this.views.sync();
     }
 
     /**
@@ -1372,6 +1380,8 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     /** Why the player at \`sessionId\` may not ask the one at \`to\` for a duel now, or null. */
     private askRefusal(sessionId: string, seat: Seat, to: string, other: Seat | undefined): RefusalReason | null {
       if (!other || to === sessionId || other.replaced) return 'invalid';
+      // Before any busy check, so an ask tells nothing of what a courier on another island is doing.
+      if (other.map !== seat.map) return 'tooFar';
       const busy = this.duelBusy(seat);
       if (busy !== null) return busy;
       if (!arenaContent || this.asking(sessionId, to) || !canDuel(seat.progress.team) || !this.canStartDuel(other) || this.duels.paused(seat.playerId, other.playerId, now())) return 'notNow';
@@ -1527,11 +1537,12 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     private watchRefusal(sessionId: string, seat: Seat, who: string): RefusalReason | null {
       const duellist = this.seats.get(who);
       if (!duellist || who === sessionId || duellist.replaced) return 'invalid';
+      // Before any busy check, so a watch tells nothing of whether a courier on another island duels.
+      if (duellist.map !== seat.map) return 'tooFar';
       const busy = this.duelBusy(seat);
       if (busy !== null) return busy;
       const fight = duellist.fight;
       if (!fight?.duel || this.asking(sessionId)) return 'notNow';
-      if (duellist.map !== seat.map) return 'tooFar';
       return [...this.seats.values()].filter((each) => each.watching === fight.id).length >= DUEL_WATCHERS ? 'full' : null;
     }
 
@@ -1629,6 +1640,8 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     /** Why the player at `sessionId` may not ask the one at `to` to trade now, or null. */
     private tradeAskRefusal(sessionId: string, seat: Seat, to: string, other: Seat | undefined): RefusalReason | null {
       if (!other || to === sessionId || other.replaced) return 'invalid';
+      // Before any busy check, so an ask tells nothing of what a courier on another island is doing.
+      if (other.map !== seat.map) return 'tooFar';
       const busy = this.tradeBusy(seat);
       if (busy !== null) return busy;
       if (this.asking(sessionId, to) || !canTrade(seat.progress) || !this.canOpenTrade(other) || this.tradeAsks.paused(seat.playerId, other.playerId, now())) return 'notNow';
