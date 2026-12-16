@@ -88,7 +88,8 @@ describe('gliding', () => {
 
     server.clock.offset = GLIDE_MS;
     const landing = landingOn(vetrnica(), 'post-glide');
-    await until(() => shown(flyer)?.map === VETRNICA && shown(flyer)?.gliding === false && shown(other, flyer)?.map === VETRNICA, 'both to see the landing');
+    // Landed on another island, the flyer is no longer sent to the courier left behind.
+    await until(() => shown(flyer)?.map === VETRNICA && shown(flyer)?.gliding === false && shown(other, flyer) === undefined, 'the landing, out of the stayer\'s view');
     expect({ x: shown(flyer)?.x, y: shown(flyer)?.y }).toEqual(landing);
     await until(() => storedAt(flyer)?.map === VETRNICA, 'the landing to be saved');
     expect(storedAt(flyer)).toMatchObject({ map: VETRNICA, ...landing });

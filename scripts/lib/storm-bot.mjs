@@ -21,14 +21,16 @@ async function popUntilOver(bot, pops = 0) {
   const { room, me, storm, deadline } = bot;
   if (storm().phase !== 'active' || Date.now() > deadline) return pops;
   const here = me();
-  const wisp = [...storm().wisps.values()].filter((each) => !each.gust).toSorted((a, b) => steps(here, a) - steps(here, b) || a.id - b.id)[0];
+  // The server sends the wisps only to couriers on the storm's island, so the map may be missing.
+  const wisps = () => [...(storm().wisps?.values() ?? [])];
+  const wisp = wisps().filter((each) => !each.gust).toSorted((a, b) => steps(here, a) - steps(here, b) || a.id - b.id)[0];
   if (!wisp) {
-    await poll(() => storm().phase !== 'active' || [...storm().wisps.values()].some((each) => !each.gust), { deadline: Date.now() + WISP_MS });
+    await poll(() => storm().phase !== 'active' || wisps().some((each) => !each.gust), { deadline: Date.now() + WISP_MS });
     return popUntilOver(bot, pops);
   }
   const key = String(wisp.id);
   room.send('walk.to', { x: wisp.x, y: wisp.y });
-  const popped = await poll(() => !storm().wisps.has(key) || storm().phase !== 'active', { deadline: Date.now() + WISP_MS });
+  const popped = await poll(() => storm().wisps?.has(key) === false || storm().phase !== 'active', { deadline: Date.now() + WISP_MS });
   return popUntilOver(bot, popped ? pops + 1 : pops);
 }
 

@@ -5,7 +5,7 @@ How the browser talks to the server: an HTTP API for profiles and sessions, then
 `src/profile.ts`, `src/messages.ts` for battles and teams, `src/story-messages.ts` for talks and
 `src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels, `src/trade-messages.ts` for trades and
 `src/together-messages.ts` for phrases and emotes, `src/islands.ts` for gliding, `src/storm-messages.ts` for storms), so client and server import the
-same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **20**),
+same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **21**),
 including a change to what the server accepts or requires with the same messages: protocol 7 is
 protocol 6 with the starter only through a talk, protocol 8 adds skills and the job board,
 protocol 9 judges the tiny games exactly as they are drawn, protocol 10 adds the player's
@@ -21,10 +21,11 @@ protocol 18 a move offered mid-trade (`move.choose` taken while trading, `trade.
 while a move offer waits, and a stale offer refused `invalid`), and protocol 19 islands (`map` and
 `gliding` on each player instead of the room-wide `map`, `glide.start` with `GLIDE_MS`, the refusal
 `locked`, and duels, trades and watching only on the same island; see "Islands and gliding"), and protocol 20 storms
-(`storm` in the room state, `storm.pop`, `storm.ended` and `storm.reward`; see "Storms").
+(`storm` in the room state, `storm.pop`, `storm.ended` and `storm.reward`; see "Storms"), and protocol 21 island views (each client gets only
+the couriers on its own island, and the storm's wisps only on the storm's island; see "Room state").
 `scripts/lib/protocol-contract.test.mjs` hashes the message names, the client message schemas, the
 attempt timing constants, server switches such as `STARTER_NEEDS_TALK` and `SKILLS_NEED_STARTER`,
-the duel, trade and bubble rules, `GLIDE_MS`, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
+the duel, trade and bubble rules, `GLIDE_MS`, the room state fields sent only for a client's own island, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
 
 Everything is same-origin: the page, the API, the maps and the WebSocket all come from the server
 that served the page. In development Vite proxies `/colyseus/*` to the server and strips the prefix,
@@ -105,7 +106,7 @@ refuses to open a second one, so every profile meets everyone else and holds one
 WorldState
   playerCount  uint16   players in the room, connected or waiting to reconnect
   stepMs       uint16   how long one step takes (200 at 5 tiles a second)
-  players      map<sessionId, Player>
+  players      map<sessionId, Player>   your own and the others on your island only (protocol 21)
   storm        StormState   the one storm over an island, for everyone (protocol 20, see "Storms")
 
 Player
@@ -130,9 +131,27 @@ Player
 
 The key of `players` is the Colyseus `sessionId`; your own is `room.sessionId`. Nothing else about a
 profile is in the state: no team, treats or battle. Those go only to their player, as messages (see
-"Battles, teams and treats" below). Every island shares the one room and its state; a page draws
-only the couriers whose `map` is its own player's and who are not gliding (see "Islands and
-gliding").
+"Battles, teams and treats" below).
+
+**Island views** (protocol 21). Every island shares the one room, but each client gets its own
+slice of the state through a Colyseus `StateView` (`apps/server/src/island-views.ts`): its own
+courier always, the other couriers whose `map` is its own courier's, and `storm.wisps` only while
+`storm.map` is its island. A courier on another island is not in `players` at all, so a page
+cannot read its name or tile. A gliding courier keeps the `map` it took off from until it lands,
+so it stays in that island's views, marked `gliding`, and moves to the views of the island it lands
+on in the same patch as its new `map`: it leaves with `onRemove` on the island behind and arrives
+with `onAdd` on the new one. Off the storm's island `storm.wisps` is missing from the state, or
+empty for a page that stood under the storm before, so a page reads it as optional. Everything else, `playerCount` included, everyone
+gets. The view is built afresh on joining, on coming back after a drop and on a take-over. A page
+still draws only the couriers whose `map` is its own player's and who are not gliding (see
+"Islands and gliding"): the server's views make that true already, and the page's check hides the
+gliding ones and stays as a second line.
+
+Views have a price: with them Colyseus encodes each patch once per client instead of once for
+everyone. For a family's couriers it is small: with `MAX_PROFILES` (20) walking on one island a
+patch took about 1.2 ms instead of 0.8 ms, at 20 patches a second, and split over two islands each
+client received about half the bytes. Joining, leaving and landing update the views; a tick only
+checks whether the storm moved.
 
 ## Messages
 
@@ -204,10 +223,9 @@ state, so they can draw a "battling" mark and know not to wait for them.
 
 Why messages, not the room state:
 
-- **Privacy.** Colyseus 0.18 can hide state per client (`StateView`), but a single `.view()` field
-  makes the server encode the whole room once per client on every patch, instead of once for
-  everyone, for a family's handful of players walking at 20 ticks a second. Not worth it for data
-  only one player reads.
+- **Privacy.** Colyseus 0.18 can hide state per client (`StateView`), and the room uses it for
+  islands (see "Room state"), but data only one player reads gains nothing from sitting in the
+  shared state: a message reaches that player alone.
 - **Order.** The room state sends only the latest value of each field per patch. A turn is a list of
   events (a hit, a faint, a swap, weather) that the screen animates in order; in the state, two
   changes within one patch would collapse into the last. A message carries the whole list.
@@ -932,7 +950,8 @@ spot lands; with no landing, the island's `player` spawn (`docs/tiled.md`). Core
 
 While gliding, walking, talks, skills, storage and encounters are ignored or refused like during a
 battle. Duels, trades and watching a duel need both players on the same island: across islands
-they are refused `tooFar` however close their tiles.
+they are refused `tooFar` however close their tiles, before any other check, so the answer tells
+nothing of what the courier on the other island is doing.
 
 The page (`apps/game/src/glides.ts`) opens a card with a big picture button for each island the
 glide spot reaches when the player taps it (the courier walks up to it first) or presses the use key beside it; an island not open yet is greyed out
@@ -955,7 +974,7 @@ WorldState.storm   StormState
   calm, target  uint16   the shared calm meter; the target follows the couriers on the island now
   secondsLeft   uint16   whole seconds until an active storm drifts away
   helpers       uint8    how many couriers have popped a wisp
-  wisps         map<id, StormWisp { id, x, y: uint16, gust: boolean }>
+  wisps         map<id, StormWisp { id, x, y: uint16, gust: boolean }>   only on the storm's island (protocol 21)
 ```
 
 A storm comes every `everyMinutes` of play (drawn anew each time by the room's seeded RNG), counted

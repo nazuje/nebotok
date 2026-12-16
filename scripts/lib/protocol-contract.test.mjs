@@ -6,6 +6,7 @@ import { ARENA_MESSAGES_PER_SECOND, ARENA_SUB_STEPS, ARENA_TICK_RATE, PRESSES_PE
 import { ARENA_ROOM } from '../../apps/server/src/fights.ts';
 import { SKILLS_NEED_STARTER } from '../../apps/server/src/skills.ts';
 import { STARTER_NEEDS_TALK } from '../../apps/server/src/talk.ts';
+import { Player, StormState, WorldState } from '../../apps/server/src/world-state.ts';
 
 // What a client relies on from the server. A new client message schema or a server switch that
 // changes what a client must do first belongs here too.
@@ -91,6 +92,9 @@ const ATTEMPT_RULES = {
   MARKER_HALF_WIDTH: core.MARKER_HALF_WIDTH,
 };
 
+/** The fields of a state class that each client gets only for its own island (`.view()`). */
+const viewedFields = (klass) => Object.values(klass[Symbol.metadata]).flatMap((field) => (field.tag === undefined || field.tag === null ? [] : [field.name]));
+
 const contract = {
   clientMessages: core.CLIENT_MESSAGES,
   serverMessages: core.SERVER_MESSAGES,
@@ -108,6 +112,8 @@ const contract = {
   // The fields of `welcome`, which the page reads before anything else.
   welcome: Object.keys(core.welcome({ name: 'sky' }, 1)).toSorted(),
   server: { STARTER_NEEDS_TALK, SKILLS_NEED_STARTER },
+  // What the room state sends each client only for its own island: a page that expects it everywhere breaks on the others.
+  islandViews: { WorldState: viewedFields(WorldState), StormState: viewedFields(StormState), Player: viewedFields(Player) },
   // The arena room's name, input, messages and pace: a client that streams faster or presses more is cut off or dropped.
   arena: {
     room: ARENA_ROOM,

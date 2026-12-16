@@ -17,6 +17,16 @@ export type StormFacts = {
   readonly wisps: readonly ShownWisp[];
 };
 
+/**
+ * The room's wisps as this page shows them, by id. The server sends them only while the storm is
+ * over your island, so off it `sent` is missing, or empty if you stood under the storm before.
+ */
+export function shownWisps(sent: { forEach(each: (wisp: ShownWisp) => void): void } | undefined): ShownWisp[] {
+  const wisps: ShownWisp[] = [];
+  sent?.forEach((wisp) => wisps.push({ id: wisp.id, x: wisp.x, y: wisp.y, gust: wisp.gust }));
+  return wisps.toSorted((a, b) => a.id - b.id);
+}
+
 /** What this page shows of the storm: nothing, the storm on your island, a banner for one elsewhere, or how the one on your island ended. */
 export type StormShown = 'none' | 'here' | 'elsewhere' | 'calmed' | 'drifted';
 

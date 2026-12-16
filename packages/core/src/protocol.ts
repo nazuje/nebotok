@@ -36,8 +36,10 @@ import type { PlayerSettings } from './save.ts';
  * with its rule (`GLIDE_MS`) and the refusal `locked`, and duels, trades and watching only on the same island.
  * 20: storm events: `storm` in the world state with its wisps and calm meter, `storm.pop` with its
  * rule (`STORM_REACH`), and `storm.ended` and `storm.reward`.
+ * 21: island views: each client gets only the couriers on its own island (its own always) and the
+ * storm's wisps only while the storm is over its island, without even the empty map elsewhere.
  */
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 
 /**
  * The client-server contract each protocol version stands for, as hashed by
@@ -59,6 +61,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   18: '0c016f839672f9',
   19: '0b6c8ec1806b83',
   20: '1124ba110a6869',
+  21: '17d8a7e69287cb',
 };
 
 export type WorldInfo = {
