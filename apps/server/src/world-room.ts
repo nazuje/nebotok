@@ -413,7 +413,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       unlockFlag: world.storms.unlockFlag,
       rng: () => (this.stormRng ??= createRng(seed())),
       shown: this.state.storm,
-      stormShowing: () => this.stormDesk.showing(),
+      ordinary: () => (this.stormDesk.live() ? 'active' : this.stormDesk.showing() ? 'ending' : 'none'),
       started: (storm, couriers, how) => log.info('great storm started', { roomId: this.roomId, island: storm.island, how, couriers, mark: storm.mark, target: storm.target }),
       staged: (storm, couriers) => log.info('great storm stage', { roomId: this.roomId, stage: storm.stage, couriers, calm: storm.calm, mark: storm.mark, target: storm.target }),
       lit: (storm, island, playerId) => log.info('beacon lit', { roomId: this.roomId, island, playerId, stage: storm.stage, beams: storm.beams }),

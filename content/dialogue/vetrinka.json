@@ -444,48 +444,39 @@
     },
     "storm-offer": {
       "say": {
-        "en": "Oblakojed is almost here. Nobody can push it back alone, but everyone together can. Will you help?",
-        "sl": "Oblakojed je skoraj tu. Nihče ga ne more pregnati sam, vsi skupaj pa lahko. Pomagaš?"
+        "en": "Oblakojed is almost here. Nobody can push it back alone, but everyone together can. Shall I ring the old storm bell? Everyone will hear it.",
+        "sl": "Oblakojed je skoraj tu. Nihče ga ne more pregnati sam, vsi skupaj pa lahko. Naj pozvonim s starim nevihtnim zvonom? Slišali ga bodo vsi."
       },
       "mood": "worried",
-      "choices": [
-        {
-          "say": {
-            "en": "I'll help!",
-            "sl": "Pomagam!"
-          },
-          "next": "storm-accept",
-          "picture": "check"
-        },
-        {
-          "say": {
-            "en": "Later.",
-            "sl": "Kasneje."
-          },
-          "next": "storm-later",
-          "picture": "clock"
-        }
-      ]
-    },
-    "storm-accept": {
-      "say": {
-        "en": "Good! I have the old storm bell here. When I ring it, everyone comes.",
-        "sl": "Dobro! Tu imam star nevihtni zvon. Ko pozvonim, pridejo vsi."
-      },
-      "mood": "happy",
       "effects": [
         {
           "startQuest": "oblakojed-arrives"
         }
       ],
-      "next": "bell-ask"
-    },
-    "storm-later": {
-      "say": {
-        "en": "Come back soon. The clouds won't wait for long.",
-        "sl": "Vrni se kmalu. Oblaki ne bodo dolgo čakali."
-      },
-      "mood": "worried"
+      "choices": [
+        {
+          "say": {
+            "en": "Ring the bell!",
+            "sl": "Pozvoni!"
+          },
+          "next": "bell",
+          "picture": "bell",
+          "if": [
+            {
+              "quest": "oblakojed-arrives",
+              "at": "calm-it"
+            }
+          ]
+        },
+        {
+          "say": {
+            "en": "Not yet.",
+            "sl": "Še ne."
+          },
+          "next": "bell-later",
+          "picture": "clock"
+        }
+      ]
     },
     "bell-ask": {
       "say": {

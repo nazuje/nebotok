@@ -1077,10 +1077,11 @@ While a great storm shows, `phase` is `active`, then `calmed` or `drifted` for `
 **The storm bell.** A dialogue node with `callStorm: { started, busy, resting }` has no `next`
 and no choices, like a fight. `talk.next` with null there (a choice is refused `invalid`) rings
 it, and the server answers with core `stormCallAnswer`: `started` when it starts a great storm or
-one is under way, `busy` while an ordinary storm or its ending shows, `resting` while a great
+one is under way, `busy` while an ordinary storm is in the sky, `resting` while a great
 storm's ending shows or within `restMinutes` (`calmed` or `drifted`, `greatRestUntil`) of the
-last one's end. The talk goes on at that node (core `answerStormCall`) with a `talk.node`. The page
-cannot pick the answer. A courier neither at a `helpStorm` step of that character nor with
+last one's end. During an ordinary storm's ending (its rainbow or drift) it answers `started`, and
+the great storm starts as soon as that ending is over. The talk goes on at that node (core
+`answerStormCall`) with a `talk.node`. The page cannot pick the answer. A courier neither at a `helpStorm` step of that character nor with
 `friendFlag` (which content already keeps from a bell) is refused `invalid`, and the talk stays.
 
 **The views.** `spots` follow `wisps`: a client is subscribed to both while its courier is on the
@@ -1112,7 +1113,7 @@ lightBeacon(storm, great, island, courierId): GreatStormEvent | null
 greatStormEnd(storm, great, now): 'calmed' | 'drifted' | null
 greatStormReward(progress, great, storyContent): { progress, reward }
 greatRestUntil(great, end, endedAt): number
-stormCallAnswer({ great: 'none' | 'active' | 'ending', storm: boolean, restUntil: number | null }, now): StormCallAnswer
+stormCallAnswer({ great: SkyPhase, storm: SkyPhase, restUntil: number | null }, now): StormCallAnswer   // SkyPhase = 'none' | 'active' | 'ending'
 isHungryDay(great, nthScheduledStorm): boolean      // every `everyNthStorm`-th storm, after the chapter
 greatView(great, courierFlags): 'swirl' | 'face' | 'friend'
 eyeRing(ground, eye, radius): Point[]; eyeSpotCount(great, couriers): number
