@@ -44,6 +44,12 @@ export type StormEvent = {
   readonly helpers: readonly number[];
 };
 
+/**
+ * What the wisp rules read: storms.json's `wisps` and `calm`, or a great storm's first stage
+ * (`greatWispRules` in great-storm.ts), whose targets are the calm at which the eye opens.
+ */
+export type WispRules = Pick<StormsFile, 'wisps' | 'calm'>;
+
 /** A wisp popped, and the couriers it counts for: the one who popped it, or everyone near a gust. */
 export type StormPop = { readonly wisp: Wisp; readonly by: readonly number[] };
 
@@ -86,7 +92,7 @@ export function pickStormIsland(candidates: readonly string[], rng: Rng): string
 }
 
 /** The calm that pushes a storm back with `couriers` on its island: one courier needs the first target, six the sixth. */
-export function calmTarget(storms: StormsFile, couriers: number): number {
+export function calmTarget(storms: Pick<StormsFile, 'calm'>, couriers: number): number {
   const { targets } = storms.calm;
   const index = Math.min(Math.max(couriers, 1), targets.length) - 1;
   return targets[index] ?? targets[0] ?? 1;
@@ -109,7 +115,7 @@ function spawnTile(ground: StormGround, couriers: readonly StormCourier[], taken
 }
 
 /** The storm with one more wisp, if a tile is free. A gust only while two or more couriers are there to pop it. */
-function spawnWisp(storm: StormEvent, storms: StormsFile, ground: StormGround, couriers: readonly StormCourier[], rng: Rng): StormEvent {
+function spawnWisp(storm: StormEvent, storms: WispRules, ground: StormGround, couriers: readonly StormCourier[], rng: Rng): StormEvent {
   const tile = spawnTile(ground, couriers, takenBy(ground, storm.wisps, couriers), storms.wisps.reach, rng);
   if (!tile) return storm;
   const id = storm.spawned + 1;
@@ -118,7 +124,7 @@ function spawnWisp(storm: StormEvent, storms: StormsFile, ground: StormGround, c
 }
 
 export type StormStart = {
-  readonly storms: StormsFile;
+  readonly storms: WispRules & Pick<StormsFile, 'lastsSeconds'>;
   readonly island: string;
   readonly ground: StormGround;
   readonly now: number;
@@ -158,7 +164,7 @@ function drift(wisps: readonly Wisp[], ground: StormGround, couriers: readonly S
   return moved;
 }
 
-export type StormStep = { readonly storms: StormsFile; readonly ground: StormGround; readonly now: number; readonly couriers: readonly StormCourier[]; readonly rng: Rng };
+export type StormStep = { readonly storms: WispRules; readonly ground: StormGround; readonly now: number; readonly couriers: readonly StormCourier[]; readonly rng: Rng };
 
 /**
  * The storm a moment on: its target follows the couriers on the island now, gusts calm into plain
@@ -174,7 +180,7 @@ export function stepStorm(storm: StormEvent, { storms, ground, now, couriers, rn
 }
 
 /** The storm after `wisp` popped for `by`: its calm added, at most the target, and `by` among the helpers. */
-function popped(storm: StormEvent, storms: StormsFile, wisp: Wisp, by: readonly number[]): StormEvent {
+function popped(storm: StormEvent, storms: WispRules, wisp: Wisp, by: readonly number[]): StormEvent {
   const calm = Math.min(storm.target, storm.calm + (wisp.gust ? storms.calm.gust : storms.calm.wisp));
   const helpers = [...storm.helpers, ...by.filter((id) => !storm.helpers.includes(id))];
   return { ...storm, calm, helpers, wisps: storm.wisps.filter((each) => each.id !== wisp.id) };
@@ -187,7 +193,7 @@ const unique = (ids: readonly number[]): number[] => [...new Set(ids)];
  * another courier is that close too, counting for each of them. `invalid` for no such wisp, `tooFar`
  * from it, `notNow` for a gust with nobody else beside it.
  */
-export function popWisp(storm: StormEvent, storms: StormsFile, id: number, popper: StormCourier, couriers: readonly StormCourier[]): { readonly storm: StormEvent; readonly pop: StormPop } | 'invalid' | 'tooFar' | 'notNow' {
+export function popWisp(storm: StormEvent, storms: WispRules, id: number, popper: StormCourier, couriers: readonly StormCourier[]): { readonly storm: StormEvent; readonly pop: StormPop } | 'invalid' | 'tooFar' | 'notNow' {
   const wisp = storm.wisps.find((each) => each.id === id);
   if (!wisp) return 'invalid';
   if (!near(popper, wisp)) return 'tooFar';
@@ -200,7 +206,7 @@ export function popWisp(storm: StormEvent, storms: StormsFile, id: number, poppe
  * The wisps couriers touch without tapping, in wisp order: a plain wisp pops for the first courier
  * standing on its tile, and a gust for everyone within STORM_REACH once two or more are.
  */
-export function touchWisps(storm: StormEvent, storms: StormsFile, couriers: readonly StormCourier[]): { readonly storm: StormEvent; readonly pops: readonly StormPop[] } {
+export function touchWisps(storm: StormEvent, storms: WispRules, couriers: readonly StormCourier[]): { readonly storm: StormEvent; readonly pops: readonly StormPop[] } {
   let next = storm;
   const pops: StormPop[] = [];
   for (const wisp of storm.wisps) {
@@ -231,7 +237,7 @@ export type StormReward = {
  * team creature (fainted ones too, whose health stays 0), as a quest's rewards do. Learning the
  * moves a level up teaches is the server's part.
  */
-export function stormReward(progress: Progress, storms: StormsFile, content: StoryContent): { readonly progress: Progress; readonly reward: StormReward } {
+export function stormReward(progress: Progress, storms: Pick<StormsFile, 'rewards'>, content: StoryContent): { readonly progress: Progress; readonly reward: StormReward } {
   const { xp } = storms.rewards;
   const gift = giveItems(progress, storms.rewards.items, content);
   const creatures: CreatureReward[] = [];

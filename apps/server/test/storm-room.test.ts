@@ -149,7 +149,7 @@ describe('storm events', () => {
     expect(wisps(solo).some((wisp) => wisp.gust)).toBe(false);
     await popPlain(solo);
     await until(() => storm(solo).phase === 'calmed', 'the rainbow');
-    expect(await solo.box.take<StormEndedMessage>('storm.ended')).toEqual({ island: POST, end: 'calmed', helped: true });
+    expect(await solo.box.take<StormEndedMessage>('storm.ended')).toEqual({ kind: 'storm', island: POST, end: 'calmed', helped: true });
     const reward = await solo.box.take<StormRewardMessage>('storm.reward');
     // The test story's bag knows only treats, so the ingredient of the reward is left out.
     expect(reward).toMatchObject({ island: POST, items: [{ item: 'storm-treat', count: 2 }], xp: server.world.storms.rewards.xp });
@@ -197,7 +197,7 @@ describe('storm events', () => {
 
     expect(await first.box.take<StormEndedMessage>('storm.ended')).toMatchObject({ helped: true });
     expect(await second.box.take<StormEndedMessage>('storm.ended')).toMatchObject({ helped: true });
-    expect(await elsewhere.box.take<StormEndedMessage>('storm.ended')).toEqual({ island: POST, end: 'calmed', helped: false });
+    expect(await elsewhere.box.take<StormEndedMessage>('storm.ended')).toEqual({ kind: 'storm', island: POST, end: 'calmed', helped: false });
     await first.box.take('storm.reward');
     await second.box.take('storm.reward');
     await sleep(300);
@@ -231,7 +231,7 @@ describe('storm events', () => {
     const before = server.temp.services.progress.load(watcher.id)?.data;
     server.clock.offset += server.world.storms.lastsSeconds * 1_000;
     await until(() => storm(watcher).phase === 'drifted', 'the storm to drift away');
-    expect(await watcher.box.take<StormEndedMessage>('storm.ended')).toEqual({ island: POST, end: 'drifted', helped: false });
+    expect(await watcher.box.take<StormEndedMessage>('storm.ended')).toEqual({ kind: 'storm', island: POST, end: 'drifted', helped: false });
     expect(wisps(watcher)).toEqual([]);
     await sleep(300);
     expect(watcher.box.has('storm.reward')).toBe(false);

@@ -35,7 +35,8 @@ function boardSprite(content: StoryContent): string {
  * one to bring it to. A delivery shows the item and the receiver's portrait, a talk the
  * character, gathering and cooking the item, befriending the creature or its weather with a
  * heart, battles a trophy, a shrine a heart (it heals the team), reaching a place footprints,
- * the job board its own picture and a trainer the challenge with their portrait.
+ * the job board its own picture, a trainer the challenge with their portrait and a storm to help
+ * with the storm cloud.
  */
 export function stepPictures(step: QuestStep, content: StoryContent): string[] {
   const chosen = step.picture === undefined ? null : pictureSprite(step.picture, content);
@@ -61,6 +62,8 @@ export function stepPictures(step: QuestStep, content: StoryContent): string[] {
       return [spriteFor.item(step.treat)];
     case 'finishJobs':
       return [boardSprite(content)];
+    case 'helpStorm':
+      return [spriteFor.picture('storm-cloud')];
     case 'beatTrainer': {
       const npc = content.trainers.get(step.trainer)?.npc;
       const challenge = spriteFor.picture('challenge');
