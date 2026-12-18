@@ -1,0 +1,65 @@
+{
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "g": "#9cb3a3",
+    "d": "#86a08f",
+    "l": "#b5c9bb",
+    "k": "#1b1b2f",
+    "n": "#6b4329",
+    "s": "#9a9aa8",
+    "y": "#ffd94a",
+    "Y": "#ffad33",
+    "w": "#fff2a8"
+  },
+  "frames": {
+    "still": [
+      "dglggggggggggggg",
+      "dggglggkkgggglgd",
+      "gggdgkkkkkkdgggg",
+      "gdgggkyYYykgdgdg",
+      "gggggkYwYYklgggd",
+      "gdlggkYYYykggdgg",
+      "gggggkyYyykggggg",
+      "ggdggkkkkkkggggg",
+      "gdddggknnkgggglg",
+      "ggglggknnkgglggg",
+      "ggggggknnkglgdgg",
+      "gglgglknnkgggggg",
+      "ggggggknnkgggggg",
+      "glgggkknnkkggggg",
+      "gggdksssssskgggd",
+      "gggllggggggdglgg"
+    ],
+    "glow": [
+      "dglggggggggggggg",
+      "dggglggkkgggglgd",
+      "gggdgkkkkkkdgggg",
+      "gdgggkYwwYkgdgdg",
+      "gggggkwwwYklgggd",
+      "gdlggkYYYykggdgg",
+      "gggggkyYyykggggg",
+      "ggdggkkkkkkggggg",
+      "gdddggknnkgggglg",
+      "ggglggknnkgglggg",
+      "ggggggknnkglgdgg",
+      "gglgglknnkgggggg",
+      "ggggggknnkgggggg",
+      "glgggkknnkkggggg",
+      "gggdksssssskgggd",
+      "gggllggggggdglgg"
+    ]
+  },
+  "animations": {
+    "flicker": {
+      "frames": [
+        "still",
+        "glow"
+      ],
+      "ms": [
+        900,
+        500
+      ]
+    }
+  }
+}

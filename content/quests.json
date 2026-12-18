@@ -615,6 +615,194 @@
         ]
       },
       "effects": []
+    },
+    {
+      "id": "dark-clouds",
+      "chapter": "oblakojed",
+      "giver": "bavko",
+      "requires": [
+        "letter-for-the-shrine"
+      ],
+      "placeholder": true,
+      "name": {
+        "en": "Dark Clouds",
+        "sl": "Temni oblaki"
+      },
+      "summary": {
+        "en": "The wind blows the wrong way again. Ask Vetrinka what she saw, look out from the lookout, then ask Mehurka about the shrines.",
+        "sl": "Veter spet piha narobe. Vprašaj Vetrinko, kaj je videla, poglej z razgledišča, nato vprašaj Mehurko o svetiščih."
+      },
+      "steps": [
+        {
+          "id": "ask-vetrinka",
+          "kind": "talk",
+          "npc": "vetrinka",
+          "hint": {
+            "en": "Ask Vetrinka what she saw from the lookout.",
+            "sl": "Vprašaj Vetrinko, kaj je videla z razgledišča."
+          }
+        },
+        {
+          "id": "lookout",
+          "kind": "reach",
+          "mark": "lookout",
+          "hint": {
+            "en": "Look out over the clouds from the lookout, east of Vetrinka.",
+            "sl": "Poglej čez oblake z razgledišča vzhodno od Vetrinke."
+          },
+          "effects": [
+            {
+              "cue": "storm-glimpse"
+            },
+            {
+              "setFlag": "oblakojed-seen"
+            }
+          ]
+        },
+        {
+          "id": "tell-vetrinka",
+          "kind": "talk",
+          "npc": "vetrinka",
+          "hint": {
+            "en": "Tell Vetrinka what is out there.",
+            "sl": "Povej Vetrinki, kaj je tam zunaj."
+          }
+        },
+        {
+          "id": "ask-mehurka",
+          "kind": "talk",
+          "npc": "mehurka",
+          "hint": {
+            "en": "Ask Mehurka what shrines can do.",
+            "sl": "Vprašaj Mehurko, kaj zmorejo svetišča."
+          }
+        }
+      ],
+      "rewards": {
+        "items": [
+          {
+            "item": "storm-treat",
+            "count": 3
+          }
+        ],
+        "xp": 80
+      },
+      "effects": []
+    },
+    {
+      "id": "oblakojed-arrives",
+      "chapter": "oblakojed",
+      "giver": "vetrinka",
+      "requires": [
+        "dark-clouds"
+      ],
+      "placeholder": true,
+      "name": {
+        "en": "Oblakojed Arrives",
+        "sl": "Prihaja Oblakojed"
+      },
+      "summary": {
+        "en": "Oblakojed is coming to Post Island. Ask Vetrinka to ring the storm bell, and calm it together with everyone. Then go to Bavko.",
+        "sl": "Oblakojed prihaja na Poštni otok. Prosi Vetrinko, naj pozvoni z nevihtnim zvonom, in ga skupaj z vsemi pomiri. Nato pojdi k Bavku."
+      },
+      "steps": [
+        {
+          "id": "calm-it",
+          "kind": "helpStorm",
+          "storm": "great",
+          "caller": "vetrinka",
+          "count": 1,
+          "hint": {
+            "en": "Ask Vetrinka to ring the storm bell, then calm Oblakojed.",
+            "sl": "Prosi Vetrinko, naj pozvoni z nevihtnim zvonom, nato pomiri Oblakojeda."
+          },
+          "effects": [
+            {
+              "setFlag": "oblakojed-calmed"
+            }
+          ]
+        },
+        {
+          "id": "see-bavko",
+          "kind": "talk",
+          "npc": "bavko",
+          "hint": {
+            "en": "Go to Bavko at the post.",
+            "sl": "Pojdi k Bavku na pošto."
+          }
+        }
+      ],
+      "rewards": {
+        "items": [
+          {
+            "item": "storm-treat",
+            "count": 3
+          },
+          {
+            "item": "sunroot",
+            "count": 2
+          }
+        ],
+        "xp": 120
+      },
+      "effects": []
+    },
+    {
+      "id": "letter-from-the-mist",
+      "chapter": "oblakojed",
+      "giver": "bavko",
+      "requires": [
+        "oblakojed-arrives"
+      ],
+      "placeholder": true,
+      "name": {
+        "en": "A Letter from the Mist",
+        "sl": "Pismo iz megle"
+      },
+      "summary": {
+        "en": "A little cloud brought a letter. Glide to Meglica, bring it to Iskrica, then visit Oblakojed.",
+        "sl": "Mali oblaček je prinesel pismo. Odjadraj na Meglico, prinesi ga Iskrici, nato obišči Oblakojeda."
+      },
+      "steps": [
+        {
+          "id": "deliver-letter",
+          "kind": "deliver",
+          "item": "cloud-letter",
+          "count": 1,
+          "to": "iskrica",
+          "hint": {
+            "en": "Glide to Meglica and bring the letter to Iskrica by the shrine.",
+            "sl": "Odjadraj na Meglico in prinesi pismo Iskrici ob svetišču."
+          }
+        },
+        {
+          "id": "visit-oblakojed",
+          "kind": "talk",
+          "npc": "oblakojed",
+          "hint": {
+            "en": "Say hello to Oblakojed by the pond.",
+            "sl": "Pozdravi Oblakojeda ob ribniku."
+          }
+        }
+      ],
+      "rewards": {
+        "items": [
+          {
+            "item": "sunroot-bake",
+            "count": 2
+          },
+          {
+            "item": "cloud-fluff",
+            "count": 1
+          }
+        ],
+        "xp": 150
+      },
+      "effects": [
+        {
+          "setFlag": "cloud-friends-done"
+        }
+      ]
     }
   ]
 }

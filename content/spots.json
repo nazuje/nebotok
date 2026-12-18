@@ -233,6 +233,45 @@
         "en": "Ice Hole",
         "sl": "Luknja v ledu"
       }
+    },
+    {
+      "id": "lantern-pool",
+      "skill": "fishing",
+      "item": "glimmercarp",
+      "level": 12,
+      "xp": 36,
+      "difficulty": 3,
+      "look": "cloud-ripple",
+      "name": {
+        "en": "Lantern Pool",
+        "sl": "Tolmun pri svetilkah"
+      }
+    },
+    {
+      "id": "mist-sunroot",
+      "skill": "foraging",
+      "item": "sunroot",
+      "level": 10,
+      "xp": 24,
+      "difficulty": 2,
+      "look": "sunroot-patch",
+      "name": {
+        "en": "Sunroot Patch",
+        "sl": "Gredica sončnega korena"
+      }
+    },
+    {
+      "id": "cloudberry-bush-e",
+      "skill": "foraging",
+      "item": "cloudberry",
+      "level": 1,
+      "xp": 8,
+      "difficulty": 1,
+      "look": "berry-bush",
+      "name": {
+        "en": "Cloudberry Bush",
+        "sl": "Grm oblačnic"
+      }
     }
   ]
 }

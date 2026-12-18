@@ -27,6 +27,15 @@
     {
       "if": [
         {
+          "quest": "dark-clouds",
+          "at": "ask-mehurka"
+        }
+      ],
+      "node": "shrine-light"
+    },
+    {
+      "if": [
+        {
           "jobReady": true
         }
       ],
@@ -125,6 +134,27 @@
         "en": "A job from the board. Bring all of it. No hurry.",
         "sl": "Delo z deske. Prinesi vse. Brez naglice."
       }
+    },
+    "shrine-light": {
+      "say": {
+        "en": "Shrines keep a little light. Step on a glowing shrine, and its light flies to where it is needed. Remember.",
+        "sl": "Svetišča hranijo malo svetlobe. Stopi na svetišče, ki sveti, in njegova svetloba poleti tja, kjer jo potrebujejo. Zapomni si."
+      },
+      "mood": "calm",
+      "effects": [
+        {
+          "completeStep": "dark-clouds",
+          "step": "ask-mehurka"
+        }
+      ],
+      "next": "shrine-vetrinka"
+    },
+    "shrine-vetrinka": {
+      "say": {
+        "en": "Vetrinka has a bell. Go to her. Bubbles say: soon.",
+        "sl": "Vetrinka ima zvon. Pojdi k njej. Mehurčki pravijo: kmalu."
+      },
+      "mood": "worried"
     }
   }
 }

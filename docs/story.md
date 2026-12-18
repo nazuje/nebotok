@@ -1,6 +1,6 @@
 # The placeholder story
 
-This is the Slice B story, with Slice E's islands: seven characters, nine deliveries and three chapters. It is a placeholder
+This is the Slice B story, with Slice E's islands and chapter 4's finale: nine characters, eleven deliveries and four chapters. It is a placeholder
 so the game has something to play while the kids write the real one. Use this page on the story
 day as a starting point: keep what they like, throw out the rest.
 
@@ -21,8 +21,13 @@ three placeholder islands, each opened by a letter in chapter 3:
 - **Ivje**, the frosty island: snow, an ice pond, frosty drifts (frost weather) and the frost
   shrine.
 
-Their wild creatures are stronger than Post Island's (levels 6 to 9, 8 to 11, then 10 to 13), and
-each has two to three gathering spots with the ingredients Post Island already has.
+A fifth island, **Meglica** ("little mist"), opens in chapter 4. It hid under Oblakojed for years,
+so it is grey and soft: mist grass, mossy stones, old lanterns, a pond, rumbling grass (storm
+weather) and the mist shrine.
+
+Their wild creatures are stronger than Post Island's (levels 6 to 9, 8 to 11, 10 to 13, then 12 to
+15 on Meglica), and each has two to three gathering spots with the ingredients Post Island already
+has.
 
 ## The characters
 
@@ -35,6 +40,8 @@ each has two to three gathering spots with the ingredients Post Island already h
 | **Pihec**, the lookout keeper | at the lookout on Vetrnica | Breathless and excited. Never sleeps, like the wind. |
 | **Regica**, the ferry frog | on the dock by Kapljica's pond | Cheerful, says "Ribbit!", ferries little creatures across the ponds. |
 | **Srenka**, the frost shrine keeper | by the shrine on Ivje | Quiet and wise. Watches the far sky. |
+| **Iskrica**, the lantern keeper | by the shrine on Meglica | Bright and kind. Kept the lanterns lit under the cloud, and sent the grey letter. |
+| **Oblakojed**, the cloud that was lonely | by the pond on Meglica | Slow, soft-spoken and a little shy. Says "Mmm…". Gets hungry and grumpy some days. |
 
 Names have no č, š or ž so English readers can say them too.
 
@@ -88,6 +95,30 @@ before, and each delivery opens the next island.
 The cloud creature's placeholder name is Oblakojed (the cloud-eater). It is spooky, but nothing
 gets hurt.
 
+## Chapter 4: Oblakojed Arrives
+
+The warning comes true, and everyone who is playing helps together. The finale is a great storm
+over Post Island (`docs/design.md`, "The great storm"); there are no battles.
+
+10. **Dark Clouds** (from Bavko, after 9). "The wind blows the wrong way again." Vetrinka saw
+    something from the lookout. From the lookout the courier sees the dark cloud again (the
+    `storm-glimpse` scene), now with its face. Vetrinka: "It is coming this way. Oblakojed!" Mehurka
+    teaches the shrine light the finale uses: "Step on a glowing shrine, and its light flies to
+    where it is needed." Reward: 80 experience, 3 storm treats.
+11. **Oblakojed Arrives** (from Vetrinka, after 10). Vetrinka rings the old storm bell when the
+    courier is ready ("Not yet" lets a child wait for a sibling). Everyone frees the little clouds,
+    stands in the light of Oblakojed's eye and lights shrines on other islands until it calms,
+    shrinks into a fluffy white cloud and floats east. Back at the post a little white cloud has
+    left a letter, which opens Meglica. Reward: 120 experience, 3 storm treats, 2 sunroot.
+12. **A Letter from the Mist** (from Bavko, after 11). Bring the cloud letter to Iskrica on Meglica.
+    Oblakojed lived over her island for years; when the wind blew its little clouds away it got so
+    lonely it went looking for more. Iskrica sent the grey letter, hoping someone from the post
+    would come. Then Oblakojed, by the pond: "Sorry for all the fuss. Friends now?" Reward: 150
+    experience, 2 Sunroot Bakes, 1 cloud fluff.
+
+After the chapter, Oblakojed is a friend. Vetrinka can ring the bell again (with the same rest after
+each great storm), and on hungry days a great storm comes by itself now and then.
+
 ## Side chapter: Odd Jobs
 
 A side chapter sits after the main story in the journal. It never blocks anything: skills and the
@@ -140,11 +171,19 @@ what to cook for whom.
   letter opens Vetrnica, Pihec's delivery Kapljica and Regica's Ivje.
 - `storm-hint-heard`: Srenka told the courier about the cloud-eater. Storm events wait for it.
 - `island-letters-done`: the courier told Bavko about the cloud-eater. Ends chapter 3.
+- `oblakojed-seen`: the courier saw Oblakojed coming from the lookout. A great storm shows its face
+  and name from then on.
+- `oblakojed-calmed`: the courier helped calm Oblakojed in the great storm.
+- `meglica-open`: Bavko gave the courier the cloud letter, which opens Meglica.
+- `cloud-friends-done`: the courier made friends with Oblakojed. Ends chapter 4; Vetrinka's bell
+  works again and hungry days may bring a great storm.
 
 ## Questions for the story day
 
-- Who sent the grey letter, and why to the new courier?
-- What is the hungry cloud? What should it be called?
+- Who sent the grey letter, and why to the new courier? (For now Iskrica sent it, hoping someone
+  would come.)
+- What is the hungry cloud? What should it be called? Should it stay a friend called Oblakojed?
+- What is on Meglica, and should Iskrica keep its lanterns?
 - What is on the outer islands, and who lives there? What should they and their keepers be called?
 - What should Bavko, Tobolko, Mehurka and Vetrinka really be called, and what do they look like?
 - Which jobs should a courier do next, and which treats should each creature love?
@@ -156,7 +195,9 @@ what to cook for whom.
 - Gathering spots, recipes, the pot and the board, and the job templates: `content/spots.json`,
   `content/recipes.json`, `content/stations.json` and `content/jobs.json`. Favourite treats:
   `content/creatures/species.json`.
-- Quest items (hello note, Mehurka's bell, wind gauge, grey letter and the three island letters):
+- Quest items (hello note, Mehurka's bell, wind gauge, grey letter, the three island letters and
+  the cloud letter):
   `content/items.json`.
-- Islands: `content/world.json` and their maps in `content/maps/`.
+- Islands: `content/world.json` and their maps in `content/maps/`. The great storm:
+  `content/great-storm.json`.
 - How the files fit together: "The story" in `content/AGENTS.md`.

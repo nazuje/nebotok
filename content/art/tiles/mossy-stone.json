@@ -1,0 +1,10 @@
+{
+  "recolour": "tiles/bush",
+  "palette": {
+    "g": "#9cb3a3",
+    "d": "#86a08f",
+    "l": "#b5c9bb",
+    "b": "#8a948c",
+    "h": "#5f9a6a"
+  }
+}

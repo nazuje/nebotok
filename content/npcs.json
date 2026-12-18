@@ -111,6 +111,38 @@
         "pace": 1
       },
       "placeholder": true
+    },
+    {
+      "id": "iskrica",
+      "name": {
+        "en": "Iskrica",
+        "sl": "Iskrica"
+      },
+      "role": {
+        "en": "Lantern keeper of Meglica",
+        "sl": "Varuhinja svetilk na Meglici"
+      },
+      "voice": {
+        "pitch": 4,
+        "pace": 2
+      },
+      "placeholder": true
+    },
+    {
+      "id": "oblakojed",
+      "name": {
+        "en": "Oblakojed",
+        "sl": "Oblakojed"
+      },
+      "role": {
+        "en": "A lonely cloud, a friend now",
+        "sl": "Osamljen oblak, zdaj prijatelj"
+      },
+      "voice": {
+        "pitch": 1,
+        "pace": 1
+      },
+      "placeholder": true
     }
   ]
 }

@@ -129,6 +129,63 @@
     {
       "if": [
         {
+          "quest": "dark-clouds",
+          "is": "available"
+        }
+      ],
+      "node": "dark-offer"
+    },
+    {
+      "if": [
+        {
+          "quest": "oblakojed-arrives",
+          "at": "see-bavko"
+        }
+      ],
+      "node": "cloud-letter"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-from-the-mist",
+          "is": "available"
+        }
+      ],
+      "node": "letter-again"
+    },
+    {
+      "if": [
+        {
+          "quest": "dark-clouds",
+          "is": "active"
+        }
+      ],
+      "node": "dark-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "oblakojed-arrives",
+          "at": "calm-it"
+        }
+      ],
+      "node": "storm-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-from-the-mist",
+          "is": "active"
+        }
+      ],
+      "node": "mist-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
           "quest": "letter-for-the-lookout",
           "is": "available"
         }
@@ -190,6 +247,15 @@
         }
       ],
       "node": "job-waiting"
+    },
+    {
+      "if": [
+        {
+          "flag": "cloud-friends-done",
+          "set": true
+        }
+      ],
+      "node": "after-friends"
     },
     {
       "if": [
@@ -647,6 +713,112 @@
       "say": {
         "en": "Every island gets its mail again. Thank you! Keep an eye on the sky.",
         "sl": "Vsak otok spet dobiva pošto. Hvala ti! Pazi na nebo."
+      },
+      "mood": "happy"
+    },
+    "dark-offer": {
+      "say": {
+        "en": "The wind blows the wrong way again. Vetrinka saw something from the lookout. Will you go and ask her?",
+        "sl": "Veter spet piha narobe. Vetrinka je z razgledišča nekaj videla. Greš vprašat?"
+      },
+      "mood": "worried",
+      "choices": [
+        {
+          "say": {
+            "en": "I'll go!",
+            "sl": "Grem!"
+          },
+          "next": "dark-accept",
+          "picture": "check"
+        },
+        {
+          "say": {
+            "en": "Later.",
+            "sl": "Kasneje."
+          },
+          "next": "later",
+          "picture": "clock"
+        }
+      ]
+    },
+    "dark-accept": {
+      "say": {
+        "en": "Thank you. Vetrinka is at the east lookout. Hold on to your hat!",
+        "sl": "Hvala. Vetrinka je pri vzhodnem razgledišču. Drži se za kapo!"
+      },
+      "mood": "worried",
+      "effects": [
+        {
+          "startQuest": "dark-clouds"
+        }
+      ]
+    },
+    "dark-remind": {
+      "say": {
+        "en": "Vetrinka and Mehurka will know what to do. Something dark is coming.",
+        "sl": "Vetrinka in Mehurka bosta vedeli, kaj storiti. Nekaj temnega prihaja."
+      },
+      "mood": "worried"
+    },
+    "storm-remind": {
+      "say": {
+        "en": "Vetrinka has the storm bell. When it is time, ask her to ring it.",
+        "sl": "Vetrinka ima nevihtni zvon. Ko je čas, jo prosi, naj pozvoni."
+      },
+      "mood": "worried"
+    },
+    "cloud-letter": {
+      "say": {
+        "en": "A little white cloud floated in and left this for you. A letter! It smells like rain.",
+        "sl": "Mali bel oblaček je priplaval sem in pustil tole zate. Pismo! Diši po dežju."
+      },
+      "mood": "surprised",
+      "effects": [
+        {
+          "completeStep": "oblakojed-arrives",
+          "step": "see-bavko"
+        }
+      ],
+      "next": "mist-go"
+    },
+    "letter-again": {
+      "say": {
+        "en": "The letter from the little cloud is still here. It is for you!",
+        "sl": "Pismo malega oblačka je še vedno tu. Zate je!"
+      },
+      "mood": "happy",
+      "next": "mist-go"
+    },
+    "mist-go": {
+      "say": {
+        "en": "It is for Iskrica on Meglica, a misty island far to the east. The kite on the west shore knows the way now!",
+        "sl": "Je za Iskrico na Meglici, meglenem otoku daleč na vzhodu. Zmaj na zahodni obali zdaj pozna pot!"
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "startQuest": "letter-from-the-mist"
+        },
+        {
+          "give": "cloud-letter",
+          "count": 1
+        },
+        {
+          "setFlag": "meglica-open"
+        }
+      ]
+    },
+    "mist-remind": {
+      "say": {
+        "en": "Iskrica on Meglica is waiting for that letter. Glide east!",
+        "sl": "Iskrica na Meglici čaka na pismo. Odjadraj proti vzhodu!"
+      },
+      "mood": "happy"
+    },
+    "after-friends": {
+      "say": {
+        "en": "A cloud for a friend! Who would have thought? The post has never been so busy.",
+        "sl": "Oblak za prijatelja! Kdo bi si mislil? Na pošti še nikoli ni bilo toliko dela."
       },
       "mood": "happy"
     }

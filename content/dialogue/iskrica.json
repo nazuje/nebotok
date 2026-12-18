@@ -1,0 +1,96 @@
+{
+  "npc": "iskrica",
+  "entries": [
+    {
+      "if": [
+        {
+          "quest": "letter-from-the-mist",
+          "at": "deliver-letter"
+        },
+        {
+          "has": "cloud-letter",
+          "count": 1
+        }
+      ],
+      "node": "letter"
+    },
+    {
+      "if": [
+        {
+          "quest": "letter-from-the-mist",
+          "at": "visit-oblakojed"
+        }
+      ],
+      "node": "go-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "flag": "cloud-friends-done",
+          "set": true
+        }
+      ],
+      "node": "after"
+    },
+    {
+      "node": "idle"
+    }
+  ],
+  "nodes": {
+    "letter": {
+      "say": {
+        "en": "For me? From Oblakojed! It lived over our island for years. When the wind blew its little clouds away, it got so lonely it went looking for more.",
+        "sl": "Zame? Od Oblakojeda! Leta in leta je živel nad našim otokom. Ko je veter odpihal njegove male oblačke, je postal tako osamljen, da jih je šel iskat."
+      },
+      "mood": "surprised",
+      "effects": [
+        {
+          "take": "cloud-letter",
+          "count": 1
+        },
+        {
+          "completeStep": "letter-from-the-mist",
+          "step": "deliver-letter"
+        }
+      ],
+      "next": "grey-letter"
+    },
+    "grey-letter": {
+      "say": {
+        "en": "I sent the grey letter, you know. I hoped someone from the post would come.",
+        "sl": "Sivo pismo sem poslala jaz. Upala sem, da pride kdo s pošte."
+      },
+      "mood": "happy",
+      "next": "go-see"
+    },
+    "go-see": {
+      "say": {
+        "en": "Oblakojed is resting by the pond, east of the lanterns. Go and say hello!",
+        "sl": "Oblakojed počiva ob ribniku, vzhodno od svetilk. Pojdi ga pozdravit!"
+      },
+      "mood": "happy"
+    },
+    "go-remind": {
+      "say": {
+        "en": "Oblakojed is by the pond, east of the lanterns. It is a little shy.",
+        "sl": "Oblakojed je ob ribniku, vzhodno od svetilk. Malo je sramežljiv."
+      },
+      "mood": "calm"
+    },
+    "after": {
+      "say": {
+        "en": "The lanterns can rest now. The sky over Meglica is soft again.",
+        "sl": "Svetilke lahko zdaj počivajo. Nebo nad Meglico je spet mehko."
+      },
+      "mood": "happy"
+    },
+    "idle": {
+      "say": {
+        "en": "Hello! This is Meglica. I keep the lanterns lit, so nobody gets lost in the mist.",
+        "sl": "Živjo! To je Meglica. Svetilke držim prižgane, da se nihče ne izgubi v megli."
+      },
+      "mood": "calm"
+    }
+  }
+}
