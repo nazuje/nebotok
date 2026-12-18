@@ -51,6 +51,7 @@ import {
   WalkToMessage,
   ROUNDS,
   answerMove,
+  answerStormCall,
   offerFits,
   applyTrade,
   arenaContentOf,
@@ -71,12 +72,14 @@ import {
   encounterZoneAt,
   endTrainerFight,
   freeTileNear,
+  greatStormReward,
   healTeam,
   inBounds,
   inDuelReach,
   inTradeReach,
   isBubbleId,
   isCompatibleProtocol,
+  isGreatStorm,
   isWalkable,
   landingPoint,
   markSeen,
@@ -136,6 +139,7 @@ import {
   type SettingsMessage,
   type StorageMessage,
   type StormEndedMessage,
+  type StormKind,
   type StormRewardMessage,
   type StoryMessage,
   type TalkEnded,
@@ -169,9 +173,11 @@ import type { Log } from './log.ts';
 import { sessionKey, type ProfileStore } from './profiles.ts';
 import type { ProgressStore } from './progress.ts';
 import { boardOpen, jobsJoined } from './jobs.ts';
+import { createGreatStormDesk, mayRingBell, type GreatStormEnded } from './great-storms.ts';
 import { islandViews } from './island-views.ts';
 import { createRateLimiter } from './rate-limit.ts';
 import type { StormRequestStore } from './storm-requests.ts';
+import { createOwedRewards } from './storm-rewards.ts';
 import { STORM_REQUEST_CHECK_MS, createStormDesk, type StormEnded, type StormSeat } from './storms.ts';
 import type { TradeStore } from './trade-store.ts';
 import { backToPick, createTradeAsks, openTrade, otherSide, readyRefusal, sideOf, tradeRefusal, tradeState, type OpenTrade, type TradeAsk } from './trades.ts';
@@ -397,15 +403,29 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       rng: () => (this.stormRng ??= createRng(seed())),
       shown: this.state.storm,
       started: (storm, couriers, asked) => log.info('storm started', { roomId: this.roomId, island: storm.island, couriers, target: storm.target, asked }),
+      sky: { showing: () => this.greatDesk.showing(), scheduled: (where, at, seats) => this.greatDesk.scheduled(where, at, seats) },
+    });
+    /** Brings Oblakojed's great storm and plays it, sharing the one storm slot with `stormDesk`. */
+    private readonly greatDesk = createGreatStormDesk({
+      great: world.greatStorm,
+      islands: world.islands,
+      maps: world.maps,
+      unlockFlag: world.storms.unlockFlag,
+      rng: () => (this.stormRng ??= createRng(seed())),
+      shown: this.state.storm,
+      stormShowing: () => this.stormDesk.showing(),
+      started: (storm, couriers, how) => log.info('great storm started', { roomId: this.roomId, island: storm.island, how, couriers, mark: storm.mark, target: storm.target }),
+      staged: (storm, couriers) => log.info('great storm stage', { roomId: this.roomId, stage: storm.stage, couriers, calm: storm.calm, mark: storm.mark, target: storm.target }),
+      lit: (storm, island, playerId) => log.info('beacon lit', { roomId: this.roomId, island, playerId, stage: storm.stage, beams: storm.beams }),
     });
     /**
-     * The island of the storm each profile helped push back and has not had its reward for yet,
-     * because they were in a fight or a trade, or had left. Given as soon as they are free in this room.
-     * `at` is when the storm ended: a profile made after it only has the id of a deleted helper.
+     * The storm rewards each profile helped earn and has not had yet, because they were in a fight
+     * or a trade, or had left. Given as soon as they are free in this room. Each one's `at` is when
+     * its storm ended: a profile made after it only has the id of a deleted helper.
      */
-    private readonly stormRewardsOwed = new Map<number, { readonly island: string; readonly at: number }>();
-    /** Each client's view of the state: the couriers on its island and its storm's wisps. */
-    private readonly views = islandViews(this.state, () => this.clients);
+    private readonly stormRewardsOwed = createOwedRewards();
+    /** Each client's view of the state: the couriers on its island, its storm's wisps and lit spots, and its island's shrine beacon. */
+    private readonly views = islandViews(this.state, () => this.clients, world.islands);
 
     override messages = {
       [CLIENT_MESSAGES.ping]: validate(z.strictObject({ sentAt: z.number().finite() }), (client: Client, { sentAt }) => {
@@ -1991,8 +2011,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
         return;
       }
       if (next.kind === 'callStorm') {
-        // The storm desk does not call great storms yet: the bell is refused and the talk stays.
-        this.refuse(client, CLIENT_MESSAGES.talkNext, 'notNow');
+        this.ringBell(client, seat, talk);
         return;
       }
       if (next.kind === 'refused' || next.kind === 'failed') {
@@ -2083,49 +2102,84 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     private stormPop(client: Client, wisp: number) {
       const seat = this.requestingSeat(client);
       if (!seat) return;
-      const popped = this.stormDesk.pop(this.stormSeat(seat), wisp, this.stormSeats());
+      const desk = this.greatDesk.live() ? this.greatDesk : this.stormDesk;
+      const popped = desk.pop(this.stormSeat(seat), wisp, this.stormSeats());
       if (typeof popped === 'string') this.refuse(client, CLIENT_MESSAGES.stormPop, popped);
     }
 
-    /** Runs every STORM_REQUEST_CHECK_MS: starts a storm admin.ts asked for. */
+    /**
+     * The talk is at a storm bell and the player rang it: the great storm's desk answers (`started`,
+     * `busy` or `resting`) and the talk goes on at that answer's node. Only a courier at a `helpStorm`
+     * step of this character, or past the chapter, rings it; anyone else is refused and the talk stays.
+     */
+    private ringBell(client: Client, seat: Seat, talk: LiveTalk) {
+      const { npc } = talk.conversation;
+      if (!mayRingBell(seat.progress, npc, world.greatStorm, story)) {
+        this.refuse(client, CLIENT_MESSAGES.talkNext, 'invalid');
+        return;
+      }
+      const answer = this.greatDesk.call(now(), this.stormSeats());
+      log.info('great storm called', { roomId: this.roomId, playerId: seat.playerId, npc, answer });
+      const step = answerStormCall(talk.conversation, answer, seat.progress, story);
+      if (!step?.conversation) {
+        log.warn('talk effect failed', { roomId: this.roomId, playerId: seat.playerId, npc, node: talk.conversation.node, choice: null });
+        this.endTalk(client.sessionId, seat, 'failed');
+        return;
+      }
+      this.applyStory(client.sessionId, seat, step, this.deliveries(seat, step));
+      talk.conversation = step.conversation;
+      this.sendTalkNode(client.sessionId, seat);
+    }
+
+    /** Runs every STORM_REQUEST_CHECK_MS: starts a storm, or the great storm, admin.ts asked for. */
     checkStormRequests() {
-      const island = stormRequests.take(now());
-      if (island === null) return;
-      const answer = this.stormDesk.request(island, now(), this.stormSeats());
-      log.info('storm requested', { roomId: this.roomId, island, answer });
+      const asked = stormRequests.take(now());
+      if (asked === null) return;
+      const desk = asked.kind === 'great' ? this.greatDesk : this.stormDesk;
+      const answer = desk.request(asked.island, now(), this.stormSeats());
+      log.info('storm requested', { roomId: this.roomId, island: asked.island, kind: asked.kind, answer });
     }
 
     private tickStorm(at: number) {
-      const ended = this.stormDesk.tick(at, this.stormSeats());
+      const seats = this.stormSeats();
+      const great = this.greatDesk.tick(at, seats);
+      if (great) this.stormEnded(great);
+      const ended = this.stormDesk.tick(at, seats);
       if (ended) this.stormEnded(ended);
       if (this.stormRewardsOwed.size > 0) this.forEachSeat('stormRewards', (sessionId, seat) => this.giveStormReward(sessionId, seat));
     }
 
     /** Tells everyone how the storm ended, and owes each helper of a calmed one their reward. */
-    private stormEnded({ storm, end }: StormEnded) {
+    private stormEnded({ storm, end }: StormEnded | GreatStormEnded) {
+      const kind: StormKind = isGreatStorm(storm) ? 'great' : 'storm';
       for (const [sessionId, seat] of this.seats) {
-        const message: StormEndedMessage = { kind: 'storm', island: storm.island, end, helped: storm.helpers.includes(seat.playerId) };
+        const message: StormEndedMessage = { kind, island: storm.island, end, helped: storm.helpers.includes(seat.playerId) };
         this.clients.get(sessionId)?.send(SERVER_MESSAGES.stormEnded, message);
       }
-      if (end === 'calmed') for (const helper of storm.helpers) this.stormRewardsOwed.set(helper, { island: storm.island, at: now() });
-      log.info('storm ended', { roomId: this.roomId, island: storm.island, end, helpers: storm.helpers.length, calm: storm.calm, target: storm.target });
+      if (end === 'calmed') for (const helper of storm.helpers) this.stormRewardsOwed.owe(helper, { kind, island: storm.island, at: now() });
+      if (!isGreatStorm(storm)) {
+        log.info('storm ended', { roomId: this.roomId, island: storm.island, end, helpers: storm.helpers.length, calm: storm.calm, target: storm.target });
+        return;
+      }
+      const seconds = Math.round((now() - (storm.endsAt - world.greatStorm.lastsSeconds * 1_000)) / 1_000);
+      log.info('great storm ended', { roomId: this.roomId, island: storm.island, end, helpers: storm.helpers.length, beams: storm.beams, together: storm.together, calm: storm.calm, target: storm.target, seconds });
     }
 
     /**
-     * Gives the seat the storm reward it is owed once it is free: not in a fight or a trade, whose ends
-     * would overwrite it, nor in a talk, a skill tiny game or a move offer, which its items and level
-     * ups would land on top of.
+     * Gives the seat the oldest storm reward it is owed once it is free: not in a fight or a trade,
+     * whose ends would overwrite it, nor in a talk, a skill tiny game or a move offer, which its items
+     * and level ups would land on top of. One a tick, so a move offer the last one's level up opened
+     * holds the next. Each comes with the quest event `stormHelped` for its kind of storm.
      */
     private giveStormReward(sessionId: string, seat: Seat) {
-      const owed = this.stormRewardsOwed.get(seat.playerId);
-      if (owed === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade || seat.talk || seat.offer || seat.skills.attempt) return;
-      this.stormRewardsOwed.delete(seat.playerId);
-      if ((profiles.get(seat.playerId)?.createdAt ?? Infinity) > owed.at) return;
-      const { island } = owed;
-      const { progress: next, reward } = stormReward(seat.progress, world.storms, story);
-      const message: StormRewardMessage = { ...reward, kind: 'storm', island };
-      this.applyStory(sessionId, seat, { progress: next, changes: [] }, { ...NO_EXTRAS, last: [{ type: SERVER_MESSAGES.stormReward, message }] });
-      log.info('storm reward given', { roomId: this.roomId, playerId: seat.playerId, island, items: reward.items.length, creatures: reward.creatures.length });
+      if (this.stormRewardsOwed.peek(seat.playerId) === undefined || seat.replaced || seat.closing || fighting(seat) || seat.trade || seat.talk || seat.offer || seat.skills.attempt) return;
+      const owed = this.stormRewardsOwed.shift(seat.playerId);
+      if (owed === undefined || (profiles.get(seat.playerId)?.createdAt ?? Infinity) > owed.at) return;
+      const { kind, island } = owed;
+      const { progress: rewarded, reward } = kind === 'great' ? greatStormReward(seat.progress, world.greatStorm, story) : stormReward(seat.progress, world.storms, story);
+      const message: StormRewardMessage = { ...reward, kind, island };
+      this.applyStory(sessionId, seat, questEvent(rewarded, { kind: 'stormHelped', storm: kind }, story), { ...NO_EXTRAS, last: [{ type: SERVER_MESSAGES.stormReward, message }] });
+      log.info('storm reward given', { roomId: this.roomId, playerId: seat.playerId, kind, island, items: reward.items.length, creatures: reward.creatures.length });
     }
 
     /** The messages a talk step's finished jobs send around its story change. */
