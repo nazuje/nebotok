@@ -425,7 +425,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
      */
     private readonly stormRewardsOwed = createOwedRewards();
     /** Each client's view of the state: the couriers on its island, its storm's wisps and lit spots, and its island's shrine beacon. */
-    private readonly views = islandViews(this.state, () => this.clients, world.islands);
+    private readonly views = islandViews(this.state, () => this.clients, world.islands, () => this.greatDesk.begun());
 
     override messages = {
       [CLIENT_MESSAGES.ping]: validate(z.strictObject({ sentAt: z.number().finite() }), (client: Client, { sentAt }) => {

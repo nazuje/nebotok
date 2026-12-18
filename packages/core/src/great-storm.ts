@@ -253,8 +253,10 @@ export function popGreatWisp(storm: GreatStormEvent, great: GreatStormFile, id: 
 }
 
 /**
- * The shrine of `island` lights for `courier` (the first free courier standing on it): a beam adds
- * `calm.beacon` up to the mark in stage 1 or the target in the eye, and the courier is a helper.
+ * The shrine of `island` lights for `courier`, the first free courier to step onto it or next to it
+ * (the server tracks the steps: one already there as the storm or the eye starts must step away and
+ * back): a beam adds `calm.beacon` up to the mark in stage 1 or the target in the eye, and the
+ * courier is a helper.
  * Null for the storm's own island or a shrine already lit this stage.
  */
 export function lightBeacon(storm: GreatStormEvent, great: GreatStormFile, island: string, courier: number): GreatStormEvent | null {
