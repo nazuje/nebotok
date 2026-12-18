@@ -42,7 +42,8 @@ function stationTile(map: WorldMap, kind: StationKind, content: Pick<StoryConten
 
 /**
  * Where on `map` the player goes for a goal: the character, shrine, mark or tall grass it names,
- * the nearest ready and usable spot of an item to gather, the cooking pot or the job board. Null when it is on
+ * the nearest ready and usable spot of an item to gather, the cooking pot, the job board, or the
+ * character who rings the storm bell for a storm to help with. Null when it is on
  * no spot of this map.
  */
 export function goalTile(goal: Goal, map: WorldMap, content: Pick<StoryContent, 'skills'>, near?: GoalSearch): Point | null {
@@ -55,6 +56,7 @@ export function goalTile(goal: Goal, map: WorldMap, content: Pick<StoryContent, 
   if (step.kind === 'gather') return spotTile(map, step.item, content, near);
   if (step.kind === 'cook') return stationTile(map, 'cookingPot', content);
   if (step.kind === 'finishJobs') return stationTile(map, 'jobBoard', content);
+  if (step.kind === 'helpStorm') return map.npcs[step.caller] ?? null;
   return grassTile(map, step.kind === 'winBattles' ? step.zone : undefined);
 }
 

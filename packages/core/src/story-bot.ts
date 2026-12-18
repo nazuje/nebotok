@@ -4,12 +4,15 @@
  * that `nextGoal` asks for, so tests, goldens and bots can play the whole story through. Gathering,
  * cooking and finishing a job are simulated as their events: one successful gather or cook at a
  * time, and a job done, without playing the game or the board. A trainer's fight is won by a
- * scripted outcome: answering its node with null wins it, without playing the best of 3.
+ * scripted outcome: answering its node with null wins it, without playing the best of 3. A storm
+ * to help with counts as its event (`stormHelped`), as if the bell rang and the storm was calmed;
+ * a bell met in a talk answers `started`.
  */
 import { z } from 'zod';
 import { ContentId, type StartersFile } from './content.ts';
 import { chooseStarter, needsStarter, type Progress } from './creatures.ts';
-import { advanceConversation, conversationView, endTrainerFight, offersStarter, openConversation, trainerFightAt, type Conversation, type TalkStep, type TalkView } from './dialogue.ts';
+import { advanceConversation, answerStormCall, callStormAt, conversationView, endTrainerFight, offersStarter, openConversation, trainerFightAt, type Conversation, type TalkStep, type TalkView } from './dialogue.ts';
+import { STORM_KINDS } from './great-storm.ts';
 import type { ItemCount } from './inventory.ts';
 import { nextGoal, questEvent, type QuestChange, type QuestEvent } from './quests.ts';
 import type { StoryContent } from './story.ts';
@@ -23,6 +26,7 @@ export const QuestEventSchema = z.union([
   z.strictObject({ kind: z.enum(['gathered', 'cooked']), item: ContentId, count: z.number().int().min(1).max(2) }),
   z.strictObject({ kind: z.literal('jobDone') }),
   z.strictObject({ kind: z.literal('trainerBeaten'), trainer: ContentId }),
+  z.strictObject({ kind: z.literal('stormHelped'), storm: z.enum(STORM_KINDS) }),
 ]);
 
 /** Talk to `talk`, answering each node in turn (a choice's place, or null to go on, and at a fight to win it), choosing `starter` where a node offers it; or count `event`. */
@@ -59,8 +63,9 @@ function step(walk: Walk, result: TalkStep, rules: StoryWorldRules, starter: str
   }
 }
 
-/** Goes on from the node a talk is at, as `advanceConversation` does; at a trainer's fight, null wins it. */
+/** Goes on from the node a talk is at, as `advanceConversation` does; at a trainer's fight, null wins it, and at a storm bell, null rings it and a great storm starts. */
 function answerTalk(conversation: Conversation, answer: number | null, progress: Progress, content: StoryContent): TalkStep | null {
+  if (callStormAt(conversation, content)) return answer === null ? answerStormCall(conversation, 'started', progress, content) : null;
   if (!trainerFightAt(conversation, content)) return advanceConversation(conversation, answer, progress, content);
   return answer === null ? endTrainerFight(conversation, true, progress, content) : null;
 }
@@ -145,6 +150,7 @@ export function storyBotCommand(progress: Progress, rules: StoryWorldRules): Sto
     gather: () => (questStep.kind === 'gather' ? { kind: 'gathered', item: questStep.item, count: 1 } : null),
     cook: () => (questStep.kind === 'cook' ? { kind: 'cooked', item: questStep.treat, count: 1 } : null),
     finishJobs: () => ({ kind: 'jobDone' }),
+    helpStorm: () => (questStep.kind === 'helpStorm' ? { kind: 'stormHelped', storm: questStep.storm === 'great' ? 'great' : 'storm' } : null),
   };
   if (questStep.kind === 'talk') return talk(questStep.npc);
   if (questStep.kind === 'deliver') return talk(questStep.to);

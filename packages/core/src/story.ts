@@ -24,6 +24,7 @@ import {
   reachableNodes,
   type Chapter,
   type Condition,
+  type DialogueChoice,
   type DialogueNode,
   type Effect,
   type Npc,
@@ -215,19 +216,72 @@ function effectProblems(label: string, npc: string, effect: Effect, content: Sto
   return [];
 }
 
-type Arrival = { readonly label: string; readonly if: readonly Condition[] | undefined; readonly byNext: boolean };
+/** One way into a node: its label for problems, the conditions it checks, whether it is a `next` (which checks none), and the choice it is, if one. */
+type Arrival = { readonly label: string; readonly if: readonly Condition[] | undefined; readonly byNext: boolean; readonly choice?: DialogueChoice };
 
-/** Every way into each node of a dialogue: an entry, a choice, or another node's `next`. */
+/** Every way into each node of a dialogue: an entry, a choice, another node's `next`, a fight's end or a storm bell's answer. */
 function arrivals(dialogue: DialogueFile): Map<string, Arrival[]> {
   const into = new Map<string, Arrival[]>();
   const add = (node: string, arrival: Arrival) => into.set(node, [...(into.get(node) ?? []), arrival]);
   dialogue.entries.forEach((entry, at) => add(entry.node, { label: `entry ${at}`, if: entry.if, byNext: false }));
   for (const [id, node] of Object.entries(dialogue.nodes)) {
     if (node.next !== undefined) add(node.next, { label: `node "${id}"`, if: undefined, byNext: true });
-    (node.choices ?? []).forEach((choice, at) => add(choice.next, { label: `node "${id}" choice ${at}`, if: choice.if, byNext: false }));
+    (node.choices ?? []).forEach((choice, at) => add(choice.next, { label: `node "${id}" choice ${at}`, if: choice.if, byNext: false, choice }));
     for (const end of [node.won, node.lost]) if (end !== undefined) add(end, { label: `node "${id}"'s fight`, if: undefined, byNext: true });
+    for (const answer of Object.values(node.callStorm ?? {})) add(answer, { label: `node "${id}"'s storm bell`, if: undefined, byNext: true });
   }
   return into;
+}
+
+/** The `helpStorm` steps whose bell `npc` rings, as `{ quest, step }`. */
+function bellSteps(npc: string, content: StoryContent): { readonly quest: string; readonly step: string }[] {
+  return [...content.quests.values()].flatMap((quest) => quest.steps.flatMap((step) => (step.kind === 'helpStorm' && step.caller === npc ? [{ quest: quest.id, step: step.id }] : [])));
+}
+
+/**
+ * A way into a storm bell (a node with `callStorm`) rings it for a courier at a `helpStorm` step of
+ * this character (`{ quest, at }`), or, after the chapter, for one with a story flag
+ * (`{ flag, set: true }`; great-storm.json's `friendFlag`, which `greatStormProblems` checks).
+ * The flags such a way checks, or null when it checks the step.
+ */
+function bellFlags(arrival: Arrival, steps: readonly { readonly quest: string; readonly step: string }[]): string[] | null {
+  const conditions = arrival.if ?? [];
+  if (conditions.some((condition) => 'at' in condition && steps.some(({ quest, step }) => quest === condition.quest && step === condition.at))) return null;
+  return conditions.flatMap((condition) => ('flag' in condition && condition.set ? [condition.flag] : []));
+}
+
+/**
+ * Only the caller of a `helpStorm` step has a storm bell, and every way to it is a choice with a
+ * picture (the bell; a child who cannot read must see what it does) that checks the courier may
+ * ring it (`bellFlags`).
+ */
+function bellProblems(label: string, npc: string, id: string, into: readonly Arrival[], content: StoryContent): string[] {
+  const steps = bellSteps(npc, content);
+  if (steps.length === 0) return [`${label} node "${id}": rings the storm bell, but no quest's helpStorm step has "${npc}" as its caller`];
+  const problems: string[] = [];
+  const atStep = steps.map(({ quest, step }) => `{ "quest": "${quest}", "at": "${step}" }`).join(' or ');
+  for (const arrival of into) {
+    if (!arrival.choice) problems.push(`${label} node "${id}": rings the storm bell, so only a choice may lead here, not ${arrival.label}`);
+    else if (arrival.choice.picture === undefined) problems.push(`${label} node "${id}": ${arrival.label} rings the storm bell, so it needs a "picture" (the bell)`);
+    const flags = bellFlags(arrival, steps);
+    if (flags !== null && flags.length === 0) problems.push(`${label} node "${id}": rings the storm bell, so ${arrival.label} must lead here only with ${atStep}, or with the friend flag set after the chapter`);
+  }
+  return problems;
+}
+
+/** Every flag a way into a storm bell checks instead of the `helpStorm` step, with where: great-storm.json's `friendFlag` must be among them. */
+export function stormBellFlags(content: StoryContent): { readonly label: string; readonly flags: readonly string[] }[] {
+  return [...content.dialogue].flatMap(([npc, dialogue]) => {
+    const into = arrivals(dialogue);
+    const steps = bellSteps(npc, content);
+    return Object.entries(dialogue.nodes).flatMap(([id, node]) => {
+      if (node.callStorm === undefined) return [];
+      return (into.get(id) ?? []).flatMap((arrival) => {
+        const flags = bellFlags(arrival, steps);
+        return flags === null || flags.length === 0 ? [] : [{ label: `dialogue/${npc}.json node "${id}" ${arrival.label}`, flags }];
+      });
+    });
+  });
 }
 
 /**
@@ -288,6 +342,7 @@ function dialogueProblems(npc: string, dialogue: DialogueFile, content: StoryCon
     for (const choice of node.choices ?? []) for (const condition of choice.if ?? []) problems.push(...conditionProblems(at, condition, content));
     for (const effect of node.effects ?? []) problems.push(...effectProblems(at, npc, effect, content));
     if (node.fight !== undefined) problems.push(...fightProblems(at, npc, node.fight, content));
+    if (node.callStorm !== undefined) problems.push(...bellProblems(label, npc, id, into.get(id) ?? [], content));
     problems.push(...takeGuardProblems(label, id, node, into.get(id) ?? []));
   }
   return problems;
@@ -343,6 +398,10 @@ function stepProblems(quest: Quest, step: QuestStep, content: StoryContent, effe
   if (step.kind === 'cook' && ![...(content.skills?.recipes.values() ?? [])].some((recipe) => recipe.makes === step.treat)) problems.push(`${label}: no recipe in recipes.json makes "${step.treat}"`);
   if (step.kind === 'finishJobs' && (content.skills?.templates.size ?? 0) === 0) problems.push(`${label}: jobs.json has no jobs to finish`);
   if (step.kind === 'beatTrainer') problems.push(...trainerIdProblems(label, step.trainer, content));
+  if (step.kind === 'helpStorm') {
+    if (!content.npcs.has(step.caller)) problems.push(`${label}: caller "${step.caller}" is not in npcs.json`);
+    else if (!Object.values(content.dialogue.get(step.caller)?.nodes ?? {}).some((node) => node.callStorm !== undefined)) problems.push(`${label}: no node of dialogue/${step.caller}.json rings the storm bell ({ "callStorm": { "started", "busy", "resting" } })`);
+  }
   if (step.picture !== undefined) problems.push(...pictureProblems(`${label} picture`, step.picture, content));
   return problems;
 }
@@ -384,8 +443,9 @@ function questProblems(quest: Quest, content: StoryContent, effects: ReturnType<
  * completed by a node of its npc's file; a node that takes an item is only reached after checking
  * the player has it; reminders before a job entry are marked and lead to no effect; delivered items are given somewhere; quest items belong to a quest; every
  * flag is declared and every chapter's closing flag is set; no gift is more than one stack; each
- * trainer is fought from their character's dialogue with creatures that suit their loadouts; and
- * some node offers a new player their starter.
+ * trainer is fought from their character's dialogue with creatures that suit their loadouts; each
+ * storm to help with has a caller whose bell only a courier at that step (or with a flag) can ring,
+ * by a choice with a picture; and some node offers a new player their starter.
  */
 export function storyProblems(content: StoryContent): string[] {
   const effects = allEffects(content);

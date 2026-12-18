@@ -204,6 +204,23 @@ interface (#203), for arena fights and turn battles (#204, built: `docs/arena.md
 battle's hit, faint, win and loss from `apps/game/src/battle-sounds.ts`), and babble while characters talk with
 a cry for every creature (#205).
 
+## Chapter 4: Oblakojed arrives
+
+The storm's first story chapter (`docs/design.md`, "The great storm"): Oblakojed comes, a great
+storm over Post Island is its finale, and it becomes a friend who lives on a new island, Meglica.
+Built as tickets:
+
+- **The contract** (#266): `content/great-storm.json` and its rules in core (`great-storm.ts`:
+  the two stages, lit spots, shrine light, endings and the bell's answers), the quest step
+  `helpStorm`, the dialogue storm bell `callStorm`, and protocol 22 (`kind`, `stage`, `mark`,
+  `spots`, `beacons` and `beams` on the storm; `kind` on its endings). A sim test keeps one bot at
+  90 to 210 s and two clearly quicker; a bench keeps a step with 20 couriers under 0.1 ms.
+- **The server** (#267): the great storm on the room's storm desk, the bell, shrine beacons,
+  hungry days and `scripts/admin.sh great-storm`.
+- **The page** (#268): the great storm's sky, eye, lit spots, beams and calming, in three views.
+- **The content** (#269): quests 10 to 12, Meglica, Iskrica and Oblakojed, their art, lines and
+  voice clips.
+- **The playtest** (#270): the finale played through in both browsers, judged for a child.
 ## Phase 3: Art test and creature design day
 
 Two or three art methods tried on the same creature, one tile set and one portrait. One method is

@@ -5,7 +5,7 @@ How the browser talks to the server: an HTTP API for profiles and sessions, then
 `src/profile.ts`, `src/messages.ts` for battles and teams, `src/story-messages.ts` for talks and
 `src/skill-messages.ts` for skills and jobs, `src/duel-messages.ts` for duels, `src/trade-messages.ts` for trades and
 `src/together-messages.ts` for phrases and emotes, `src/islands.ts` for gliding, `src/storm-messages.ts` for storms), so client and server import the
-same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **21**),
+same zod schemas and constants. A change the client relies on bumps `PROTOCOL_VERSION` (now **22**),
 including a change to what the server accepts or requires with the same messages: protocol 7 is
 protocol 6 with the starter only through a talk, protocol 8 adds skills and the job board,
 protocol 9 judges the tiny games exactly as they are drawn, protocol 10 adds the player's
@@ -22,10 +22,12 @@ while a move offer waits, and a stale offer refused `invalid`), and protocol 19 
 `gliding` on each player instead of the room-wide `map`, `glide.start` with `GLIDE_MS`, the refusal
 `locked`, and duels, trades and watching only on the same island; see "Islands and gliding"), and protocol 20 storms
 (`storm` in the room state, `storm.pop`, `storm.ended` and `storm.reward`; see "Storms"), and protocol 21 island views (each client gets only
-the couriers on its own island, and the storm's wisps only on the storm's island; see "Room state").
+the couriers on its own island, and the storm's wisps only on the storm's island; see "Room state"), and protocol 22
+the great storm (`kind`, `stage`, `mark`, `spots`, `beacons` and `beams` on `storm`, `kind` on
+`storm.ended` and `storm.reward`, and the storm bell in talks; see "The great storm").
 `scripts/lib/protocol-contract.test.mjs` hashes the message names, the client message schemas, the
 attempt timing constants, server switches such as `STARTER_NEEDS_TALK` and `SKILLS_NEED_STARTER`,
-the duel, trade and bubble rules, `GLIDE_MS`, the room state fields sent only for a client's own island, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
+the duel, trade and bubble rules, `GLIDE_MS`, the storm rules (`STORM_REACH`, the kinds, stages and bell answers, `GREAT_AFTER_MS`, `EYE_SPOT_GAP`, `MAX_EYE_SPOTS`), the room state fields sent only for a client's own island, and the arena room's name, input fields, messages and limits, and fails until the hash is recorded for a new version in `PROTOCOL_CONTRACTS`.
 
 Everything is same-origin: the page, the API, the maps and the WebSocket all come from the server
 that served the page. In development Vite proxies `/colyseus/*` to the server and strips the prefix,
@@ -995,8 +997,8 @@ calmed; after `lastsSeconds` it drifts away.
 | Type | Direction | Payload | Effect |
 | --- | --- | --- | --- |
 | `storm.pop` | client to server | `{ wisp }`: a wisp id | Pops the wisp beside the player. Refused `invalid` for no such wisp, `tooFar` beyond `STORM_REACH` or on another island, and `notNow` with no storm, while busy (a fight, a glide, away), or for a gust with nobody else beside it. A talk, a skill tiny game, a move offer or watching a duel does not stop a pop, since a pop changes only the storm; the reward waits until a talk, tiny game or move offer is over |
-| `storm.ended` | server to client | `{ island, end, helped }`: `end` is `calmed` or `drifted` | To every player, when the storm ends; `helped` whether this player popped a wisp |
-| `storm.reward` | server to client | `{ island, items, extra, xp, creatures }` | To each helper of a calmed storm, once its `rewards` are in their save (straight after `storm.ended`, or once a fight, trade, talk, skill tiny game or move offer they were in is over); `extra` is what did not fit in the bag, `creatures` each team creature's `{ index, xp, level }` |
+| `storm.ended` | server to client | `{ kind, island, end, helped }`: `kind` is `storm` or `great` (protocol 22), `end` is `calmed` or `drifted` | To every player, when the storm ends; `helped` whether this player popped a wisp |
+| `storm.reward` | server to client | `{ kind, island, items, extra, xp, creatures }` | To each helper of a calmed storm, once its `rewards` are in their save (straight after `storm.ended`, or once a fight, trade, talk, skill tiny game or move offer they were in is over); `extra` is what did not fit in the bag, `creatures` each team creature's `{ index, xp, level }` |
 
 The page (`apps/game/src/storm-event.ts`, `storm-event-scene.ts`) darkens the sky, draws the wind
 and the wisps on the storm's island, shows the calm meter (with a word about the gust while one is
@@ -1007,6 +1009,86 @@ rainbow. With "Read to me" on, the page reads the arrival, the gust rule the fir
 out, "needs another courier" (with the gust's picture) when a gust is refused `notNow`, the banner
 (the island's name, then a fixed line), how it ended, and a helper's thanks instead of the calmed
 line. Nothing about a storm names a player.
+
+### The great storm
+
+Protocol 22 (#266 sets the contract; the server's desk and the page follow). The design is "The
+great storm" in `docs/design.md`; the numbers are in `content/great-storm.json` (core
+`great-storm-content.ts`, `GreatStormFile`), and the rules in core `great-storm.ts`. A great storm
+shares the one storm slot with ordinary storms: never both at once.
+
+```text
+WorldState.storm   StormState (protocol 22 adds)
+  kind          string   '', 'storm' or 'great'
+  stage         string   '' for an ordinary storm; 'wisps' or 'eye' for a great one
+  mark          uint16   the calm at which the eye opens (0 for an ordinary storm), for the meter's notch
+  spots         map<id, StormSpot { id, x, y: uint16, held: boolean }>   the eye's lit spots, only on the storm's island
+  beacons       map<island, StormBeacon { island: string, lit: boolean }>   a client sees only its own island's entry, none on the storm's island
+  beams         uint8    shrine beams that reached the storm so far, for everyone; names no island
+```
+
+While a great storm shows, `phase` is `active`, then `calmed` or `drifted` for `GREAT_AFTER_MS`
+(12 s) after its end; `target` is the whole calm that ends it (the mark plus the eye's target).
+`storm.ended` and `storm.reward` gain `kind` (`storm` or `great`); an ordinary storm's say
+`storm`. There is no new client message:
+
+- **Stage `wisps`** plays as an ordinary storm with great-storm.json's `wisps` and `calm.wisp` and
+  `calm.gust`, but calm stops at the mark: `wispTargets` for the free couriers on the island now
+  (never falling). `storm.pop` works as for any storm.
+- **Stage `eye`** starts once the calm reaches the mark: the last wisps go, the mark freezes, and
+  `storm.pop` is refused `notNow`. One lit spot per free courier on the island (at least 1, at most
+  `eye.spots`) glows on the ring of storm-ground tiles exactly `ringRadius` from the `eyeMark`,
+  diagonals too, distinct and at least `EYE_SPOT_GAP` (2) apart. Every `eye.lookMs` they all move,
+  to a set sharing no tile with the last while the ring has room; when two or more are lit and every
+  one is held at that moment, `calm.together` is added. Every `eye.everyMs` each held spot adds
+  `calm.spot`. The target is the frozen mark plus `eyeTargets` for the couriers now.
+- **Shrine light, both stages:** the first free courier standing on the shrine of another island
+  lights it, once per island per stage, for `calm.beacon` up to the mark (stage `wisps`) or the
+  target (`eye`). Couriers on other islands never raise the target.
+- **Helpers** are every courier who popped a wisp, held a lit spot through a whole `eye.everyMs`,
+  or lit a shrine. Each gets `rewards` and the quest event `{ kind: 'stormHelped', storm: 'great' }`
+  (an ordinary storm's helpers `storm: 'storm'`), which counts for `helpStorm` steps.
+- **Ending:** `calmed` when the eye's meter is full; `drifted` after `lastsSeconds`, or after
+  `emptySeconds` with no free courier on its island.
+
+**The storm bell.** A dialogue node with `callStorm: { started, busy, resting }` has no `next`
+and no choices, like a fight. `talk.next` with null there (a choice is refused `invalid`) rings
+it, and the server answers with core `stormCallAnswer`: `started` when it starts a great storm or
+one is under way, `busy` while an ordinary storm or its ending shows, `resting` while a great
+storm's ending shows or within `restMinutes` (`calmed` or `drifted`, `greatRestUntil`) of the
+last one's end. The talk goes on at that node (core `answerStormCall`) with a `talk.node`. The page
+cannot pick the answer. Until the server's desk handles the bell, `talk.next` there is refused
+`notNow` and the talk stays.
+
+Core API for the server and the page (all pure, the time and a seeded RNG passed in):
+
+```ts
+GREAT_AFTER_MS = 12_000; EYE_SPOT_GAP = 2; MAX_EYE_SPOTS = 6; MIN_EYE_RING = 8
+STORM_KINDS = ['storm', 'great']; GREAT_STAGES = ['wisps', 'eye']
+STORM_CALL_ANSWERS = ['started', 'busy', 'resting']; GREAT_VIEWS = ['swirl', 'face', 'friend']
+type EyeSpot = Point & { id: number; held: boolean }
+type GreatStormEvent = StormEvent & { kind: 'great'; stage: GreatStage; eye: Point; mark: number;
+  spots: readonly EyeSpot[]; lit: number; lookAt: number; spotAt: number; holding: readonly number[];
+  beacons: readonly string[]; beams: number; together: number; emptySince: number | null }
+startGreatStorm({ great, island, ground, now, couriers, rng }): GreatStormEvent
+stepGreatStorm(storm, { great, ground, now, couriers, rng }): GreatStormEvent
+popGreatWisp(storm, great, wispId, popper, couriers): { storm, pop } | 'invalid' | 'tooFar' | 'notNow'
+lightBeacon(storm, great, island, courierId): GreatStormEvent | null
+greatStormEnd(storm, great, now): 'calmed' | 'drifted' | null
+greatStormReward(progress, great, storyContent): { progress, reward }
+greatRestUntil(great, end, endedAt): number
+stormCallAnswer({ great: 'none' | 'active' | 'ending', storm: boolean, restUntil: number | null }, now): StormCallAnswer
+isHungryDay(great, nthScheduledStorm): boolean      // every `everyNthStorm`-th storm, after the chapter
+greatView(great, courierFlags): 'swirl' | 'face' | 'friend'
+eyeRing(ground, eye, radius): Point[]; eyeSpotCount(great, couriers): number
+greatTargets(great, couriers, openedAt?): { mark, target }; isGreatStorm(storm): storm is GreatStormEvent
+```
+
+`couriers` are the free couriers on the storm's island, sorted by id, as for `stepStorm`. Dialogue:
+`callStormAt(conversation, content)` (the node's `{ started, busy, resting }` or null) and
+`answerStormCall(conversation, answer, progress, content)`; `continueTalk` in the server's
+`talk.ts` returns `{ kind: 'callStorm', call }` at a bell.
+
 ## Movement rules
 
 The server runs core's `stepWalker` 20 times a second (`setFixedTimestep`, 50 ms) for every

@@ -108,7 +108,17 @@ const contract = {
   // How long a glide keeps a player busy and hidden: a client that shows them landing sooner is wrong.
   glideMs: core.GLIDE_MS,
   // How close a courier must stand to pop a wisp: a client that offers pops from farther is refused.
-  storms: { STORM_REACH: core.STORM_REACH, STORM_ENDS: core.STORM_ENDS },
+  // The great storm's kinds, stages, bell answers, spot rules and ending: a client that draws them otherwise misleads.
+  storms: {
+    STORM_REACH: core.STORM_REACH,
+    STORM_ENDS: core.STORM_ENDS,
+    STORM_KINDS: core.STORM_KINDS,
+    GREAT_STAGES: core.GREAT_STAGES,
+    GREAT_AFTER_MS: core.GREAT_AFTER_MS,
+    STORM_CALL_ANSWERS: core.STORM_CALL_ANSWERS,
+    EYE_SPOT_GAP: core.EYE_SPOT_GAP,
+    MAX_EYE_SPOTS: core.MAX_EYE_SPOTS,
+  },
   // The fields of `welcome`, which the page reads before anything else.
   welcome: Object.keys(core.welcome({ name: 'sky' }, 1)).toSorted(),
   server: { STARTER_NEEDS_TALK, SKILLS_NEED_STARTER },
