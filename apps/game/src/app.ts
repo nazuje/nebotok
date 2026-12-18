@@ -225,6 +225,7 @@ const story = createStory({
   standing: () => view.standing(),
   maps: () => islandMaps,
   skills: () => skills.message(),
+  resting: () => skills.resting(performance.now()),
   lookAt: (tile) => scene.lookAt(tile),
   changed: () => {
     input.release();
