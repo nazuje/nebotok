@@ -195,6 +195,10 @@ item that is gone without a line here is dropped or replaced as a save loads (`s
   cooking, see below) and `material`.
 - `encounters.json`: encounter zones. Each has the chance per step in its tall grass, the
   battlefield weather (or null) and the creatures, with level ranges and weights.
+  `packages/core/test/property/story-pace.test.ts` plays the story with each starter and no extra
+  fights, and checks that the team arriving at each zone (at its `winBattles` step, or on its
+  island) wins at least 70% of its turn battles there with the strongest button. Run it after
+  changing levels, a zone, a quest's XP or a new island's grass.
 - `shrines.json`: the shrines maps may place, and `teamFainted`: whether waking heals the team
   and what share of each item is kept (100: nothing is lost).
 - `starters.json`: the three starters a new player chooses from (one per weather type), their
