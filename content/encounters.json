@@ -184,6 +184,43 @@
           "weight": 10
         }
       ]
+    },
+    {
+      "id": "meglica-rumble",
+      "encounterPercent": 20,
+      "weather": "storm",
+      "creatures": [
+        {
+          "species": "boltkit",
+          "minLevel": 6,
+          "maxLevel": 8,
+          "weight": 30
+        },
+        {
+          "species": "sparkhog",
+          "minLevel": 6,
+          "maxLevel": 8,
+          "weight": 25
+        },
+        {
+          "species": "rumblejelly",
+          "minLevel": 6,
+          "maxLevel": 8,
+          "weight": 20
+        },
+        {
+          "species": "gustowl",
+          "minLevel": 8,
+          "maxLevel": 10,
+          "weight": 15
+        },
+        {
+          "species": "drizzlesnail",
+          "minLevel": 8,
+          "maxLevel": 10,
+          "weight": 10
+        }
+      ]
     }
   ]
 }

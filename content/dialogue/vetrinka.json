@@ -78,6 +78,73 @@
     {
       "if": [
         {
+          "quest": "dark-clouds",
+          "at": "ask-vetrinka"
+        }
+      ],
+      "node": "dark-saw"
+    },
+    {
+      "if": [
+        {
+          "quest": "dark-clouds",
+          "at": "tell-vetrinka"
+        }
+      ],
+      "node": "dark-coming"
+    },
+    {
+      "if": [
+        {
+          "quest": "oblakojed-arrives",
+          "is": "available"
+        }
+      ],
+      "node": "storm-offer"
+    },
+    {
+      "if": [
+        {
+          "quest": "dark-clouds",
+          "at": "lookout"
+        }
+      ],
+      "node": "lookout-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "dark-clouds",
+          "at": "ask-mehurka"
+        }
+      ],
+      "node": "mehurka-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "oblakojed-arrives",
+          "at": "calm-it"
+        }
+      ],
+      "node": "bell-ask",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
+          "quest": "oblakojed-arrives",
+          "at": "see-bavko"
+        }
+      ],
+      "node": "calmed-remind",
+      "reminder": true
+    },
+    {
+      "if": [
+        {
           "jobReady": true
         }
       ],
@@ -90,6 +157,15 @@
         }
       ],
       "node": "job-waiting"
+    },
+    {
+      "if": [
+        {
+          "flag": "cloud-friends-done",
+          "set": true
+        }
+      ],
+      "node": "friend-ask"
     },
     {
       "if": [
@@ -332,6 +408,205 @@
         "sl": "Pa drugič. Oblaki ne gredo nikamor."
       },
       "mood": "calm"
+    },
+    "dark-saw": {
+      "say": {
+        "en": "I saw it from the lookout. A dark cloud bigger than an island, and it is getting closer. Go and have a look!",
+        "sl": "Z razgledišča sem ga videla. Temen oblak, večji od otoka, in vse bližje je. Pojdi pogledat!"
+      },
+      "mood": "worried",
+      "effects": [
+        {
+          "completeStep": "dark-clouds",
+          "step": "ask-vetrinka"
+        }
+      ]
+    },
+    "dark-coming": {
+      "say": {
+        "en": "It is coming this way. Oblakojed! Ask Mehurka what shrines can do.",
+        "sl": "Prihaja sem. Oblakojed! Vprašaj Mehurko, kaj zmorejo svetišča."
+      },
+      "mood": "surprised",
+      "effects": [
+        {
+          "completeStep": "dark-clouds",
+          "step": "tell-vetrinka"
+        }
+      ]
+    },
+    "mehurka-remind": {
+      "say": {
+        "en": "Mehurka keeps the shrine by the post. Ask her what shrines can do.",
+        "sl": "Mehurka skrbi za svetišče pri pošti. Vprašaj jo, kaj zmorejo svetišča."
+      },
+      "mood": "worried"
+    },
+    "storm-offer": {
+      "say": {
+        "en": "Oblakojed is almost here. Nobody can push it back alone, but everyone together can. Will you help?",
+        "sl": "Oblakojed je skoraj tu. Nihče ga ne more pregnati sam, vsi skupaj pa lahko. Pomagaš?"
+      },
+      "mood": "worried",
+      "choices": [
+        {
+          "say": {
+            "en": "I'll help!",
+            "sl": "Pomagam!"
+          },
+          "next": "storm-accept",
+          "picture": "check"
+        },
+        {
+          "say": {
+            "en": "Later.",
+            "sl": "Kasneje."
+          },
+          "next": "storm-later",
+          "picture": "clock"
+        }
+      ]
+    },
+    "storm-accept": {
+      "say": {
+        "en": "Good! I have the old storm bell here. When I ring it, everyone comes.",
+        "sl": "Dobro! Tu imam star nevihtni zvon. Ko pozvonim, pridejo vsi."
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "startQuest": "oblakojed-arrives"
+        }
+      ],
+      "next": "bell-ask"
+    },
+    "storm-later": {
+      "say": {
+        "en": "Come back soon. The clouds won't wait for long.",
+        "sl": "Vrni se kmalu. Oblaki ne bodo dolgo čakali."
+      },
+      "mood": "worried"
+    },
+    "bell-ask": {
+      "say": {
+        "en": "Shall I ring the storm bell? Everyone who is playing will hear it.",
+        "sl": "Naj pozvonim z nevihtnim zvonom? Slišijo ga vsi, ki se zdaj igrajo."
+      },
+      "mood": "worried",
+      "choices": [
+        {
+          "say": {
+            "en": "Ring the bell!",
+            "sl": "Pozvoni!"
+          },
+          "next": "bell",
+          "picture": "bell",
+          "if": [
+            {
+              "quest": "oblakojed-arrives",
+              "at": "calm-it"
+            }
+          ]
+        },
+        {
+          "say": {
+            "en": "Not yet.",
+            "sl": "Še ne."
+          },
+          "next": "bell-later",
+          "picture": "clock"
+        }
+      ]
+    },
+    "bell": {
+      "say": {
+        "en": "Here goes!",
+        "sl": "Pa dajmo!"
+      },
+      "mood": "surprised",
+      "callStorm": {
+        "started": "bell-started",
+        "busy": "bell-busy",
+        "resting": "bell-resting"
+      }
+    },
+    "bell-started": {
+      "say": {
+        "en": "Ding, dong! Here it comes. Free the little clouds!",
+        "sl": "Bim, bam! Že prihaja. Osvobodi male oblačke!"
+      },
+      "mood": "surprised"
+    },
+    "bell-busy": {
+      "say": {
+        "en": "Another storm is out there right now. Help with that one first.",
+        "sl": "Zdaj je zunaj druga nevihta. Najprej pomagaj tam."
+      },
+      "mood": "worried"
+    },
+    "bell-resting": {
+      "say": {
+        "en": "Oblakojed has floated far away to rest. Come back in a little while.",
+        "sl": "Oblakojed je odplaval daleč stran počivat. Vrni se čez nekaj časa."
+      },
+      "mood": "calm"
+    },
+    "bell-later": {
+      "say": {
+        "en": "All right. Call someone over if you like. The bell is right here.",
+        "sl": "Prav. Če želiš, pokliči še koga. Zvon je tu."
+      },
+      "mood": "calm"
+    },
+    "calmed-remind": {
+      "say": {
+        "en": "You did it, all of you together! Go and tell Bavko.",
+        "sl": "Uspelo vam je, vsem skupaj! Pojdi povedat Bavku."
+      },
+      "mood": "happy"
+    },
+    "friend-ask": {
+      "say": {
+        "en": "Oblakojed is our friend now, but some days it gets hungry. Shall I ring the bell, or test your creatures?",
+        "sl": "Oblakojed je zdaj naš prijatelj, a kakšen dan postane lačen. Naj pozvonim ali preizkusiva tvoja bitja?"
+      },
+      "mood": "happy",
+      "choices": [
+        {
+          "say": {
+            "en": "Ring the bell!",
+            "sl": "Pozvoni!"
+          },
+          "next": "bell",
+          "picture": "bell",
+          "if": [
+            {
+              "flag": "cloud-friends-done",
+              "set": true
+            }
+          ]
+        },
+        {
+          "say": {
+            "en": "Let's test them!",
+            "sl": "Preizkusiva jih!"
+          },
+          "next": "test-go",
+          "if": [
+            {
+              "canFight": "vetrinka"
+            }
+          ]
+        },
+        {
+          "say": {
+            "en": "Not now.",
+            "sl": "Ne zdaj."
+          },
+          "next": "test-later",
+          "picture": "clock"
+        }
+      ]
     }
   }
 }

@@ -105,6 +105,7 @@ export function createStory(options: StoryOptions): Story {
     },
     say: (words) => speech.onHint(words),
     play: (sound) => options.sound.play(sound),
+    story: () => saved,
   });
   const close = () => open(null);
   const bag = createBagScreen(element<HTMLElement>('#bag'), { language: options.language, progress: current, closed: close });

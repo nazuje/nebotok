@@ -43,6 +43,17 @@
       "hint": { "en": "A frosty island to the south. Regica on Kapljica knows the way.", "sl": "Leden otok na jugu. Pot pozna Regica s Kapljice." },
       "wake": { "en": "Your team is too tired to go on. You wake up on Ivje.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Ivju." },
       "placeholder": true
+    },
+    {
+      "id": "meglica",
+      "map": "meglica",
+      "unlockFlag": "meglica-open",
+      "picture": "island-meglica",
+      "name": { "en": "Meglica", "sl": "Meglica" },
+      "chart": { "x": 88, "y": 48 },
+      "hint": { "en": "A misty island far to the east. Oblakojed knows the way.", "sl": "Megleni otok daleč na vzhodu. Pot pozna Oblakojed." },
+      "wake": { "en": "Your team is too tired to go on. You wake up on Meglica.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Meglici." },
+      "placeholder": true
     }
   ]
 }

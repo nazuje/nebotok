@@ -291,6 +291,8 @@ export const REQUIRED_STRING_IDS = [
   'duel.cancel',
   'duel.close',
   'duel.no',
+  'duel.needThree',
+  'duel.theyCannot',
   'trade.button',
   'trade.asked',
   'trade.accept',

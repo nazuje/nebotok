@@ -1,0 +1,72 @@
+{
+  "npc": "oblakojed",
+  "entries": [
+    {
+      "if": [
+        {
+          "quest": "letter-from-the-mist",
+          "at": "visit-oblakojed"
+        }
+      ],
+      "node": "sorry"
+    },
+    {
+      "if": [
+        {
+          "flag": "cloud-friends-done",
+          "set": true
+        }
+      ],
+      "node": "friend"
+    },
+    {
+      "node": "idle"
+    }
+  ],
+  "nodes": {
+    "sorry": {
+      "say": {
+        "en": "Mmm… sorry for all the fuss. Friends now?",
+        "sl": "Mmm … oprosti za vso zmedo. Sva zdaj prijatelja?"
+      },
+      "mood": "worried",
+      "choices": [
+        {
+          "say": {
+            "en": "Friends!",
+            "sl": "Prijatelja!"
+          },
+          "next": "friends",
+          "picture": "heart"
+        }
+      ]
+    },
+    "friends": {
+      "say": {
+        "en": "Friends! The little clouds visit me every day now. Float by again sometime.",
+        "sl": "Prijatelja! Mali oblački me zdaj obiščejo vsak dan. Še kdaj priplavaj mimo."
+      },
+      "mood": "happy",
+      "effects": [
+        {
+          "completeStep": "letter-from-the-mist",
+          "step": "visit-oblakojed"
+        }
+      ]
+    },
+    "friend": {
+      "say": {
+        "en": "Mmm. Some days I still get hungry and grumpy. Then come to Post Island and cheer me up!",
+        "sl": "Mmm. Kakšen dan sem še vedno lačen in siten. Takrat pridi na Poštni otok in me razvedri!"
+      },
+      "mood": "happy"
+    },
+    "idle": {
+      "say": {
+        "en": "Mmm… the mist is soft here. Have you met Iskrica?",
+        "sl": "Mmm … tu je megla mehka. Poznaš Iskrico?"
+      },
+      "mood": "calm"
+    }
+  }
+}

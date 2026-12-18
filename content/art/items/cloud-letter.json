@@ -1,0 +1,12 @@
+{
+  "recolour": "items/grey-letter",
+  "palette": {
+    "l": "#ffffff",
+    "p": "#e9f6ff",
+    "m": "#bfd6ea",
+    "n": "#8fb0cc",
+    "S": "#d8efff",
+    "s": "#9fd4ff",
+    "q": "#5a9ad8"
+  }
+}

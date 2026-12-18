@@ -167,6 +167,13 @@ the wait for the next one by itself starts over. Try it with a child on that isl
 drifts away after three minutes. A request the server has not picked up within ten minutes (it was
 down) is dropped.
 
+`scripts/admin.sh great-storm` (no island: it always comes to the island in
+`content/great-storm.json`) starts Oblakojed's great storm the same way, within a few seconds,
+unless a storm or the end of one is still showing anywhere. It ignores the rest time a great storm
+leaves behind (players ringing the storm bell wait 10 minutes after it is calmed, 2 after it drifts
+away), so a grown-up can bring it again at once. With nobody on its island it drifts away after
+90 seconds, and after ten minutes in any case.
+
 ## Backups
 
 The saves live in one SQLite file, `nebotok.db`, in the `nebotok_nebotok-data` volume (mounted at

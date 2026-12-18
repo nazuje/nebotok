@@ -1,5 +1,6 @@
 import { PROTOCOL_VERSION, createRng, emptyProgress, findPath, isWalkable, newCreature, shrineAt, xpToNextLevel, type CreatureInstance, type MoveOffer, type Point, type Progress, type Refused, type Rng, type StormEndedMessage, type StormRewardMessage, type TalkNode } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import type { OwedRewards } from '../src/storm-rewards.ts';
 import { STORM_AFTER_MS } from '../src/storms.ts';
 import type { WorldState } from '../src/world-state.ts';
 import type { WorldRoom } from '../src/world-room.ts';
@@ -108,7 +109,7 @@ async function walkTo(who: Player, tile: Point) {
 
 const roomOf = (who: Player) => server.colyseus.getRoomById<WorldRoom>(who.room.roomId);
 const seatOf = (who: Player) => (roomOf(who) as unknown as { seats: Map<string, { progress: Progress }> }).seats.get(who.room.sessionId)!;
-const owedRewards = (who: Player) => (roomOf(who) as unknown as { stormRewardsOwed: Map<number, { island: string; at: number }> }).stormRewardsOwed;
+const owedRewards = (who: Player) => (roomOf(who) as unknown as { stormRewardsOwed: OwedRewards }).stormRewardsOwed;
 /** Gives the room of `who` a storm RNG from `seed`, so its next storm lays out its wisps the same way every run. */
 const seedStorms = (who: Player, seed: string) => {
   (roomOf(who) as unknown as { stormRng: Rng | null }).stormRng = createRng(seed);
@@ -309,7 +310,7 @@ describe('storm events', () => {
     await send(talker, 'talk.start', { npc: 'bavko' });
     const { conversation } = await talker.box.take<TalkNode>('talk.node');
     // Owed as a calmed storm owes it: a talk stops walking, so a talker cannot pop the last wisp themselves.
-    owedRewards(talker).set(talker.id, { island: POST, at: Date.now() + server.clock.offset });
+    owedRewards(talker).owe(talker.id, { kind: 'storm', island: POST, at: Date.now() + server.clock.offset });
     await sleep(300);
     expect(talker.box.has('storm.reward')).toBe(false);
     expect(itemsOf(talker, 'storm-treat')).toBe(0);

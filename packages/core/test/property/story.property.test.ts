@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   SaveData,
   advanceConversation,
+  answerStormCall,
+  callStormAt,
   conversationView,
   createSave,
   emptyProgress,
@@ -13,6 +15,7 @@ import {
   questEvent,
   stackLimit,
   trainerFightAt,
+  type Conversation,
   type Progress,
   type QuestEvent,
   type StoryWorldRules,
@@ -56,7 +59,16 @@ function eventsOf(rules: StoryWorldRules): fc.Arbitrary<QuestEvent> {
   );
 }
 
-/** Talks to a character, answering with picks among what each node takes, as long as the talk lasts; at a trainer's fight an even pick wins it. */
+const STORM_ANSWERS = ['started', 'busy', 'resting'] as const;
+
+/** The talk after `conversation`'s node for `answer`: at a trainer's fight an even pick wins it, and at a storm bell the pick chooses the room's answer. */
+function stepTalk(conversation: Conversation, answer: Parameters<typeof advanceConversation>[1], pick: number, progress: Progress, rules: StoryWorldRules) {
+  if (trainerFightAt(conversation, rules.content)) return endTrainerFight(conversation, pick % 2 === 0, progress, rules.content);
+  if (callStormAt(conversation, rules.content)) return answerStormCall(conversation, STORM_ANSWERS[pick % STORM_ANSWERS.length]!, progress, rules.content);
+  return advanceConversation(conversation, answer, progress, rules.content);
+}
+
+/** Talks to a character, answering with picks among what each node takes, as long as the talk lasts. */
 function talk(progress: Progress, npc: string, picks: readonly number[], rules: StoryWorldRules): Progress {
   const opened = openConversation(npc, progress, rules.content);
   if (!opened) throw new Error(`${npc} has no dialogue`);
@@ -66,7 +78,7 @@ function talk(progress: Progress, npc: string, picks: readonly number[], rules: 
     const view = conversationView(conversation, current, rules.content);
     if (!view) throw new Error(`node ${conversation.node} is gone`);
     const answer = view.choices.length > 0 ? (view.choices[pick % view.choices.length] ?? null) : null;
-    const next = trainerFightAt(conversation, rules.content) ? endTrainerFight(conversation, pick % 2 === 0, current, rules.content) : advanceConversation(conversation, answer, current, rules.content);
+    const next = stepTalk(conversation, answer, pick, current, rules);
     if (!next) throw new Error(`answer ${String(answer)} refused at ${conversation.node}`);
     ({ conversation, progress: current } = next);
   }

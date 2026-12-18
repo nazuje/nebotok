@@ -603,7 +603,10 @@ The shapes' numbers are in "The 13 shapes". The network and screen numbers are i
   real levels); the answer card shows the asker's courier, their first three creatures and the
   even or real picture, with a big tick and cross, and "Read to me" reads a fixed line with no name
   in it. It waits 20 s, then declines by itself; the same pair waits 30 s after a decline or a take-back
-  (`apps/game/src/duels.ts`, `apps/server/src/duels.ts`).
+  (`apps/game/src/duels.ts`, `apps/server/src/duels.ts`). While your own team has fewer than three
+  standing creatures the two duel buttons are dimmed, and a tap shows three creatures and "You need 3
+  creatures that can fight.", read aloud. An ask refused `notNow` shows their courier, the three
+  creatures and "They might not be able to duel right now.", with no clock (`duel-offer.ts`).
 - **The duel island** (#158, built): both duellists get the pick screen above, from every standing
   creature (all at the even level in an even match), opening on the first three, with its 30 s.
   The island has flags around its rim and two cloud stands beside it, where the watchers' couriers

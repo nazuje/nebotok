@@ -231,6 +231,7 @@ describe('links between the story files', () => {
     expect(storyContentProblems({ ...files, dialogue }, battleContent)).toEqual([
       'npcs.json "mehurka": has no dialogue/mehurka.json',
       'quests.json "bell-for-the-shrine" step "deliver-bell": no node of dialogue/mehurka.json completes it ({ "completeStep": "bell-for-the-shrine", "step": "deliver-bell" })',
+      'quests.json "dark-clouds" step "ask-mehurka": no node of dialogue/mehurka.json completes it ({ "completeStep": "dark-clouds", "step": "ask-mehurka" })',
       'jobs.json "fish-for-friends": dialogue/mehurka.json has no entry with { "jobReady": true } to take the delivery',
       'jobs.json "minty-errand": dialogue/mehurka.json has no entry with { "jobReady": true } to take the delivery',
     ]);
@@ -249,6 +250,8 @@ describe('links between the story files', () => {
       'npcs.json "pihec": is on no map\'s "npcs" layer',
       'npcs.json "regica": is on no map\'s "npcs" layer',
       'npcs.json "srenka": is on no map\'s "npcs" layer',
+      'npcs.json "iskrica": is on no map\'s "npcs" layer',
+      'npcs.json "oblakojed": is on no map\'s "npcs" layer',
     ]);
     const golden = goldenStory.content;
     expect(storyMapProblems(golden, { maps: [], zones: [], shrines: [] })).toEqual([

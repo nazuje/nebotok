@@ -110,8 +110,8 @@ A **PNG sprite** is real art; see "How real art replaces a placeholder" below.
   paint them into HTML; a new picture is an id in `PICTURES` and its sprite.
 - **Arena pictures** (docs/arena.md): a `shape-<shape>` picture for each of the 13 shapes, a
   `kind-<kind>` corner mark (quick a tick, special a star, ultimate a sun-burst ring), and dash,
-  treat, swap, leave, turtle, challenge, watch, even match, a level badge (real levels), ring-out
-  and `digits` (frames `zero` to `nine`, the level beside a locked button's lock). Accept and
+  treat, swap, leave, turtle, challenge, watch, even match, a level badge (real levels), ring-out,
+  team-three (three creatures, the team a duel needs) and `digits` (frames `zero` to `nine`, the level beside a locked button's lock). Accept and
   decline are the check and the cross. Shapes are drawn in grey in the tint keys `l`, `b` and `d`
   (light, main, dark), which `abilityIcon(moveId, sizePx)` swaps for the move's type `colours` in
   `content/creatures/weather.json`, with the kind's mark in the corner.
