@@ -5,12 +5,14 @@ import {
   AvatarsFile,
   DIALOGUE_FILE,
   EncountersFile,
+  GreatStormFile,
   ShrinesFile,
   StartersFile,
   StormsFile,
   TogetherFile,
   WorldSettings,
   encounterProblems,
+  greatStormProblems,
   islandProblems,
   loadBattleContent,
   loadStoryContent,
@@ -19,12 +21,14 @@ import {
   readTiledMap,
   starterProblems,
   stepDurationMs,
+  stormBellFlags,
   stormProblems,
   storyMapProblems,
   type BattleContent,
   type EncounterZone,
   type Island,
   type StoryContent,
+  type StoryContentFiles,
   type WorldMap,
 } from '@nebotok/core';
 
@@ -53,6 +57,8 @@ export type WorldContent = {
   readonly together: TogetherFile;
   /** When storms come, their wisps and calm, and what helping gives. */
   readonly storms: StormsFile;
+  /** Oblakojed's great storm: where it comes, its two stages, the shrine light, its rest and what helping gives. */
+  readonly greatStorm: GreatStormFile;
 };
 
 const readJson = (dir: string, file: string): unknown => JSON.parse(readFileSync(join(dir, file), 'utf8'));
@@ -69,26 +75,24 @@ function battleContentOf(dir: string): BattleContent {
   });
 }
 
-function storyContentOf(dir: string, battle: BattleContent): StoryContent {
+/** The story's files as read, before `loadStoryContent` checks them: a script may add to them first, as the bot run adds a storm bell. */
+export function readStoryFiles(dir: string = CONTENT_DIR): StoryContentFiles {
   const dialogue: Record<string, unknown> = {};
   for (const file of readdirSync(join(dir, 'dialogue')).toSorted()) {
     const npc = DIALOGUE_FILE.exec(`dialogue/${file}`)?.[1];
     if (npc !== undefined) dialogue[npc] = readJson(dir, `dialogue/${file}`);
   }
-  return loadStoryContent(
-    {
-      npcs: readJson(dir, 'npcs.json'), dialogue, quests: readJson(dir, 'quests.json'), story: readJson(dir, 'story.json'), inventory: readJson(dir, 'inventory.json'),
-      trainers: readJson(dir, 'trainers.json'),
-      skills: {
-        skills: readJson(dir, 'skills.json'),
-        spots: readJson(dir, 'spots.json'),
-        recipes: readJson(dir, 'recipes.json'),
-        stations: readJson(dir, 'stations.json'),
-        jobs: readJson(dir, 'jobs.json'),
-      },
+  return {
+    npcs: readJson(dir, 'npcs.json'), dialogue, quests: readJson(dir, 'quests.json'), story: readJson(dir, 'story.json'), inventory: readJson(dir, 'inventory.json'),
+    trainers: readJson(dir, 'trainers.json'),
+    skills: {
+      skills: readJson(dir, 'skills.json'),
+      spots: readJson(dir, 'spots.json'),
+      recipes: readJson(dir, 'recipes.json'),
+      stations: readJson(dir, 'stations.json'),
+      jobs: readJson(dir, 'jobs.json'),
     },
-    battle,
-  );
+  };
 }
 
 function readMap(dir: string, id: string): WorldMap {
@@ -97,7 +101,7 @@ function readMap(dir: string, id: string): WorldMap {
   return result.map;
 }
 
-/** Reads and checks every island's map, the walk speed, avatars, everything battles need, the story, the bubbles and the storms. Throws on anything content:validate would refuse. */
+/** Reads and checks every island's map, the walk speed, avatars, everything battles need, the story, the bubbles and the storms, the great one too. Throws on anything content:validate would refuse. */
 export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const settings = WorldSettings.parse(readJson(dir, 'world.json'));
   const avatars = AvatarsFile.parse(readJson(dir, 'avatars.json'));
@@ -109,9 +113,10 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
   const encounters = EncountersFile.parse(readJson(dir, 'encounters.json'));
   const shrines = ShrinesFile.parse(readJson(dir, 'shrines.json'));
   const starters = StartersFile.parse(readJson(dir, 'starters.json'));
-  const story = storyContentOf(dir, battle);
+  const story = loadStoryContent(readStoryFiles(dir), battle);
   const together = TogetherFile.parse(readJson(dir, 'together.json'));
   const storms = StormsFile.parse(readJson(dir, 'storms.json'));
+  const greatStorm = GreatStormFile.parse(readJson(dir, 'great-storm.json'));
   const problems = [
     ...all.flatMap((map) => [...playabilityProblems(map), ...mapLinkProblems(map, encounters, shrines)].map((problem) => `map ${map.id}: ${problem}`)),
     ...encounterProblems(encounters, battle),
@@ -119,6 +124,7 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
     ...storyMapProblems(story, { maps: all, zones: encounters.zones.map((zone) => zone.id), shrines: shrines.shrines.map((shrine) => shrine.id) }),
     ...islandProblems(settings.islands, all, story.flags),
     ...stormProblems(storms, story),
+    ...greatStormProblems(greatStorm, { flags: story.flags, items: story.items, islands: settings.islands, maps: all, bells: stormBellFlags(story) }),
   ];
   if (problems.length > 0) throw new Error(`content: ${problems.join('; ')}`);
   return {
@@ -134,5 +140,6 @@ export function loadWorld(dir: string = CONTENT_DIR): WorldContent {
     story,
     together,
     storms,
+    greatStorm,
   };
 }

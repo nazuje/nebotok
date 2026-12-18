@@ -1,7 +1,9 @@
 // The arena's load budget (#149): BOT_FIGHTS arena rooms of the computer against the computer,
-// each a best of 3, and WALKERS bots walking the world, on one in-process server for SECONDS.
-// Passes when an arena step (two core steps) takes under 1 ms on average and the event loop, which
-// runs every world tick, is never more than 10 ms late. A fight that ends is replaced at once.
+// each a best of 3, and WALKERS bots walking the world, on one in-process server for SECONDS, with
+// the great storm over their island from the moment the first walker joins, as admin.ts asks for it.
+// Passes when an arena step (two core steps) takes under 1 ms on average, the event loop, which
+// runs every world tick, is never more than 10 ms late, and the great storm was under way until the
+// end. A fight that ends is replaced at once.
 //   node scripts/arena-load.mjs [--seconds 30] [--fights 6] [--walkers 4]
 // Under the container's limits (1 CPU, 512 MB, compose.yaml), from the repository, on an image
 // already pulled:
@@ -83,6 +85,7 @@ async function walker(index, endsAt) {
   client.auth.token = session.value.token;
   const room = await client.joinOrCreate('world', { protocol: PROTOCOL_VERSION });
   room.onMessage('*', () => {});
+  if (index === 0) services.stormRequests.request(world.greatStorm.island, Date.now(), 'great');
   const turn = async () => {
     if (Date.now() > endsAt) return;
     room.send('walk.hold', { direction: rng.pick(DIRECTIONS) });
@@ -123,12 +126,21 @@ rmSync(dataDir, { recursive: true, force: true });
 const meanStepMs = steps === 0 ? Infinity : totalMs / steps;
 const worldLateMs = loop.max / 1e6;
 const errors = lines.filter((line) => line.level === 'error').map((line) => line.msg);
+const greatStarted = lines.find((line) => line.msg === 'great storm started');
+const greatEnded = lines.find((line) => line.msg === 'great storm ended');
+const greatStorm = {
+  started: greatStarted !== undefined,
+  couriers: greatStarted?.couriers ?? 0,
+  stages: lines.filter((line) => line.msg === 'great storm stage').map((line) => line.stage),
+  endedDuringRun: greatEnded?.end ?? null,
+};
 const summary = {
-  ok: meanStepMs < BUDGET.meanStepMs && worldLateMs <= BUDGET.worldLateMs && errors.length === 0 && steps > 0,
+  ok: meanStepMs < BUDGET.meanStepMs && worldLateMs <= BUDGET.worldLateMs && errors.length === 0 && steps > 0 && greatStorm.started && greatStorm.endedDuringRun === null,
   budget: BUDGET,
   seconds: SECONDS,
   fights: { atOnce: BOT_FIGHTS, started: opened, endedDuringRun: endedBefore },
   walkers: WALKERS,
+  greatStorm,
   arenaSteps: steps,
   meanStepMs: Number(meanStepMs.toFixed(3)),
   worstStepMs: Number(worstStepMs.toFixed(3)),
