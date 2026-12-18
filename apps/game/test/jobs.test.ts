@@ -1,7 +1,7 @@
 import { emptyProgress, emptyStory, newCreature, progressMessage, spriteFor, type JobChanged, type JobView, type SkillsMessage } from '@nebotok/core';
 import { describe, expect, it } from 'vitest';
 import { CONTENT, itemName } from '../src/battle-content.ts';
-import { applyJobChange, jobArt, jobCard, jobSkill, jobToastLines, jobVerb, placeJobs, xpBar } from '../src/job-board.ts';
+import { applyJobChange, jobArt, jobCard, jobSkill, jobToastLines, placeJobs, xpBar } from '../src/job-board.ts';
 import { STORY } from '../src/story-content.ts';
 import { format, text } from '../src/strings.ts';
 import { headMarks } from '../src/talk.ts';
@@ -11,16 +11,14 @@ const delivery = (number: number, extra: Partial<JobView> = {}): JobView => job(
 const skills = (xp: number, toNext: number): SkillsMessage => ({ skills: [{ skill: 'fishing', level: 3, xp, toNext }], resting: [] });
 
 describe('a job card', () => {
-  it('heads each kind with its verb, and a gather of something fished with Catch', () => {
-    expect(jobVerb({ kind: 'gather', item: 'cloudberry' })).toBe('jobs.verb.gather');
-    expect(jobVerb({ kind: 'gather', item: 'pebblefish' })).toBe('jobs.verb.catch');
-    expect(jobVerb({ kind: 'cook', item: 'berry-bun' })).toBe('jobs.verb.cook');
-    expect(jobVerb({ kind: 'deliver', item: 'pebblefish' })).toBe('jobs.verb.deliver');
-  });
-
   it('shows the item, its count and how far the job has got', () => {
     const card = jobCard(job(4, { progress: 2 }), [], null, 'en');
-    expect(card).toMatchObject({ job: 4, heading: 'Gather', item: 'cloudberry', itemName: itemName('cloudberry', 'en'), count: '× 5', progress: '2 / 5', pips: { filled: 2, of: 5 }, to: null, ready: false });
+    expect(card).toMatchObject({ job: 4, item: 'cloudberry', itemName: itemName('cloudberry', 'en'), count: '× 5', progress: '2 / 5', pips: { filled: 2, of: 5 }, to: null, ready: false });
+  });
+
+  it('names the item as content writes it, with no verb word to put it in another case', () => {
+    expect(jobCard(delivery(7), [], null, 'sl')).toMatchObject({ itemName: itemName('pebblefish', 'sl'), to: { npc: 'mehurka', line: format('jobs.to', 'sl', { npc: 'Mehurka' }) } });
+    expect(Object.keys(jobCard(job(4), [], null, 'en'))).not.toContain('heading');
   });
 
   it('draws the verb as the skill at work, or an envelope for a delivery', () => {

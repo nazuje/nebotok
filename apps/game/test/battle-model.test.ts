@@ -253,6 +253,13 @@ describe('the result lines', () => {
     const lines = resultLines({ battle: view.id, outcome: { winner: 1, reason: 'fainted' }, rewards: [], learned: [], woke: { map: 'post-island', shrine: null } }, null, view);
     expect(lines).toEqual([{ id: 'battle.teamFainted' }]);
   });
+
+  it('names the island the team woke on when the battle was on another', () => {
+    const result = { battle: view.id, outcome: { winner: 1, reason: 'fainted' }, rewards: [], learned: [], woke: { map: 'vetrnica', shrine: 'vetrnica-shrine' } } as const;
+    expect(resultLines(result, null, view, 'post-island')).toEqual([{ id: 'battle.teamFainted', island: 'vetrnica' }]);
+    expect(resultLines(result, null, view, 'vetrnica')).toEqual([{ id: 'battle.teamFainted' }]);
+    expect(resultLines(result, null, view)).toEqual([{ id: 'battle.teamFainted' }]);
+  });
 });
 
 describe('the result pictures', () => {

@@ -5,6 +5,7 @@ import type { Line } from './battle-playback.ts';
 import { creaturePortrait } from './creature-art.ts';
 import { moveTypeIcon } from './creature-card.ts';
 import { el } from './dom.ts';
+import { islandById } from './islands.ts';
 import { pictureIcon, shrineIcon } from './pictures.ts';
 import { format } from './strings.ts';
 
@@ -24,8 +25,10 @@ function heroPictures(kind: ResultKind, first: Line | undefined, view: BattleVie
       return [portrait(first?.species, 'result-friend'), pictureIcon('heart', 32, { className: 'result-heart' })];
     case 'stored':
       return [portrait(first?.species, 'result-flyer'), pictureIcon('arrow', 32), shrineIcon(48, { className: 'result-shrine' })];
-    case 'fainted':
-      return [portrait(lead, 'result-resting'), pictureIcon('arrow', 32), shrineIcon(48, { className: 'result-shrine' })];
+    case 'fainted': {
+      const island = first?.island === undefined ? undefined : islandById(first.island);
+      return [portrait(lead, 'result-resting'), pictureIcon('arrow', 32), island ? pictureIcon(island.picture, 48, { className: 'result-island' }) : shrineIcon(48, { className: 'result-shrine' })];
+    }
     case 'ran':
       return [pictureIcon('footprints', 64, { className: 'result-run' })];
     default:
@@ -54,11 +57,12 @@ function gainsRow(gains: CreatureGains, view: BattleView, language: Language, sa
 /**
  * How a battle went, in pictures with the words for readers under them: a trophy for a win, the new
  * friend with a heart, or flying to a shrine when the team is full, footprints for running away and
- * the team going to rest at the shrine after it faints. Below, each creature that grew, with its
- * experience, "Lv ↑" over its portrait and every new move as its chip.
+ * the team going to rest at the shrine after it faints, or to the island it woke on when that is not
+ * the battle's map `from`. Below, each creature that grew, with its experience, "Lv ↑" over its
+ * portrait and every new move as its chip.
  */
-export function resultPictures(result: BattleResult, befriended: BefriendResult | null, view: BattleView, language: Language, say: SayLine): HTMLElement {
-  const [first, ...rest] = resultLines(result, befriended, view);
+export function resultPictures(result: BattleResult, befriended: BefriendResult | null, view: BattleView, language: Language, say: SayLine, from: string | null = null): HTMLElement {
+  const [first, ...rest] = resultLines(result, befriended, view, from);
   const kind = resultKind(first);
   const hero = el('div', { className: 'result-hero', attrs: { 'data-kind': kind } }, [
     el('div', { className: 'result-pictures', attrs: { 'aria-hidden': 'true' } }, heroPictures(kind, first, view)),

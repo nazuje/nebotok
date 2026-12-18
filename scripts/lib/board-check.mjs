@@ -10,6 +10,7 @@ import { CONTROL_PICTURES, nextFrames, openTalk, pictureProblems, readState, set
 import { ROOT } from './server-process.mjs';
 
 const NPCS = new Map(JSON.parse(readFileSync(join(ROOT, 'content/npcs.json'), 'utf8')).npcs.map((npc) => [npc.id, npc]));
+const ITEMS = new Map(JSON.parse(readFileSync(join(ROOT, 'content/items.json'), 'utf8')).items.map((item) => [item.id, item]));
 
 const fill = (line, values) => line.replaceAll(/\{([a-zA-Z]+)\}/g, (blank, name) => (name in values ? String(values[name]) : blank));
 const textOf = async (page, selector) => (await page.locator(selector).first().textContent())?.trim();
@@ -103,7 +104,8 @@ async function readBoard(page, plan, { language, say, expect, check, notes }) {
   expect((await page.locator('#job-board .job-card').count()) === wanted.length, `the board draws ${await page.locator('#job-board .job-card').count()} cards, not ${wanted.length}`);
   expect(!hint && (await page.locator('#job-board .job-hint').count()) === 0, 'a board opened before still shows the first-visit hint');
   const card = page.locator(`#job-board .job-card[data-job="${plan.deliver.job}"]`);
-  expect((await textOf(card, '.job-verb')) === say('jobs.verb.deliver'), `the delivery card is headed "${await textOf(card, '.job-verb')}"`);
+  const item = ITEMS.get(plan.deliver.item).name[language];
+  expect((await textOf(card, '.job-words')) === `${item}${fill(say('jobs.to'), { npc: NPCS.get(plan.deliver.to).name[language] })}`, `the delivery card's words are "${await textOf(card, '.job-words')}", not the item's name and who it goes to`);
   const to = fill(say('jobs.to'), { npc: NPCS.get(plan.deliver.to).name[language] });
   expect((await textOf(card, '.job-to-name')) === to, `the delivery card says "${await textOf(card, '.job-to-name')}", not "${to}"`);
   const inBag = fill(say('jobs.inBag'), { count: plan.deliver.count, of: plan.deliver.count });

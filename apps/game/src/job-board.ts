@@ -1,4 +1,4 @@
-import { frameNames, jobLine, jobRewards, spriteFor, type ItemCount, type JobChanged, type JobView, type Language, type SkillsMessage, type StringId } from '@nebotok/core';
+import { frameNames, jobLine, jobRewards, spriteFor, type ItemCount, type JobChanged, type JobView, type Language, type SkillsMessage } from '@nebotok/core';
 import { itemIcon } from './bag-screen.ts';
 import { itemName } from './battle-content.ts';
 import { el } from './dom.ts';
@@ -13,26 +13,12 @@ import { portraitFrame } from './talk.ts';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/**
- * Gather jobs are headed by the skill that gathers their item: a fish is caught, a berry gathered.
- * The strings have one verb per kind of gathering, so the skill picks among them.
- */
-const GATHER_VERBS: Readonly<Record<string, StringId>> = { fishing: 'jobs.verb.catch' };
-const KIND_VERBS: Readonly<Record<JobView['kind'], StringId>> = { gather: 'jobs.verb.gather', cook: 'jobs.verb.cook', deliver: 'jobs.verb.deliver' };
-
 /** The skill whose work a job asks for: the one gathering its item, or the one cooking a dish. Null for a delivery. */
 export function jobSkill(job: Pick<JobView, 'kind' | 'item'>): string | null {
   const skills = STORY.skills;
   if (!skills || job.kind === 'deliver') return null;
   if (job.kind === 'cook') return [...skills.skills].find(([, skill]) => skill.uses === 'recipes')?.[0] ?? null;
   return [...skills.spots.values()].find((spot) => spot.item === job.item)?.skill ?? null;
-}
-
-/** The heading a job's card shows: Deliver, Cook, Gather, or Catch for a gather job of something fished. */
-export function jobVerb(job: Pick<JobView, 'kind' | 'item'>): StringId {
-  if (job.kind !== 'gather') return KIND_VERBS[job.kind];
-  const skill = jobSkill(job);
-  return (skill === null ? undefined : GATHER_VERBS[skill]) ?? KIND_VERBS.gather;
 }
 
 /** The verb as a picture: the skill's action, playing (`actions/<skill>`), or the envelope for a delivery. */
@@ -66,11 +52,14 @@ const carried = (inventory: readonly ItemCount[], item: string) => inventory.fin
 
 export type JobXpReward = { readonly skill: string; readonly xp: number; readonly line: string; readonly bar: ReturnType<typeof xpBar> };
 
-/** One card on the board, in words and pictures: never a sentence built from parts, since Slovenian counts change the noun. */
+/**
+ * One card on the board, in words and pictures: never a sentence built from parts, since Slovenian
+ * counts and verbs change the noun's case. The verb is only a picture, and the words are the item's
+ * name and, for a delivery, the character's, each as content writes it.
+ */
 export type JobCardView = {
   readonly job: number;
   readonly kind: JobView['kind'];
-  readonly heading: string;
   readonly art: JobArt | null;
   readonly item: string;
   readonly itemName: string;
@@ -96,7 +85,6 @@ export function jobCard(job: JobView, inventory: readonly ItemCount[], skills: S
   return {
     job: job.job,
     kind: job.kind,
-    heading: text(jobVerb(job), language),
     art: jobArt(job),
     item: job.item,
     itemName: itemName(job.item, language),
@@ -269,7 +257,7 @@ function xpReward(reward: JobXpReward, language: Language): HTMLElement {
 
 /**
  * A card: the verb's picture, the item and how many in a row of pictures along the top, then the
- * same in small words for readers, who a delivery is for, the pips filling as the job goes, and the
+ * item's name in small words for readers, who a delivery is for, the pips filling as the job goes, and the
  * rewards as pictures. A speaker button in the top right corner reads the job aloud, when it has a clip.
  */
 function cardElement(card: JobCardView, language: Language, flipped: boolean, playing: Playing[], speech: JobBoardOptions['speech']): HTMLElement {
@@ -277,7 +265,7 @@ function cardElement(card: JobCardView, language: Language, flipped: boolean, pl
   if (card.art) head.push(verbPicture(card.art, playing));
   head.push(itemIcon(card.item), el('span', { className: 'job-count', text: card.count }));
   if (card.to) head.push(el('span', { className: 'job-to', attrs: { 'data-npc': card.to.npc } }, [pictureIcon('arrow', 32, { className: 'job-to-arrow' }), portrait(card.to.npc)]));
-  const words = [el('h3', { className: 'job-verb', text: card.heading }), el('span', { className: 'job-item-name', text: card.itemName })];
+  const words: HTMLElement[] = [el('h3', { className: 'job-item-name', text: card.itemName })];
   if (card.to) words.push(el('span', { className: 'job-to-name', text: card.to.line }));
   const progress: HTMLElement[] = [pips(card.item, card.pips.filled, card.pips.of)];
   if (card.ready) progress.push(pictureIcon('check', 32, { className: 'job-ready-check' }));

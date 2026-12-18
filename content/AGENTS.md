@@ -98,8 +98,10 @@ is their guide. Keep to these conventions or validation fails:
   (`walkTilesPerSecond`) and the `islands`: each with its `map`, a picture-kit `picture`, a
   `name` and `unlockFlag`, the story flag that opens it (null for open from the start; the start
   map's island is always open), and optionally its `chart` place (`x`, `y` in percent) on the sky
-  chart and a `hint` saying where a locked island opens, both read aloud, so run `npm run voice`
-  after changing a name or hint. Every map is one island's, and `placeholder: true` marks a stand-in island. `avatars.json` lists the looks a profile can pick; each one's courier
+  chart and a `hint` saying where a locked island opens, both read aloud. Every island also has a
+  `wake` line, the whole sentence a lost fight's result shows and reads when the team wakes there
+  after fighting on another island (the name in the case the sentence needs: "… Zbudiš se na
+  Vetrnici."). Run `npm run voice` after changing a name, hint or wake line. Every map is one island's, and `placeholder: true` marks a stand-in island. `avatars.json` lists the looks a profile can pick; each one's courier
   is the sprite `art/couriers/<id>.json`.
 
 ## Storms

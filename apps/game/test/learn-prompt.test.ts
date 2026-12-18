@@ -2,7 +2,7 @@ import { emptyProgress, progressMessage, type MoveOffer } from '@nebotok/core';
 import { describe, expect, it } from 'vitest';
 import { CONTENT } from '../src/battle-content.ts';
 import type { ServerMessage } from '../src/battle-link.ts';
-import { createLearnModel } from '../src/learn-prompt.ts';
+import { createLearnModel, shownOffer } from '../src/learn-prompt.ts';
 
 const OFFER: MoveOffer = { offer: 7, index: 1, species: 'glowbun', move: 'sun-wallop', moves: ['sun-ray', 'storm-tap', 'sun-call', 'heat-shimmer'] };
 const offered: ServerMessage = { type: 'move.offer', payload: OFFER };
@@ -10,6 +10,16 @@ const progress: ServerMessage = { type: 'progress', payload: progressMessage(emp
 const refused = (reason: 'invalid' | 'notNow'): ServerMessage => ({ type: 'refused', payload: { request: 'move.choose', reason } });
 
 describe('the move-learning prompt', () => {
+  it('waits for a battle, an arena fight or a talk to be put away before it asks', () => {
+    const state = { offer: OFFER, sent: false };
+    const free = { battle: false, arena: false, talking: false };
+    expect(shownOffer(state, free)).toBe(state);
+    expect(shownOffer(state, { ...free, battle: true })).toBeNull();
+    expect(shownOffer(state, { ...free, arena: true })).toBeNull();
+    expect(shownOffer(state, { ...free, talking: true })).toBeNull();
+    expect(shownOffer(null, free)).toBeNull();
+  });
+
   it('shows an offer, and stays up through the progress the server sends with it', () => {
     const learn = createLearnModel();
     expect(learn.current()).toBeNull();

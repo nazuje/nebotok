@@ -1,9 +1,10 @@
-import { xpToNextLevel, type ArenaResultMessage, type Language, type PictureId, type StringId, type TeamCreature } from '@nebotok/core';
+import { xpToNextLevel, type ArenaResultMessage, type Language, type LocalizedText, type PictureId, type StringId, type TeamCreature } from '@nebotok/core';
 import { speciesName, weatherName } from '../battle-content.ts';
 import { creaturePortrait } from '../creature-art.ts';
 import { restHint } from '../creature-card.ts';
 import { el, pictureButton } from '../dom.ts';
 import { healthLevel } from '../health-level.ts';
+import type { WokeAway } from '../islands.ts';
 import { pictureIcon, weatherIcon } from '../pictures.ts';
 import { format, text } from '../strings.ts';
 import { levelBadge } from './arena-buttons.ts';
@@ -38,6 +39,8 @@ export type ArenaScreenView = {
   readonly watching: boolean;
   /** Whether the fight waits for a player who is away, or a watcher waits for the players to pick. */
   readonly waiting: boolean;
+  /** The island your fainted team woke on, when it is not the one the fight was on. */
+  readonly away: WokeAway | null;
 };
 
 export type ArenaScreen = {
@@ -53,10 +56,14 @@ export type ArenaScreen = {
   popup(popup: Popup, x: number, y: number, language: Language): void;
 };
 
-type Ending = { readonly picture: PictureId; readonly line: StringId; readonly also: StringId | null };
+/** The picture and words of an ending; `words` stand in for `line` when the team woke on another island. */
+type Ending = { readonly picture: PictureId; readonly line: StringId; readonly also: StringId | null; readonly words?: LocalizedText };
 
-/** The picture and words for how a fight ended, for one who fought it or, `watching`, one who watched. */
-export function endingOf(result: ArenaResultMessage, watching = false): Ending {
+/**
+ * The picture and words for how a fight ended, for one who fought it or, `watching`, one who
+ * watched. A lost fight whose team woke on another island, `away`, shows that island and says so.
+ */
+export function endingOf(result: ArenaResultMessage, watching = false, away: WokeAway | null = null): Ending {
   const outcome = result.outcome?.result ?? null;
   const gaveUp = result.rounds.some((round) => round.how === 'gaveUp') ? 'arena.gaveUp' : null;
   if (watching) return outcome === null ? { picture: 'cloud-off', line: 'battle.interrupted', also: null } : { picture: 'trophy', line: 'arena.duelOver', also: gaveUp };
@@ -68,6 +75,7 @@ export function endingOf(result: ArenaResultMessage, watching = false): Ending {
     case 'befriended':
       return { picture: 'heart', line: result.befriended?.placedIn === 'storage' ? 'battle.befriendedStored' : 'battle.befriended', also: null };
     case 'lost':
+      if (result.woke && away) return { picture: away.picture, line: 'battle.teamFainted', also: gaveUp, words: away.wake };
       return { picture: 'puff', line: result.woke ? 'battle.teamFainted' : 'battle.over', also: gaveUp };
     case 'ran':
       return { picture: 'leave', line: 'battle.ranAway', also: null };
@@ -182,12 +190,12 @@ export function createArenaScreen(root: HTMLElement, options: { continue(): void
     const shown = view.result;
     result.hidden = shown === null;
     root.dataset.ended = String(shown !== null);
-    const key = JSON.stringify([language, shown, view.team.map((creature) => [creature.species, creature.level, creature.xp])]);
+    const key = JSON.stringify([language, shown, view.team.map((creature) => [creature.species, creature.level, creature.xp]), view.away?.id]);
     if (!shown || key === resultKey) return;
     resultKey = key;
-    const ending = endingOf(shown, view.watching);
+    const ending = endingOf(shown, view.watching, view.away);
     const befriended = shown.befriended;
-    const line = format(ending.line, language, { creature: befriended ? speciesName(befriended.species, language) : '' });
+    const line = ending.words ? ending.words[language] : format(ending.line, language, { creature: befriended ? speciesName(befriended.species, language) : '' });
     const proceed = pictureButton('arena-continue primary', pictureIcon('check', 32), text('battle.continue', language), options.continue);
     result.dataset.outcome = shown.outcome?.result ?? 'none';
     result.replaceChildren(
