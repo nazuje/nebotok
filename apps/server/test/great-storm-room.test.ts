@@ -222,6 +222,22 @@ describe('the great storm', () => {
     expect(logged('great storm started')).toEqual([]);
   });
 
+  it('answers started during an ordinary storm\'s ending, and starts the great storm once the ending is over', async () => {
+    const caller = await server.player('Test Caller', besideVetrinka(), flagged());
+    atBellStep(caller);
+    server.temp.services.stormRequests.request(POST, now());
+    await until(() => storm(caller).phase === 'active' && storm(caller).kind === 'storm', 'an ordinary storm');
+    server.clock.offset += server.world.storms.lastsSeconds * 1_000;
+    await until(() => storm(caller).phase === 'drifted', 'the ordinary storm to drift away');
+    expect(await ring(caller)).toBe('bell-started');
+    // The ordinary storm's ending still shows, so the great storm waits for it instead of cutting it short.
+    expect(storm(caller)).toMatchObject({ kind: 'storm', phase: 'drifted' });
+    expect(logged('great storm started')).toEqual([]);
+    server.clock.offset += STORM_AFTER_MS;
+    await until(() => storm(caller).kind === 'great' && storm(caller).phase === 'active', 'the great storm after the ending');
+    expect(logged('great storm started')).toEqual([expect.objectContaining({ how: 'called' })]);
+  });
+
   it('starts for admin.ts whatever the rest time, and answers a second request busy', async () => {
     const watcher = await server.player('Test Watcher', spawn(), flagged());
     await askGreat(watcher);

@@ -802,6 +802,7 @@ export {
   type GreatStormEvent,
   type GreatStormStart,
   type GreatStormStep,
+  type SkyPhase,
   type StormSky,
 } from './great-storm.ts';
 export {
