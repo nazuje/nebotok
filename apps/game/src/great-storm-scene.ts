@@ -20,11 +20,17 @@ const EYE_DEPTH = SKY_DEPTH - 100;
 const LIGHT_DEPTH = DIM_DEPTH + 1;
 /** The arrow over the lit spot to walk to, over couriers. */
 const ARROW_DEPTH = PLAYER_DEPTH + 4_000;
-/** Where Oblakojed floats, as a share of the screen's height from the top (below the card a phone shows at the top), and its scale by the screen's width. */
-const CLOUD_AT = 0.39;
-const CLOUD_WIDTH_PER_SCALE = 180;
-const CLOUD_SCALE = { min: 2, max: 3 } as const;
+/**
+ * Oblakojed floats screen-fixed with its bottom this many tiles above the middle of the screen,
+ * where your courier stands, so it never hides your courier. Its whole-number scale keeps it within
+ * this share of the screen's height (clear of the card at the top) and two thirds of its width.
+ */
+const CLOUD_ABOVE_TILES = 1.5;
+const CLOUD_HEIGHT_SHARE = 0.2;
+const CLOUD_WIDTH_SHARE = 2 / 3;
+const CLOUD_SCALE_MAX = 3;
 const CLOUD_PX = 64;
+const CLOUD_PX_TALL = 32;
 /** The cloud with its eye floats over the eye mark, as wide as fits inside the ring of lit spots. */
 const EYE_SCALE = ((GREAT.ringRadius - 0.5) * TILE) / (CLOUD_PX / 2);
 const ARRIVE_MS = 4_000;
@@ -42,8 +48,6 @@ const CALM_AWAY_MS = 9_000;
 const CALM_SHRINK = 0.6;
 const SLEEPY_DELAY_MS = 1_200;
 const SLEEPY_AWAY_MS = 5_000;
-/** The endings float where an ordinary storm's rainbow does. */
-const ENDING_AT = 0.38;
 
 /** What the great storm draws from, each frame. */
 export type GreatDraw = {
@@ -156,9 +160,12 @@ export class GreatSky {
     this.scene.tweens.add({ targets: sprite, alpha: 0, duration: FADE_MS, onComplete: () => sprite.destroy() });
   }
 
-  private cloudScale(): number {
-    const { width } = this.scene.cameras.main;
-    return Math.min(CLOUD_SCALE.max, Math.max(CLOUD_SCALE.min, Math.floor(width / CLOUD_WIDTH_PER_SCALE)));
+  /** Where Oblakojed floats on the screen now, and at what scale. */
+  private cloudPlace(): { x: number; y: number; scale: number } {
+    const { width, height } = this.scene.cameras.main;
+    const fits = Math.min((height * CLOUD_HEIGHT_SHARE) / CLOUD_PX_TALL, (width * CLOUD_WIDTH_SHARE) / CLOUD_PX);
+    const scale = Math.min(CLOUD_SCALE_MAX, Math.max(1, Math.floor(fits)));
+    return { x: Math.round(width / 2), y: Math.round(height / 2 - CLOUD_ABOVE_TILES * TILE - (CLOUD_PX_TALL * scale) / 2), scale };
   }
 
   /** Oblakojed over the island in stage 1: it drifts in from the east, then bobs where it is, following the screen's size. */
@@ -169,9 +176,8 @@ export class GreatSky {
       this.cloud = null;
     }
     if (view === null) return;
-    const { width, height } = scene.cameras.main;
-    const scale = this.cloudScale();
-    const at = { x: Math.round(width / 2), y: Math.round(height * CLOUD_AT) };
+    const { width } = scene.cameras.main;
+    const { scale, ...at } = this.cloudPlace();
     if (this.cloud) {
       const { sprite } = this.cloud;
       sprite.setScale(scale);
@@ -313,11 +319,11 @@ export class GreatSky {
     if (this.ending) this.fadeOut(this.ending.sprite);
     this.ending = null;
     if (kind === null) return;
-    const { width, height } = scene.cameras.main;
-    const scale = this.cloudScale();
+    const { width } = scene.cameras.main;
+    const { x, y, scale } = this.cloudPlace();
     const art = calmArt(view);
     const sprite = scene.add
-      .sprite(Math.round(width / 2), Math.round(height * ENDING_AT), spriteTexture(scene, art), kind === 'calmed' ? 'calm' : 'sleepy')
+      .sprite(x, y, spriteTexture(scene, art), kind === 'calmed' ? 'calm' : 'sleepy')
       .setScrollFactor(0)
       .setDepth(CLOUD_DEPTH)
       .setScale(scale)
