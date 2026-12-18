@@ -1,10 +1,12 @@
-import { xpToNextLevel, type ArenaResultMessage, type Language, type PictureId, type StringId, type TeamCreature } from '@nebotok/core';
+import { xpToNextLevel, type ArenaResultMessage, type Language, type LocalizedText, type PictureId, type StringId, type TeamCreature } from '@nebotok/core';
 import { speciesName, weatherName } from '../battle-content.ts';
 import { creaturePortrait } from '../creature-art.ts';
 import { restHint } from '../creature-card.ts';
 import { el, pictureButton } from '../dom.ts';
 import { healthLevel } from '../health-level.ts';
+import type { WokeAway } from '../islands.ts';
 import { pictureIcon, weatherIcon } from '../pictures.ts';
+import { speakerButton } from '../speaker-button.ts';
 import { format, text } from '../strings.ts';
 import { levelBadge } from './arena-buttons.ts';
 import type { BadgeTone, Popup } from './arena-juice.ts';
@@ -14,7 +16,8 @@ import type { BadgeTone, Popup } from './arena-juice.ts';
  * level badge coloured by the level gap, and health with a trail of what was just lost), the
  * island's weather in the corner, the damage numbers over the creatures, the parts the controls
  * fill in, and the result once the server has settled the fight, with a picture for every ending
- * so it reads without words. Your card has a yellow edge, and an arrow to the shrine under it when
+ * so it reads without words. After wild fights lost in a row (turtle-offer.ts) the result offers
+ * the turtle setting, with a turtle and a big tick and cross in place of Continue. Your card has a yellow edge, and an arrow to the shrine under it when
  * your creature came in hurt. A duel's watcher has no side of their own, so no yellow edge, and gets
  * Stop watching, a one-tap button, instead of the controls; everyone sees when the fight waits for
  * a player.
@@ -38,6 +41,20 @@ export type ArenaScreenView = {
   readonly watching: boolean;
   /** Whether the fight waits for a player who is away, or a watcher waits for the players to pick. */
   readonly waiting: boolean;
+  /** The island your fainted team woke on, when it is not the one the fight was on. */
+  readonly away: WokeAway | null;
+  /** Whether the result offers the turtle setting. */
+  readonly turtleOffer: boolean;
+};
+
+export type ArenaScreenOptions = {
+  continue(): void;
+  unwatch(): void;
+  /** The answer to the turtle offer: either closes the result, and a yes turns the setting on. */
+  turtle(yes: boolean): void;
+  /** Whether `words` have a voice clip, and plays it, for a speaker button. */
+  canSay(words: string): boolean;
+  say(words: string): void;
 };
 
 export type ArenaScreen = {
@@ -53,10 +70,14 @@ export type ArenaScreen = {
   popup(popup: Popup, x: number, y: number, language: Language): void;
 };
 
-type Ending = { readonly picture: PictureId; readonly line: StringId; readonly also: StringId | null };
+/** The picture and words of an ending; `words` stand in for `line` when the team woke on another island. */
+type Ending = { readonly picture: PictureId; readonly line: StringId; readonly also: StringId | null; readonly words?: LocalizedText };
 
-/** The picture and words for how a fight ended, for one who fought it or, `watching`, one who watched. */
-export function endingOf(result: ArenaResultMessage, watching = false): Ending {
+/**
+ * The picture and words for how a fight ended, for one who fought it or, `watching`, one who
+ * watched. A lost fight whose team woke on another island, `away`, shows that island and says so.
+ */
+export function endingOf(result: ArenaResultMessage, watching = false, away: WokeAway | null = null): Ending {
   const outcome = result.outcome?.result ?? null;
   const gaveUp = result.rounds.some((round) => round.how === 'gaveUp') ? 'arena.gaveUp' : null;
   if (watching) return outcome === null ? { picture: 'cloud-off', line: 'battle.interrupted', also: null } : { picture: 'trophy', line: 'arena.duelOver', also: gaveUp };
@@ -68,6 +89,7 @@ export function endingOf(result: ArenaResultMessage, watching = false): Ending {
     case 'befriended':
       return { picture: 'heart', line: result.befriended?.placedIn === 'storage' ? 'battle.befriendedStored' : 'battle.befriended', also: null };
     case 'lost':
+      if (result.woke && away) return { picture: away.picture, line: 'battle.teamFainted', also: gaveUp, words: away.wake };
       return { picture: 'puff', line: result.woke ? 'battle.teamFainted' : 'battle.over', also: gaveUp };
     case 'ran':
       return { picture: 'leave', line: 'battle.ranAway', also: null };
@@ -140,7 +162,7 @@ function rewardRow(reward: ArenaResultMessage['rewards'][number], team: readonly
   ]);
 }
 
-export function createArenaScreen(root: HTMLElement, options: { continue(): void; unwatch(): void }): ArenaScreen {
+export function createArenaScreen(root: HTMLElement, options: ArenaScreenOptions): ArenaScreen {
   const cards = [makeCard('mine'), makeCard('theirs')] as const;
   const leave = el('button', { className: 'arena-leave', attrs: { type: 'button' } });
   const top = el('div', { className: 'arena-top' }, [cards[0].root, cards[1].root, leave]);
@@ -178,16 +200,29 @@ export function createArenaScreen(root: HTMLElement, options: { continue(): void
     weather.replaceChildren(...(type === '' ? [] : [weatherIcon(type, 40, { label: weatherName(type, language) })]));
   }
 
+  /** The turtle offer: a turtle, its line with a speaker button, and a big cross and tick. */
+  function turtleOffer(language: Language): HTMLElement {
+    const line = text('arena.turtleOffer', language);
+    return el('div', { className: 'arena-turtle-offer', attrs: { role: 'group', 'aria-label': line } }, [
+      pictureIcon('turtle', 64, { className: 'arena-turtle-offer-picture' }),
+      el('p', { className: 'arena-turtle-offer-line' }, [el('span', { text: line }), ...(options.canSay(line) ? [speakerButton('arena-speaker', text('speech.play', language), () => options.say(line))] : [])]),
+      el('div', { className: 'arena-turtle-answers' }, [
+        pictureButton('secondary arena-turtle-no', pictureIcon('cross', 48), text('arena.turtleNo', language), () => options.turtle(false)),
+        pictureButton('primary arena-turtle-yes', pictureIcon('check', 48), text('arena.turtleYes', language), () => options.turtle(true)),
+      ]),
+    ]);
+  }
+
   function renderResult(view: ArenaScreenView, language: Language) {
     const shown = view.result;
     result.hidden = shown === null;
     root.dataset.ended = String(shown !== null);
-    const key = JSON.stringify([language, shown, view.team.map((creature) => [creature.species, creature.level, creature.xp])]);
+    const key = JSON.stringify([language, shown, view.team.map((creature) => [creature.species, creature.level, creature.xp]), view.away?.id, view.turtleOffer]);
     if (!shown || key === resultKey) return;
     resultKey = key;
-    const ending = endingOf(shown, view.watching);
+    const ending = endingOf(shown, view.watching, view.away);
     const befriended = shown.befriended;
-    const line = format(ending.line, language, { creature: befriended ? speciesName(befriended.species, language) : '' });
+    const line = ending.words ? ending.words[language] : format(ending.line, language, { creature: befriended ? speciesName(befriended.species, language) : '' });
     const proceed = pictureButton('arena-continue primary', pictureIcon('check', 32), text('battle.continue', language), options.continue);
     result.dataset.outcome = shown.outcome?.result ?? 'none';
     result.replaceChildren(
@@ -200,7 +235,7 @@ export function createArenaScreen(root: HTMLElement, options: { continue(): void
         { className: 'arena-rewards' },
         shown.rewards.map((reward) => rewardRow(reward, view.team, language)),
       ),
-      proceed,
+      view.turtleOffer ? turtleOffer(language) : proceed,
     );
   }
 

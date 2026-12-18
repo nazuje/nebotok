@@ -47,6 +47,15 @@ export function createLearnModel(): LearnModel {
   };
 }
 
+/** What is on screen that an offer waits for: a battle, an arena fight or a talk. */
+export type LearnBusy = { readonly battle: boolean; readonly arena: boolean; readonly talking: boolean };
+
+/**
+ * The offer to ask about now: none while a battle, an arena fight or a talk is up, so a quest
+ * turn-in that levels a creature finishes its lines first. The server keeps the offer meanwhile.
+ */
+export const shownOffer = (state: LearnState | null, busy: LearnBusy): LearnState | null => (busy.battle || busy.arena || busy.talking ? null : state);
+
 export type LearnPrompt = {
   /** Draws the offer, or hides the prompt for null, rebuilding only when something changed. */
   render(state: LearnState | null): void;

@@ -33,6 +33,22 @@ function teamCreature({ place, fighter, hp }: WildFightSetup['team'][number], co
   return { place, fighter, health: Math.min(hp, full) * scale, maxHealth: full * scale, fought: false, out: false };
 }
 
+/** How many levels the team's strongest standing creature is above the wild creature: negative when the wild one is higher. */
+export function teamLevelsAhead(setup: Pick<WildFightSetup, 'team' | 'wild'>): number {
+  return Math.max(...setup.team.map((entry) => entry.fighter.level)) - setup.wild.level;
+}
+
+/**
+ * The share of its arena health a wild creature comes onto the island with (arena.json `wild`),
+ * with the team `ahead` levels above it: all of it when the wild creature is higher, else
+ * `healthPercent`, `belowHealthPercent` less for each level ahead, never under `lowestHealthPercent`.
+ */
+export function wildHealthPercent(ahead: number, content: FightContent): number {
+  if (ahead < 0) return 100;
+  const { healthPercent, belowHealthPercent, lowestHealthPercent } = content.arena.wild;
+  return Math.max(lowestHealthPercent, healthPercent - ahead * belowHealthPercent);
+}
+
 const fighterOfBody = (body: Body): ArenaFighter => ({ id: body.id, species: body.species, level: body.level, loadout: body.loadout, turtle: body.turtle, computer: body.computer });
 
 export function wildStart(setup: WildFightSetup, content: FightContent): WildFight {
@@ -41,12 +57,13 @@ export function wildStart(setup: WildFightSetup, content: FightContent): WildFig
   if (!lead) throw new RangeError('arena: a wild fight needs a creature that can fight');
   const island = arenaStart({ seed: setup.seed, fighters: [lead.fighter, setup.wild] }, content);
   const [mine, wild] = island.bodies;
+  const wildHealth = Math.max(1, percentOf(wild.maxHealth, wildHealthPercent(teamLevelsAhead(setup), content)));
   // The zone's weather lasts the whole fight, so only a move's weather ends it.
   const weather = setup.weather === undefined ? null : { type: setup.weather, ticks: content.arena.island.limitTicks };
   return {
     mode: 'wild',
     tick: 0,
-    island: { ...island, bodies: [{ ...mine, health: lead.health }, wild], weather },
+    island: { ...island, bodies: [{ ...mine, health: lead.health }, { ...wild, health: wildHealth, maxHealth: wildHealth }], weather },
     team: team.with(0, { ...lead, fought: true }),
     active: 0,
     swapCooldown: 0,

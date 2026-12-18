@@ -124,6 +124,12 @@ const arena = createArena({
   started: () => startClean(),
   learned: (moves) => battles.learned(moves),
   watcher: () => view.shown(performance.now()).some((player) => player.self && player.watching),
+  standing: () => view.standing()?.map.id ?? null,
+  readAloud: (words, then) => speech.onHint(words, then),
+  canSay: (words) => speech.has(null, words),
+  say: (words) => speech.say(null, words),
+  turtle: () => playerSettings.turtle(),
+  turnTurtleOn: () => playerSettings.toggleTurtle(),
   sound,
   cries,
 });
@@ -142,8 +148,10 @@ const battles = createBattles({
   readToMe: () => playerSettings.readToMe() === true,
   say: (words) => speech.say(null, words),
   canSay: (words) => speech.has(null, words),
+  readAloud: (words) => speech.onHint(words),
   bottomTaken: () => hud.state().welcome !== null || hud.state().toast !== null,
   arenaUp: () => arena.overlay() !== null,
+  talking: () => talks.isOpen(),
   sound,
   cries,
 });

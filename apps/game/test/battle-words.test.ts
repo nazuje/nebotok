@@ -18,6 +18,11 @@ describe('the words of a battle', () => {
     const line = { id: 'battle.favourite', creature: 'b1', treat: 'mint-dumpling' } as const;
     expect(lineText(line, view, 'en')).toBe("Pinwhirl's favourite treat is Mint Dumpling!");
     expect(lineText(line, view, 'sl')).toMatch(/^\S.*: najljubša poslastica je \S.*\.$/);
+  });
+
+  it('says the island a fainted team woke on in its own sentence from world.json', () => {
+    expect(lineText({ id: 'battle.teamFainted', island: 'vetrnica' }, view, 'sl')).toBe('Tvoja ekipa je preutrujena za boj. Zbudiš se na Vetrnici.');
+    expect(lineText({ id: 'battle.teamFainted', island: 'vetrnica' }, view, 'en')).toBe('Your team is too tired to go on. You wake up on Vetrnica.');
   });});
 
 describe('reordering the team', () => {

@@ -8,7 +8,8 @@
       "unlockFlag": null,
       "picture": "island-post",
       "name": { "en": "Post Island", "sl": "Poštni otok" },
-      "chart": { "x": 50, "y": 50 }
+      "chart": { "x": 50, "y": 50 },
+      "wake": { "en": "Your team is too tired to go on. You wake up on Post Island.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Poštnem otoku." }
     },
     {
       "id": "vetrnica",
@@ -18,6 +19,7 @@
       "name": { "en": "Vetrnica", "sl": "Vetrnica" },
       "chart": { "x": 72, "y": 18 },
       "hint": { "en": "A windy island to the north. Bavko has a letter for it.", "sl": "Vetroven otok na severu. Bavko ima pismo zanj." },
+      "wake": { "en": "Your team is too tired to go on. You wake up on Vetrnica.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Vetrnici." },
       "placeholder": true
     },
     {
@@ -28,6 +30,7 @@
       "name": { "en": "Kapljica", "sl": "Kapljica" },
       "chart": { "x": 20, "y": 40 },
       "hint": { "en": "A rainy island to the west. Pihec on Vetrnica knows the way.", "sl": "Deževen otok na zahodu. Pot pozna Pihec z Vetrnice." },
+      "wake": { "en": "Your team is too tired to go on. You wake up on Kapljica.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Kapljici." },
       "placeholder": true
     },
     {
@@ -38,6 +41,7 @@
       "name": { "en": "Ivje", "sl": "Ivje" },
       "chart": { "x": 64, "y": 80 },
       "hint": { "en": "A frosty island to the south. Regica on Kapljica knows the way.", "sl": "Leden otok na jugu. Pot pozna Regica s Kapljice." },
+      "wake": { "en": "Your team is too tired to go on. You wake up on Ivje.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Ivju." },
       "placeholder": true
     },
     {
@@ -48,6 +52,7 @@
       "name": { "en": "Meglica", "sl": "Meglica" },
       "chart": { "x": 88, "y": 48 },
       "hint": { "en": "A misty island far to the east. Oblakojed knows the way.", "sl": "Megleni otok daleč na vzhodu. Pot pozna Oblakojed." },
+      "wake": { "en": "Your team is too tired to go on. You wake up on Meglica.", "sl": "Tvoja ekipa je preutrujena za boj. Zbudiš se na Meglici." },
       "placeholder": true
     }
   ]

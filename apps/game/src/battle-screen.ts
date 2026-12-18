@@ -7,12 +7,15 @@ import type { Line } from './battle-playback.ts';
 import { resultPictures } from './battle-result.ts';
 import { creatureSummary } from './creature-card.ts';
 import { button, el, pictureButton } from './dom.ts';
+import { islandById } from './islands.ts';
 import { pictureIcon } from './pictures.ts';
 import { paintFrame, sprite } from './sprites.ts';
 import { format, text } from './strings.ts';
 
 /** A line under the field in words: creatures by their species' name, moves and weather by theirs. */
 export function lineText(line: Line, view: BattleView, language: Language): string {
+  const wake = line.island === undefined ? undefined : islandById(line.island)?.wake;
+  if (wake) return wake[language];
   const creature = [...view.team.creatures, ...view.opponent.creatures].find((candidate) => candidate.id === line.creature);
   const species = creature?.species ?? line.species;
   return format(line.id, language, {
@@ -154,7 +157,7 @@ export function createBattleScreen(root: HTMLElement, options: BattleScreenOptio
   function result(state: BattleScreenState): HTMLElement[] {
     if (!state.result) return [];
     const language = options.language();
-    const pictures = resultPictures(state.result, state.befriended, state.view, language, (line) => lineText(line, state.view, language));
+    const pictures = resultPictures(state.result, state.befriended, state.view, language, (line) => lineText(line, state.view, language), state.from);
     return [pictures, button('primary battle-continue', t('battle.continue'), () => options.close())];
   }
 

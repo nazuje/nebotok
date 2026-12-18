@@ -338,6 +338,15 @@ Only in wild fights.
   fight keeps the health it left. A team knocked out to the last creature still wakes at the shrine.
 - **Your creature rung out** is out of this fight, with its health kept as it was.
 - **Leave** (held 1 s) ends the fight as `ran`: no XP, as today's run.
+- **A wild creature's health and mind** (arena.json `wild`, #273): it comes onto the island with
+  `healthPercent` (85) of its arena health, both its health and its bar's full length. For each
+  level the team's strongest standing creature is above it (`teamLevelsAhead`), it loses
+  `belowHealthPercent` (10) more, never under `lowestHealthPercent` (50): 75% one level below, 65%
+  two (`wildHealthPercent`). One above the team keeps all of it. A wild creature below the team
+  also plays with `belowMind` (`WILD_EASIER`); at the team's level or above it plays `WILD`, or
+  `WILD_EASIER` with the turtle on (`wildFightMind`, which the world room's `openWildFight` uses).
+  So a weaker wild creature falls sooner and fights gentler, and a stronger one keeps its bite.
+  Duels and trainers' best of 3s are not changed.
 - **Outcomes:** `won`, `wonByRingOut`, `befriended`, `lost`, `ran`, `timeUp`. When the wild
   creature and yours go down on the same tick, the wild creature down counts: it is a win.
 - **Quests:** `won`, `wonByRingOut` and `befriended` each count as a won battle in the fight's
@@ -390,6 +399,13 @@ A player's own easier setting, saved with the player (save v7, #148), off by def
   at 130%, and the wild mind uses the gentler `WILD_EASIER` skill.
 - **In duels** it is allowed; only the 70% damage applies, and both players see a turtle badge on
   that creature.
+- **The offer** (#273, `apps/game/src/arena/turtle-offer.ts`): after two wild fights lost in a row
+  with the turtle off, the second loss's result card shows a turtle, "Wild fights are tough! Turn on
+  Turtle to make them easier?" (read aloud while "Read to me" is on, and from its speaker button),
+  and a big cross and tick in place of Continue. The tick sends `settings.turtle` to turn it on;
+  either answer puts the result away. A win or a befriending starts the count again; leaving a
+  fight or the time running out does not. The page offers it once a session, and never while the
+  turtle is on.
 
 ## Minds
 
@@ -416,7 +432,8 @@ never misses). Lead: how much of the target's movement it aims ahead with a shot
 after an ability, between half and one and a half of it. Eager: the chance in 1000 a tick of
 starting a ready special or ultimate when the moment suits it; a quick move in reach goes 35% of ticks. It
 waits a second before its first step. `wildMindFor(turtle)` picks `WILD_EASIER` against a player
-with the turtle setting on, else `WILD`.
+with the turtle setting on, else `WILD`; in a wild fight `wildFightMind(setup, turtle, rules)` also
+gives a wild creature below the team arena.json `wild.belowMind` ("Fight modes").
 
 It keeps the favourite range of the shape on its button 1 (`minds.ranges`, arena units: bolt and
 snare 380, spray, lunge, puddle and strike 300, wall 330, freeze 200, cone, burst, shield, zone and
@@ -453,6 +470,36 @@ and 40%), and 32% with `WILD` four levels up. A steady creature can no longer be
 the player's side wins a little more and fights run a little longer; even match-ups sit near the
 top of the 75 to 90% target. With turn battles' chart, where a strong hit does four times a weak
 one, the swing was 43 points (#146: 100% and 14%).
+
+**A child's play** (#273): `MASHER` (core `mind.ts`, `masherInput`) plays the way a young child
+does: it holds the stick straight at the other creature, in the stick's 8 directions, and taps the
+lowest ready ability button twice a second; it never dashes, dodges, aims, treats or swaps.
+`masherWildFights` (core `arena/wild-sim.ts`) plays it through whole wild fights (`mindWildFight`)
+with one full-health creature of every species against every species, the wild creature playing
+`wildFightMind`, and the sim prints a table for wild creatures 2 below to 2 above, turtle off and
+on (`--masher-seeds`, 2 by default). Its targets, at levels 5, 10 and 20 each, checked by the sim
+and by `packages/core/test/property/arena-masher.test.ts`:
+
+- it wins at least 85% against a wild creature 1 or 2 levels lower, in 40 s or less on average;
+- it wins at least 60% at the same level;
+- with the turtle on, it wins at least 95% against a wild creature 1 or 2 levels lower.
+
+Measured (win share and mean length, levels 5, 10 and 20) before #273 with 3 seeds, every wild
+creature at full health and `WILD`, and after with 2 seeds:
+
+| Wild creature | Before | After |
+| --- | --- | --- |
+| 2 below | 94.7, 95.8, 82.0% (24.5, 23.6, 24.7 s) | 100, 100, 99.2% (14.5, 15.1, 16.6 s) |
+| 1 below | 85.3, 92.2, 76.1% (30.2, 26.9, 25.9 s) | 96.6, 99.2, 96.1% (22.1, 20.1, 20.2 s) |
+| same level | 63.0, 74.5, 59.1% (33.4, 29.5, 26.3 s) | 77.2, 81.6, 67.1% (30.1, 26.0, 24.4 s) |
+| 1 above | 38.5, 60.5, 50.5% | 38.1, 61.1, 50.5% |
+| 2 above | 23.3, 34.1, 41.5% | 24.1, 35.5, 41.2% |
+| turtle on, 1 or 2 below | 99.1 to 100% | 99.8 to 100% |
+
+The sim's fights are shorter than the playtests' 45 to 90 s: the sim's child taps every 30 ticks
+without lag, and its creature starts at full health. A creature that comes in at half health, as
+after an earlier fight, loses far more: in the third chapter's reeds a level 8 glowbun with a level
+5 petalbug wins 93% of the zone's fights at full health and 61% at half (68% and 13% before #273).
 
 Load-time checks (`npm run content:validate`): `ArenaRules` in core `content.ts` checks
 `arena.json` on its own, and `arenaLinkProblems` (`arena-links.ts`) checks it against
@@ -526,6 +573,7 @@ marked.
 | | `strongPercent`, `weakPercent` | 150, 75 (turn battles: 200, 50) | **owner**, #178 |
 | `shapes` | each shape's numbers | see "The 13 shapes" | KITS |
 | `minds` | `skills`: `WILD`, `WILD_EASIER`, `BOT`; `edgeMargin`; `ranges` by shape | see "Minds" | `arena-ai.ts` |
+| `wild` | `healthPercent`, `belowHealthPercent`, `lowestHealthPercent`, `belowMind` | 85, 10, 50, `WILD_EASIER` | **#273**, see "Fight modes" |
 
 The shapes' numbers are in "The 13 shapes". The network and screen numbers are in
 [protocol.md](protocol.md) ("Arena fights") and below.
@@ -651,7 +699,8 @@ Planned names, so the tickets agree:
   (`{ dir, dash, press, treat, swap, leave }`; `press` is a button 0 to 2 or null), `ArenaSetup`,
   `ArenaRules`, `ArenaContent`, `arenaStart`, `arenaStep`, `arenaHash`, `ArenaFight` and `fightStep`.
 - Minds (#146): `wildInput`, `wildLoadout`, `createBrain`, `wildMindFor`, `mindFight`, the skills
-  `WILD`, `WILD_EASIER` and `BOT`.
+  `WILD`, `WILD_EASIER` and `BOT`; for wild fights (#273) `wildFightMind`, `mindWildFight` and the
+  sim's `MASHER` (`masherInput`, `masherWildFights`).
 - Results (#147), the arena twins of the turn helpers that take a `BattleState`: `arenaWildSetup`,
   `teamAfterFight`, `befriendedFromFight`, `arenaRewards` and `duelRewards`. Both versions live
   together until #160.
@@ -699,6 +748,9 @@ Planned names, so the tickets agree:
   (`arena-check-chromium`, `arena-check-webkit`; `scripts/arena-check.mjs`). The check runs the
   server in its own process with `ARENA_BATTLES` on and starts each fight through the world room,
   so every run meets the same wild creature; the bot run's arena bot meets its fight in the grass.
+  A turtle run on each browser (#273) loses two wild fights in a row with the turtle off and checks
+  the second result's offer: its turtle, tick and cross, its line read aloud, and the tick turning
+  the turtle on in the save.
 ## Words
 
 - **arena:** a real-time fight on an island, and the Colyseus room that runs one.

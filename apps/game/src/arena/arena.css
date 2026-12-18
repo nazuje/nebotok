@@ -539,6 +539,52 @@
   gap: 8px;
 }
 
+/* After wild fights lost in a row, the result offers the turtle setting (turtle-offer.ts): a turtle, its line and a big cross and tick. */
+.arena-turtle-offer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 2px solid rgb(16 42 67 / 0.15);
+}
+
+.arena-turtle-offer-line {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.arena-speaker {
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  border: 2px solid var(--accent);
+  border-radius: 14px;
+  background: white;
+}
+
+.arena-turtle-answers {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.arena-turtle-answers button {
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  overflow-wrap: break-word;
+}
+
 /* A best of 3: picking three, and the score between rounds (arena-rounds.ts). */
 .arena[data-phase='picking'] :is(.arena-zone, .arena-cluster, .arena-top),
 .arena[data-phase='between'] :is(.arena-zone, .arena-cluster) {

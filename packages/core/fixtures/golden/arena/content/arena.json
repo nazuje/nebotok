@@ -65,5 +65,6 @@
     },
     "edgeMargin": 180,
     "ranges": { "bolt": 380, "spray": 300, "cone": 150, "snare": 380, "lunge": 300, "burst": 150, "puddle": 300, "shield": 150, "strike": 300, "wall": 330, "freeze": 200, "zone": 150, "weather": 150 }
-  }
+  },
+  "wild": { "healthPercent": 100, "belowHealthPercent": 0, "lowestHealthPercent": 100, "belowMind": "WILD" }
 }

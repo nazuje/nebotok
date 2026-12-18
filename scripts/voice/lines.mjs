@@ -1,7 +1,8 @@
 // The lines players hear: every dialogue node's `say` and choice, every quest's name, summary
 // and step hints, every move's name (read from the loadout picker), the strings.json lines in
 // SPOKEN_STRINGS, each job card's sentence at every count it can ask for, every phrase of
-// together.json and each island's name and hint in world.json (the sky chart and the landing), in
+// together.json and each island's name, hint and wake line in world.json (the sky chart, the
+// landing and a lost fight's result), in
 // each language, with the voice that says them.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,15 +16,17 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
  * The few strings.json lines the game reads aloud besides the story: the duel card's lines, the
- * turtle setting, the loadout picker's "new move", the trade card's, the sky chart's, the storm's
- * (its banner says the island's name, then `stormEvent.goHelp`) and the great storm's (its banner
- * says the island's name, then `greatStorm.far`). Each is said in the narrator's voice.
+ * turtle setting and the arena result's offer of it, the loadout picker's "new move", the trade
+ * card's, the sky chart's, the storm's (its banner says the island's name, then
+ * `stormEvent.goHelp`) and the great storm's (its banner says the island's name, then
+ * `greatStorm.far`). Each is said in the narrator's voice.
  */
 export const SPOKEN_STRINGS = [
   'duel.asked',
   'duel.needThree',
   'duel.theyCannot',
   'arena.turtle',
+  'arena.turtleOffer',
   'loadout.newMove',
   'trade.asked',
   'trade.blocked.noStanding',
@@ -85,8 +88,8 @@ const formsOf = (text) => (typeof text === 'string' ? [text] : Object.values(tex
  * Lines with a {placeholder} are in `skipped` instead, because they are filled in while playing.
  * Without `moves`, no move names; without `strings`, no SPOKEN_STRINGS, and with it, each must be
  * there; without `skills.jobs`, no job sentences; without `together`, no phrases; without
- * `world`, no island names and hints. Phrases are said in the narrator's voice, whoever sends them,
- * and so are islands' names and hints.
+ * `world`, no island names, hints and wake lines. Phrases are said in the narrator's voice, whoever
+ * sends them, and so are islands' lines.
  */
 export function voiceLines({ npcs, quests, dialogue, moves, strings, skills, together, world }) {
   const voices = new Map(npcs.npcs.map((npc) => [npc.id, npc.voice]));
@@ -119,6 +122,7 @@ export function voiceLines({ npcs, quests, dialogue, moves, strings, skills, tog
   for (const island of world?.islands ?? []) {
     add(island.name, null, `world.json ${island.id} name`);
     if (island.hint) add(island.hint, null, `world.json ${island.id} hint`);
+    if (island.wake) add(island.wake, null, `world.json ${island.id} wake`);
   }
   return { lines, skipped };
 }

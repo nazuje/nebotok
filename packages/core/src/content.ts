@@ -219,10 +219,6 @@ export const REQUIRED_STRING_IDS = [
   'skills.top',
   'skills.next',
   'skills.empty',
-  'jobs.verb.gather',
-  'jobs.verb.catch',
-  'jobs.verb.cook',
-  'jobs.verb.deliver',
   'jobs.count',
   'jobs.to',
   'jobs.progress',
@@ -256,6 +252,9 @@ export const REQUIRED_STRING_IDS = [
   'arena.leave',
   'arena.locked',
   'arena.turtle',
+  'arena.turtleOffer',
+  'arena.turtleYes',
+  'arena.turtleNo',
   'arena.ringOut',
   'arena.move',
   'arena.button',
@@ -423,8 +422,10 @@ export type ChartPlace = z.infer<typeof ChartPlace>;
  * flag a player needs before they may glide there (null: open from the start), its picture of the
  * picture kit and its name. `chart` places it on the sky chart (without it, the start island is
  * in the middle and the others on a ring around it), and `hint` is what the chart says of it
- * while it is not open yet: where it lies and who knows the way. `placeholder` marks a stand-in
- * for tests, to be replaced.
+ * while it is not open yet: where it lies and who knows the way. `wake` is what a lost fight's
+ * result says when the team wakes at a shrine on this island after fighting on another: a whole
+ * sentence naming the island in the case it needs. `placeholder` marks a stand-in for tests, to be
+ * replaced.
  */
 export const Island = z.strictObject({
   id: MapId,
@@ -434,6 +435,7 @@ export const Island = z.strictObject({
   name: LocalizedText,
   chart: ChartPlace.optional(),
   hint: LocalizedText.optional(),
+  wake: LocalizedText.optional(),
   placeholder: z.boolean().optional(),
 });
 export type Island = z.infer<typeof Island>;
@@ -890,6 +892,23 @@ export const ArenaMindRules = z.strictObject({
 });
 export type ArenaMindRules = z.infer<typeof ArenaMindRules>;
 
+/**
+ * Wild fights only (wild-fight.ts): the wild creature comes onto the island with `healthPercent`
+ * of its arena health, `belowHealthPercent` less for each level it is below the team's strongest
+ * standing creature, never under `lowestHealthPercent`. A wild creature below the team also plays
+ * with the `belowMind` skill (mind.ts `wildMindFor`). Duels and trainers' best of 3s keep
+ * full health and their own minds.
+ */
+export const ArenaWildRules = z
+  .strictObject({
+    healthPercent: Whole(1, 100),
+    belowHealthPercent: Whole(0, 100),
+    lowestHealthPercent: Whole(1, 100),
+    belowMind: ArenaMindName,
+  })
+  .refine((wild) => wild.lowestHealthPercent <= wild.healthPercent, 'the lowest health share is at most the health share');
+export type ArenaWildRules = z.infer<typeof ArenaWildRules>;
+
 const ArenaRulesObject = z.strictObject({
   island: ArenaIslandRules,
   dash: ArenaDashRules,
@@ -927,6 +946,7 @@ const ArenaRulesObject = z.strictObject({
   weakPercent: Whole(10, 100),
   shapes: z.strictObject(ARENA_SHAPE_NUMBERS),
   minds: ArenaMindRules,
+  wild: ArenaWildRules,
 });
 
 export const ArenaRules = ArenaRulesObject.superRefine((rules, ctx) => {
