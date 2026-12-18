@@ -147,6 +147,8 @@ export type Skills = {
   useStation(station: string): void;
   /** How much longer a spot rests for this player at `now`, in ms; 0 when it is ready. */
   restLeft(spot: string, now: number): number;
+  /** The spots resting for this player at `now`, in id order. */
+  resting(now: number): string[];
   /** Forgets everything, as when the player leaves the world. */
   reset(): void;
   snapshot(now: number): TestSkills;
@@ -288,6 +290,7 @@ export function createSkills(options: SkillsOptions): Skills {
       }
     },
     restLeft: (spot, now) => Math.max(0, (rests.get(spot) ?? 0) - now),
+    resting: (now) => [...rests].flatMap(([spot, until]) => (until > now ? [spot] : [])).toSorted(),
     reset: forget,
     snapshot: (now) => ({
       skills: message,
