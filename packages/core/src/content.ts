@@ -252,6 +252,9 @@ export const REQUIRED_STRING_IDS = [
   'arena.leave',
   'arena.locked',
   'arena.turtle',
+  'arena.turtleOffer',
+  'arena.turtleYes',
+  'arena.turtleNo',
   'arena.ringOut',
   'arena.move',
   'arena.button',
@@ -873,6 +876,23 @@ export const ArenaMindRules = z.strictObject({
 });
 export type ArenaMindRules = z.infer<typeof ArenaMindRules>;
 
+/**
+ * Wild fights only (wild-fight.ts): the wild creature comes onto the island with `healthPercent`
+ * of its arena health, `belowHealthPercent` less for each level it is below the team's strongest
+ * standing creature, never under `lowestHealthPercent`. A wild creature below the team also plays
+ * with the `belowMind` skill (mind.ts `wildMindFor`). Duels and trainers' best of 3s keep
+ * full health and their own minds.
+ */
+export const ArenaWildRules = z
+  .strictObject({
+    healthPercent: Whole(1, 100),
+    belowHealthPercent: Whole(0, 100),
+    lowestHealthPercent: Whole(1, 100),
+    belowMind: ArenaMindName,
+  })
+  .refine((wild) => wild.lowestHealthPercent <= wild.healthPercent, 'the lowest health share is at most the health share');
+export type ArenaWildRules = z.infer<typeof ArenaWildRules>;
+
 const ArenaRulesObject = z.strictObject({
   island: ArenaIslandRules,
   dash: ArenaDashRules,
@@ -910,6 +930,7 @@ const ArenaRulesObject = z.strictObject({
   weakPercent: Whole(10, 100),
   shapes: z.strictObject(ARENA_SHAPE_NUMBERS),
   minds: ArenaMindRules,
+  wild: ArenaWildRules,
 });
 
 export const ArenaRules = ArenaRulesObject.superRefine((rules, ctx) => {

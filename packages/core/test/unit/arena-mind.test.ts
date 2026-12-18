@@ -9,7 +9,9 @@ import {
   createRng,
   directionOf,
   learnedBy,
+  masherInput,
   stormRadius,
+  wildFightMind,
   wildInput,
   wildLoadout,
   wildMindFor,
@@ -36,6 +38,37 @@ describe('wildMindFor', () => {
   it('is the gentler mind against a player with the turtle setting on', () => {
     expect(wildMindFor(true)).toBe('WILD_EASIER');
     expect(wildMindFor(false)).toBe('WILD');
+  });
+});
+
+const wildAt = (level: number) => fighter('glowbun', { id: 'b1', level, computer: true });
+
+describe('wildFightMind', () => {
+  const team = [{ place: 0, hp: 50, fighter: fighter('puddlepip', { id: 'a1', level: 8 }) }];
+
+  it('plays a wild creature below the team with arena.json wild.belowMind, and one level or above as the turtle setting says', () => {
+    expect(wildFightMind({ team, wild: wildAt(7) }, false, rules)).toBe(rules.wild.belowMind);
+    expect(wildFightMind({ team, wild: wildAt(8) }, false, rules)).toBe('WILD');
+    expect(wildFightMind({ team, wild: wildAt(10) }, false, rules)).toBe('WILD');
+    expect(wildFightMind({ team, wild: wildAt(7) }, true, { ...rules, wild: { ...rules.wild, belowMind: 'BOT' } })).toBe('WILD_EASIER');
+  });
+});
+
+describe('masherInput', () => {
+  const start = arenaStart({ seed: 'masher', fighters: [fighter('glowbun', { level: 10, loadout: loadoutWith('heat-shimmer') }), fighter('puddlepip', { level: 10 })] }, content);
+
+  it('holds the stick straight at the other creature, in one of the 8 even directions', () => {
+    const state = { ...start, bodies: [at(start.bodies[0], 0), { ...at(start.bodies[1], 100), y: 30 * UNIT }] as const };
+    const input = masherInput(state, 0, content);
+    expect(input.dir).toBe(directionOf(1, 0));
+    expect(input.dash).toBe(false);
+    expect((input.dir ?? 1) % 2).toBe(0);
+  });
+
+  it('taps the lowest ready button twice a second, and nothing between taps', () => {
+    const presses = Array.from({ length: 60 }, (_, tick) => masherInput({ ...start, tick }, 0, content).press);
+    expect(presses.filter((press) => press !== null)).toEqual([0, 0]);
+    expect(masherInput({ ...start, tick: 30, bodies: [{ ...start.bodies[0], cooldowns: [20, 0, 0] }, start.bodies[1]] }, 0, content).press).toBeNull();
   });
 });
 

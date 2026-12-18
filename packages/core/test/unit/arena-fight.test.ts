@@ -16,11 +16,13 @@ import {
   newCreature,
   roundsGiveUp,
   teamAfterFight,
+  teamLevelsAhead,
   teamRested,
   trainerRewards,
   treatRadius,
   treatWindowOpen,
   treatWindowPercent,
+  wildHealthPercent,
   xpForWin,
   type ArenaFight,
   type ArenaInput,
@@ -253,6 +255,22 @@ describe('setting up a wild fight', () => {
     const fight = wildOf(fightStart(setup, content));
     expect(fight.island.weather).toEqual({ type: 'rain', ticks: rules.island.limitTicks });
     expect(wildOf(hold(fight, press({}), 600).fight).island.weather).toEqual({ type: 'rain', ticks: rules.island.limitTicks - 600 });
+  });
+
+  it('measures the level gap from the strongest standing team creature', () => {
+    expect(teamLevelsAhead(wildSetup())).toBe(2);
+    expect(teamLevelsAhead(wildSetup({ wild: fighter('glowbun', { id: 'b1', level: 15 }) }))).toBe(-3);
+  });
+
+  it('brings a wild creature below the team in with less of its health, and one above in with all of it', () => {
+    const wild = { healthPercent: 80, belowHealthPercent: 10, lowestHealthPercent: 55, belowMind: 'WILD_EASIER' as const };
+    const tuned = { ...content, arena: { ...rules, wild } };
+    expect([-3, -1, 0, 1, 2, 3, 10].map((ahead) => wildHealthPercent(ahead, tuned))).toEqual([100, 100, 80, 70, 60, 55, 55]);
+    const full = wildOf(fightStart(wildSetup({ wild: fighter('glowbun', { id: 'b1', level: 13 }) }), tuned)).island.bodies[1];
+    const below = wildOf(fightStart(wildSetup(), tuned)).island.bodies[1];
+    expect(full.health).toBe(full.maxHealth);
+    expect(below.maxHealth).toBe(Math.trunc((maxHpOf({ species: 'glowbun', level: 10 }, battleContent) * rules.island.hpScale * 60) / 100));
+    expect(below.health).toBe(below.maxHealth);
   });
 });
 

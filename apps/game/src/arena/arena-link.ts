@@ -25,6 +25,7 @@ import { wokeAway } from '../islands.ts';
 import { cameInHurt } from '../health-level.ts';
 import { moveArena } from '../move-arena.ts';
 import type { SoundPlayer } from '../sound.ts';
+import { text } from '../strings.ts';
 import type { Cries } from '../sounds-creatures.ts';
 import { buttonStates, treatUsable, type ButtonState } from './arena-buttons.ts';
 import { ARENA } from './arena-content.ts';
@@ -39,6 +40,7 @@ import { arenaSounds, createPhaseSounds, type ArenaSound } from './arena-sounds.
 import { ARENA_SCENE, ArenaScene, type ArenaDrawn, type ShownFight } from './arena-scene.ts';
 import { createArenaScreen, type CardView } from './arena-screen.ts';
 import { fightBook, type FightBook } from './fight-book.ts';
+import { createTurtleOffer } from './turtle-offer.ts';
 
 export type ArenaOverlay = 'arena';
 
@@ -60,8 +62,14 @@ export type ArenaOptions = {
   watcher(): boolean;
   /** The map your courier stands on, as the server last said, or null before it has. */
   standing(): string | null;
-  /** Reads words aloud in the narrator's voice while "Read to me" is on: the island a fainted team woke on. */
-  readAloud(words: string): void;
+  /** Reads words aloud in the narrator's voice while "Read to me" is on, then each of `then`: the island a fainted team woke on, the turtle offer. */
+  readAloud(words: string, then?: readonly string[]): void;
+  /** Whether `words` have a voice clip, and plays it now, for a speaker button. */
+  canSay(words: string): boolean;
+  say(words: string): void;
+  /** The player's turtle setting, null before the server has said, and turning it on. */
+  turtle(): boolean | null;
+  turnTurtleOn(): void;
   /** The page's sounds and haptics, which the player's sounds setting turns off. */
   sound: Pick<SoundPlayer, 'play' | 'vibrate'>;
   /** Each creature cries as it comes onto the island, and a befriended one as the fight ends. */
@@ -103,6 +111,8 @@ export type TestArena = {
   countdown: number;
   drawn: ArenaDrawn | null;
   result: ArenaResultMessage | null;
+  /** Whether the result offers the turtle setting (turtle-offer.ts). */
+  turtleOffer: boolean;
   /** The netcode meters (docs/protocol.md, "Prediction"), once the fight has started. */
   net: NetMeters | null;
 };
@@ -159,8 +169,10 @@ type Fight = {
   sounds: string[];
   /** The map the courier stood on as the fight was joined: the server moves a fainted team's courier before its result. */
   from: string | null;
-  /** Whether the result's line about the island the team woke on was read aloud. */
-  readWake: boolean;
+  /** Whether the result's lines, the island the team woke on and the turtle offer, were read aloud. */
+  readOut: boolean;
+  /** Whether the result offers the turtle setting. */
+  turtleOffer: boolean;
 };
 
 /** The team places of a side's line-up: your own creatures', for a best of 3's picks. */
@@ -181,7 +193,8 @@ export function pickTeam(team: readonly TeamCreature[], started: ArenaStartedMes
  */
 export function createArena(options: ArenaOptions): Arena {
   const root = element<HTMLElement>('#arena');
-  const screen = createArenaScreen(root, { continue: () => finish(), unwatch: () => forget() });
+  const screen = createArenaScreen(root, { continue: () => finish(), unwatch: () => forget(), turtle: (yes) => answerTurtle(yes), canSay: options.canSay, say: options.say });
+  const offers = createTurtleOffer();
   const netPanel = netMetersAsked(location.search) ? createNetPanel(root) : null;
   let fight: Fight | null = null;
   let sender: ReturnType<typeof setInterval> | undefined;
@@ -323,6 +336,11 @@ export function createArena(options: ArenaOptions): Arena {
     forget();
   }
 
+  function answerTurtle(yes: boolean) {
+    if (yes && options.turtle() === false) options.turnTurtleOn();
+    finish();
+  }
+
   function seated(target: Fight, room: ArenaRoom) {
     if (fight !== target) {
       void room.leave().catch(() => {});
@@ -370,7 +388,7 @@ export function createArena(options: ArenaOptions): Arena {
     if (!connection) return;
     if (fight?.id !== fightId) {
       if (fight) leaveRoom(fight);
-      fight = { id: fightId, room: null, last: null, started: null, result: null, resultAt: 0, book: fightBook(null, options.progress()), events: [], inputs: 0, presses: 0, buzzes: 0, order: null, sent: false, entered: new Map(), stop: () => {}, predictor: null, echo: null, follower: createFollower(), pingMs: null, skipped: false, phases: createPhaseSounds(), sounds: [], from: options.standing(), readWake: false };
+      fight = { id: fightId, room: null, last: null, started: null, result: null, resultAt: 0, book: fightBook(null, options.progress()), events: [], inputs: 0, presses: 0, buzzes: 0, order: null, sent: false, entered: new Map(), stop: () => {}, predictor: null, echo: null, follower: createFollower(), pingMs: null, skipped: false, phases: createPhaseSounds(), sounds: [], from: options.standing(), readOut: false, turtleOffer: false };
       controls.reset();
       options.started();
       options.changed();
@@ -403,6 +421,7 @@ export function createArena(options: ArenaOptions): Arena {
     if (result.befriended) options.cries.cry(result.befriended.species, performance.now());
     fight.result = result;
     fight.resultAt = performance.now() + RESULT_HOLD_MS;
+    if (!watching()) fight.turtleOffer = offers.ended(result, fight.started?.mode === 'wild', options.turtle());
     controls.reset();
     clearInterval(sender);
     sender = undefined;
@@ -480,11 +499,12 @@ export function createArena(options: ArenaOptions): Arena {
       netPanel?.render(fight && fight.result === null ? meters(fight) : null, language);
       const result = fight && now >= fight.resultAt ? fight.result : null;
       const away = fight && result && !watching() ? wokeAway(result.woke, fight.from) : null;
-      if (fight && away && !fight.readWake) {
-        fight.readWake = true;
-        options.readAloud(away.wake[language]);
+      if (fight && result && !fight.readOut) {
+        fight.readOut = true;
+        const [first, ...then] = [...(away ? [away.wake[language]] : []), ...(fight.turtleOffer ? [text('arena.turtleOffer', language)] : [])];
+        if (first !== undefined) options.readAloud(first, then);
       }
-      const view = fight && { cards: cards(), weather: shown()?.state.weather ?? '', result, team: options.progress()?.team ?? [], watching: watching(), waiting: waiting(), away };
+      const view = fight && { cards: cards(), weather: shown()?.state.weather ?? '', result, team: options.progress()?.team ?? [], watching: watching(), waiting: waiting(), away, turtleOffer: fight.turtleOffer };
       screen.render(view, language);
       root.dataset.phase = shown()?.state.phase ?? '';
       rounds.render(roundsView(), language);
@@ -497,6 +517,7 @@ export function createArena(options: ArenaOptions): Arena {
     overlay: () => (fight ? 'arena' : null),
     reset: () => {
       if (fight) forget();
+      offers.reset();
     },
     snapshot: () => {
       if (!fight) return { arena: null };
@@ -536,6 +557,7 @@ export function createArena(options: ArenaOptions): Arena {
           countdown: now?.state.countdown ?? 0,
           drawn: scene.drawn(),
           result: fight.result,
+          turtleOffer: fight.turtleOffer,
           net: meters(fight),
         },
       };

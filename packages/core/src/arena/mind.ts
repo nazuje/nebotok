@@ -4,10 +4,12 @@ import { buttonUnlocked, learnedBy } from '../loadout.ts';
 import { createRng, type Rng } from '../rng.ts';
 import { abilityOf, isBusy, type Ability } from './abilities.ts';
 import { DIRECTION_VECTORS, ONE, TICKS_PER_SECOND, abs, div, directionVector, lengthOf, percentOf, sineOf, speedPerTick, toSubunits, turn, unitOf } from './fixed.ts';
+import type { WildFight, WildFightSetup } from './fight-state.ts';
 import { healthPermille } from './hits.ts';
-import type { ArenaContent } from './rules.ts';
+import type { ArenaContent, FightContent } from './rules.ts';
 import { ARENA_BUTTONS, ARENA_IDLE, arenaStart, otherSide, type ArenaInput, type ArenaInputs, type ArenaLoadout, type ArenaSetup, type ArenaState, type ArenaStepResult, type Body, type Button, type Side } from './state.ts';
 import { arenaStep } from './step.ts';
+import { teamLevelsAhead, wildStart, wildStep } from './wild-fight.ts';
 import { stormRadius } from './storm.ts';
 
 /**
@@ -84,6 +86,15 @@ export function createBrain(name: ArenaMindName, rules: ArenaRules): Brain {
 
 /** The wild creature's mind: the gentler one against a player with the turtle setting on. */
 export const wildMindFor = (turtle: boolean): ArenaMindName => (turtle ? 'WILD_EASIER' : 'WILD');
+
+/**
+ * The mind of a wild fight's wild creature: `wildMindFor` the player's turtle setting, except that
+ * without the turtle a wild creature below the team's strongest standing creature plays with
+ * arena.json `wild.belowMind`.
+ */
+export function wildFightMind(setup: Pick<WildFightSetup, 'team' | 'wild'>, turtle: boolean, rules: ArenaRules): ArenaMindName {
+  return !turtle && teamLevelsAhead(setup) > 0 ? rules.wild.belowMind : wildMindFor(turtle);
+}
 
 /** The direction, 0 to 15, closest to the vector (x, y), or null for the zero vector. Ties go to the lower index. */
 export function directionOf(x: number, y: number): number | null {
@@ -326,6 +337,52 @@ export function wildLoadout(species: string, level: number, content: ArenaConten
   return [quick ?? null, special ?? null, ultimate ?? null];
 }
 
+/**
+ * A young child's play, for the balance sim and its tests only: hold the stick straight at the
+ * other creature, in the stick's 8 directions, and tap twice a second, each tap on a ready ability
+ * button, the lowest first. It never dashes, dodges, aims on purpose, treats or swaps.
+ */
+export const MASHER = 'MASHER';
+/** A tap every this many ticks: a young child taps about twice a second, as the playtests did. */
+const MASHER_TAP_TICKS = 30;
+
+/** A mind `mindFight` can play: one of arena.json's skills, or `MASHER`. */
+export type FightMindName = ArenaMindName | typeof MASHER;
+
+/** The stick direction, one of the 8 even indices, closest to the vector (x, y), or null for the zero vector. */
+function stickOf(x: number, y: number): number | null {
+  if (x === 0 && y === 0) return null;
+  let best = 0;
+  let bestDot = -Infinity;
+  DIRECTION_VECTORS.forEach(([dx, dy], index) => {
+    const dot = dx * x + dy * y;
+    if (index % 2 === 0 && dot > bestDot) {
+      best = index;
+      bestDot = dot;
+    }
+  });
+  return best;
+}
+
+/** One tick of `MASHER`'s input for the creature on `side`. */
+export function masherInput(state: ArenaState, side: Side, content: ArenaContent): ArenaInput {
+  const me = state.bodies[side];
+  const target = state.bodies[otherSide(side)];
+  if (state.outcome || me.out || me.health === 0) return ARENA_IDLE;
+  const dir = stickOf(target.x - me.x, target.y - me.y) ?? me.facing;
+  const tapping = state.tick % MASHER_TAP_TICKS === 0 && !isBusy(me);
+  const press = tapping ? (ARENA_BUTTONS.find((button) => ready(me, button, content.arena)) ?? null) : null;
+  return { dir, dash: false, press };
+}
+
+/** The input of mind `name` on `side`, each skill with its own brain and `mind:<side>:<seed>` RNG. */
+function playerOf(name: FightMindName, side: Side, seed: number | string, content: ArenaContent): (state: ArenaState) => ArenaInput {
+  if (name === MASHER) return (state) => masherInput(state, side, content);
+  const brain = createBrain(name, content.arena);
+  const rng = createRng(`mind:${side}:${seed}`);
+  return (state) => wildInput(state, side, brain, rng, content);
+}
+
 /** Sees one step of a mind fight: the state before it, what the step gave, and both minds' inputs. */
 export type MindStep = (state: ArenaState, step: ArenaStepResult, inputs: ArenaInputs) => void;
 
@@ -333,15 +390,31 @@ export type MindStep = (state: ArenaState, step: ArenaStepResult, inputs: ArenaI
  * A whole fight between two minds, from `setup` to its ending: each side's mind has its own RNG,
  * seeded from the fight's seed and its side. `visit` sees every step.
  */
-export function mindFight(setup: ArenaSetup, minds: readonly [ArenaMindName, ArenaMindName], content: ArenaContent, visit?: MindStep): ArenaState {
+export function mindFight(setup: ArenaSetup, minds: readonly [FightMindName, FightMindName], content: ArenaContent, visit?: MindStep): ArenaState {
   let state = arenaStart(setup, content);
-  const brains = [createBrain(minds[0], content.arena), createBrain(minds[1], content.arena)] as const;
-  const rngs = [createRng(`mind:0:${setup.seed}`), createRng(`mind:1:${setup.seed}`)] as const;
+  const players = [playerOf(minds[0], 0, setup.seed, content), playerOf(minds[1], 1, setup.seed, content)] as const;
   while (!state.outcome) {
-    const inputs: ArenaInputs = [wildInput(state, 0, brains[0], rngs[0], content), wildInput(state, 1, brains[1], rngs[1], content)];
+    const inputs: ArenaInputs = [players[0](state), players[1](state)];
     const step = arenaStep(state, inputs, content);
     visit?.(state, step, inputs);
     state = step.state;
   }
   return state;
+}
+
+/**
+ * A whole wild fight (wild-fight.ts) between two minds, the team's on side 0 and the wild
+ * creature's on side 1, as the arena room plays it: neither treats, swaps nor leaves, so the next
+ * team creature comes in only when one is down.
+ */
+export function mindWildFight(setup: WildFightSetup, minds: readonly [FightMindName, ArenaMindName], content: FightContent): WildFight {
+  let fight = wildStart(setup, content);
+  const players = [playerOf(minds[0], 0, setup.seed, content), playerOf(minds[1], 1, setup.seed, content)] as const;
+  while (!fight.outcome) {
+    const { island } = fight;
+    const next = wildStep(fight, [players[0](island), players[1](island)], content).fight;
+    if (next.mode !== 'wild') throw new RangeError('arena: a wild fight stepped into rounds');
+    fight = next;
+  }
+  return fight;
 }
