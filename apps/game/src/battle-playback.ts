@@ -19,6 +19,8 @@ export type Line = {
   readonly level?: number;
   /** A treat, by item id. */
   readonly treat?: string;
+  /** The island a fainted team woke on, by id, when it fought on another: the line is its `wake`. */
+  readonly island?: string;
 };
 
 /** What the field animates for one event, on the creature it names. */

@@ -201,7 +201,7 @@ canvas.job-portrait {
   line-height: 1.25;
 }
 
-.job-verb {
+.job-item-name {
   margin: 0;
   font-size: inherit;
   font-weight: 800;

@@ -1,7 +1,7 @@
 import { CLIENT_MESSAGES, SERVER_MESSAGES, type Language, type LearnedMove, type Point, type ProgressMessage, type StorageMessage, type StringId, type WorldMap } from '@nebotok/core';
 import type { Game } from 'phaser';
 import { roomLink, type BattleLink, type ClientMessage, type ServerMessage } from './battle-link.ts';
-import { createBattleModel, type BattleScreenState } from './battle-model.ts';
+import { createBattleModel, resultLines, type BattleScreenState } from './battle-model.ts';
 import { createBattleSounds } from './battle-sounds.ts';
 import { BATTLE_SCENE, BattleScene } from './battle-scene.ts';
 import { createBattleScreen, lineText } from './battle-screen.ts';
@@ -9,7 +9,7 @@ import type { WorldRoom } from './connection.ts';
 import { element } from './dom.ts';
 import { TOAST_MS, type ToastKind } from './hud.ts';
 import { teamNeedsRest } from './health-level.ts';
-import { createLearnModel, createLearnPrompt } from './learn-prompt.ts';
+import { createLearnModel, createLearnPrompt, shownOffer } from './learn-prompt.ts';
 import { createLoadoutPicker, type LoadoutPickerState } from './loadout-picker.ts';
 import { createNewMoveToast, type NewMove } from './new-move-toast.ts';
 import { pictureIcon, shrineIcon } from './pictures.ts';
@@ -46,10 +46,14 @@ export type BattlesOptions = {
   /** Reads words aloud in the narrator's voice, and whether they have a clip to read. */
   say(words: string): void;
   canSay(words: string): boolean;
+  /** Reads words aloud in the narrator's voice while "Read to me" is on: the island a fainted team woke on. */
+  readAloud(words: string): void;
   /** A welcome line or a toast holds the spot at the bottom, where the new-move toast waits to show. */
   bottomTaken(): boolean;
   /** An arena fight is on screen: the team, picker, starter and move prompts wait for it. */
   arenaUp(): boolean;
+  /** A talk is open: the move prompt and its toast wait until it closes. */
+  talking(): boolean;
   /** Plays a battle's hits, faints and result (battle-sounds.ts), and a new move's toast. */
   sound: Pick<SoundPlayer, 'play'>;
   /** A wild creature appearing, a starter picked and a creature befriended cry. */
@@ -147,7 +151,9 @@ export function createBattles(options: BattlesOptions): Battles {
   const starter = createStarterScreen(element<HTMLElement>('#starter'), { language: options.language, send: request, picked: (species) => options.cries.cry(species, performance.now()) });
   /** The battle whose wild creature has cried, and whether its befriending has. */
   let cried: { battle: string; befriended: boolean } | null = null;
-  // A move a level up offers is asked about once the battle screen is put away.
+  /** The battle whose result was read aloud, if it named another island. */
+  let readResult: string | null = null;
+  // A move a level up offers is asked about once the battle screen or the talk is put away.
   const learn = createLearnModel();
   const learnPrompt = createLearnPrompt(element<HTMLElement>('#learn'), {
     language: options.language,
@@ -238,13 +244,23 @@ export function createBattles(options: BattlesOptions): Battles {
     options.cries.cry(line.species, now);
   }
 
+  /** A result that names the island a fainted team woke on is read aloud as it shows, once. */
+  function readWake(battle: BattleScreenState | null) {
+    if (!battle?.result || battle.panel !== 'result' || readResult === battle.view.id) return;
+    readResult = battle.view.id;
+    const [first] = resultLines(battle.result, battle.befriended, battle.view, battle.from);
+    if (first?.island !== undefined) options.readAloud(lineText(first, battle.view, options.language()));
+  }
+
   function update(now = performance.now()) {
     const battle = model.battle(now);
     sounds(battle);
     cry(battle, now);
+    readWake(battle);
     const progress = model.progress();
     const arena = options.arenaUp();
-    const offer = battle || arena ? null : learn.current();
+    const talking = options.talking();
+    const offer = shownOffer(learn.current(), { battle: battle !== null, arena, talking });
     if (battle || offer || arena) {
       team.close();
       picker.close();
@@ -263,7 +279,7 @@ export function createBattles(options: BattlesOptions): Battles {
       options.battleStarted();
     } else if (!battle && running) options.game().scene.stop(BATTLE_SCENE);
     const next: BattleOverlay | null = battle ? 'battle' : offer ? 'learn' : starter.isOpen() ? 'starter' : picker.isOpen() ? 'loadout' : team.isOpen() ? 'team' : null;
-    newMoves.render(next === null && !arena && !options.bottomTaken(), now);
+    newMoves.render(next === null && !arena && !talking && !options.bottomTaken(), now);
     if (next !== overlay) {
       overlay = next;
       options.changed();

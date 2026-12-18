@@ -219,10 +219,6 @@ export const REQUIRED_STRING_IDS = [
   'skills.top',
   'skills.next',
   'skills.empty',
-  'jobs.verb.gather',
-  'jobs.verb.catch',
-  'jobs.verb.cook',
-  'jobs.verb.deliver',
   'jobs.count',
   'jobs.to',
   'jobs.progress',
@@ -405,8 +401,10 @@ export type ChartPlace = z.infer<typeof ChartPlace>;
  * flag a player needs before they may glide there (null: open from the start), its picture of the
  * picture kit and its name. `chart` places it on the sky chart (without it, the start island is
  * in the middle and the others on a ring around it), and `hint` is what the chart says of it
- * while it is not open yet: where it lies and who knows the way. `placeholder` marks a stand-in
- * for tests, to be replaced.
+ * while it is not open yet: where it lies and who knows the way. `wake` is what a lost fight's
+ * result says when the team wakes at a shrine on this island after fighting on another: a whole
+ * sentence naming the island in the case it needs. `placeholder` marks a stand-in for tests, to be
+ * replaced.
  */
 export const Island = z.strictObject({
   id: MapId,
@@ -416,6 +414,7 @@ export const Island = z.strictObject({
   name: LocalizedText,
   chart: ChartPlace.optional(),
   hint: LocalizedText.optional(),
+  wake: LocalizedText.optional(),
   placeholder: z.boolean().optional(),
 });
 export type Island = z.infer<typeof Island>;

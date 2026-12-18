@@ -1,6 +1,7 @@
 import { SERVER_MESSAGES, samePoint, shrineAt, type BattleResult, type BattleView, type BefriendResult, type Point, type ProgressMessage, type StorageMessage, type StringId, type WorldMap } from '@nebotok/core';
 import { favouriteBesides, isTreat } from './battle-content.ts';
 import type { ServerMessage } from './battle-link.ts';
+import { wokeAway } from './islands.ts';
 import { ANSWER_MS } from './request-pacer.ts';
 import { QUICK_TAP_MS, TAP_GRACE_MS, lineAt, nextLineAt, playback, playbackMs, shownOf, stepAt, type Effect, type Line, type Shown, type Step } from './battle-playback.ts';
 
@@ -34,6 +35,8 @@ export type BattleScreenState = {
   readonly waiting: boolean;
   readonly befriended: BefriendResult | null;
   readonly result: BattleResult | null;
+  /** The map your courier stood on as the battle started, or null when it was not known yet. */
+  readonly from: string | null;
 };
 
 const NO_MENU: Menu = { moves: [], team: false, treat: false, treatReason: null, run: false };
@@ -93,14 +96,21 @@ export function gainsOf(lines: readonly Line[]): CreatureGains[] {
   return [...gains.values()];
 }
 
-/** What the screen says once a battle is over, in order: how it ended, then each creature's experience and level. */
-export function resultLines(result: BattleResult, befriended: BefriendResult | null, view: BattleView): Line[] {
+/**
+ * What the screen says once a battle is over, in order: how it ended, then each creature's
+ * experience and level. A team that fainted and woke on another island than the battle's map
+ * `from` gets that island's line.
+ */
+export function resultLines(result: BattleResult, befriended: BefriendResult | null, view: BattleView, from: string | null = null): Line[] {
   const lines: Line[] = [];
   const { outcome } = result;
   if (outcome.reason === 'befriended' && befriended) {
     lines.push({ id: befriended.placedIn === 'team' ? 'battle.befriended' : 'battle.befriendedStored', species: befriended.species });
   } else if (outcome.reason === 'ran') lines.push({ id: 'battle.ranAway' });
-  else if (result.woke !== null || outcome.winner === 1) lines.push({ id: 'battle.teamFainted' });
+  else if (result.woke !== null || outcome.winner === 1) {
+    const away = wokeAway(result.woke, from);
+    lines.push(away ? { id: 'battle.teamFainted', island: away.id } : { id: 'battle.teamFainted' });
+  }
   else if (outcome.winner === 0) lines.push({ id: 'battle.won' });
   else lines.push({ id: 'battle.over' });
   for (const reward of result.rewards) {
@@ -127,9 +137,11 @@ type Battle = {
   result: BattleResult | null;
   /** The last line a finished playback left, so it stays up while the player chooses. */
   line: Line | null;
+  /** The map the courier stood on as the battle started: the server moves a fainted team's courier before its result. */
+  from: string | null;
 };
 
-const fresh = (view: BattleView): Battle => ({ view, playing: null, picker: 'menu', waiting: false, sentAt: 0, befriended: null, result: null, line: null });
+const fresh = (view: BattleView, from: string | null): Battle => ({ view, playing: null, picker: 'menu', waiting: false, sentAt: 0, befriended: null, result: null, line: null, from });
 
 export type BattleModel = {
   /** Takes in one message from the server, at page time `now`. */
@@ -154,7 +166,8 @@ export type BattleModel = {
   /**
    * Your courier stands on `tile`, as the server last said. Once it moves on to a tile out of reach
    * of the shrine whose storage was sent, that storage is forgotten: the server swaps only at a
-   * shrine, and sends its storage again when the courier comes back.
+   * shrine, and sends its storage again when the courier comes back. A battle that starts
+   * remembers the map, for where a fainted team wakes.
    */
   standingAt(map: WorldMap, tile: Point): void;
   progress(): ProgressMessage | null;
@@ -180,6 +193,8 @@ export function createBattleModel(lineLength: LineLength): BattleModel {
   let storageSeenFrom: Point | null = null;
   let battle: Battle | null = null;
   let updates = 0;
+  /** The map the courier stands on, as `standingAt` last said. */
+  let here: string | null = null;
 
   const finish = (current: Battle) => {
     if (!current.playing) return;
@@ -196,7 +211,7 @@ export function createBattleModel(lineLength: LineLength): BattleModel {
   const update = (view: BattleView, events: Parameters<typeof playback>[2], now: number, started: boolean) => {
     const before = !started && battle && battle.view.id === view.id ? battle.view : null;
     if (battle) finish(battle);
-    const next = before && battle ? battle : fresh(view);
+    const next = before && battle ? battle : fresh(view, here);
     updates += 1;
     next.view = view;
     next.picker = 'menu';
@@ -244,7 +259,7 @@ export function createBattleModel(lineLength: LineLength): BattleModel {
             finish(battle);
             battle.view = message.payload.battle;
             battle.waiting = false;
-          } else battle = fresh(message.payload.battle);
+          } else battle = fresh(message.payload.battle, here);
           break;
         case SERVER_MESSAGES.battleBefriend:
           if (battle?.view.id === message.payload.battle) battle.befriended = message.payload;
@@ -287,8 +302,10 @@ export function createBattleModel(lineLength: LineLength): BattleModel {
       storage = null;
       storageSeenFrom = null;
       battle = null;
+      here = null;
     },
     standingAt: (map, tile) => {
+      here = map.id;
       if (!storage || (storageSeenFrom && samePoint(storageSeenFrom, tile))) return;
       const moved = storageSeenFrom !== null;
       storageSeenFrom = tile;
@@ -317,6 +334,7 @@ export function createBattleModel(lineLength: LineLength): BattleModel {
           waiting: current.waiting,
           befriended: current.befriended,
           result: current.result,
+          from: current.from,
         };
       }
       return {
@@ -330,6 +348,7 @@ export function createBattleModel(lineLength: LineLength): BattleModel {
         waiting: current.waiting,
         befriended: current.befriended,
         result: current.result,
+        from: current.from,
       };
     },
   };
