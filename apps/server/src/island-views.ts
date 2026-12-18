@@ -16,19 +16,22 @@ export type IslandViews = {
   open(client: Client): void;
   /** Brings every view up to date after a courier joined or changed islands. */
   sync(): void;
-  /** Brings every view up to date when the storm has moved to another island or cleared, or the great storm's beacons came or went. */
+  /** Brings every view up to date when the storm has moved to another island or cleared, or the great storm's beacons came or went, or another great storm began. */
   tick(): void;
   /** Ends a leaving client's view. */
   close(client: Client): void;
 };
 
-/** `clients` are the room's connected clients; a dropped one gets a new view as it comes back. `islands` say which island each map is. */
-export function islandViews(state: WorldState, clients: () => Iterable<Client>, islands: readonly Island[]): IslandViews {
+/**
+ * `clients` are the room's connected clients; a dropped one gets a new view as it comes back. `islands` say which island each map is.
+ * `greatStorms` counts the great storms begun: one can clear and the next start between two ticks, with new beacons on the same island.
+ */
+export function islandViews(state: WorldState, clients: () => Iterable<Client>, islands: readonly Island[], greatStorms: () => number): IslandViews {
   const islandOf = new Map(islands.map((island) => [island.map, island.id]));
   const seesStorm = new WeakSet<StateView>();
   /** The beacon entry each view was given, if any. */
   const beaconOf = new WeakMap<StateView, StormBeacon>();
-  const skyOf = () => `${state.storm.map}|${state.storm.beacons.size}`;
+  const skyOf = () => `${state.storm.map}|${state.storm.beacons.size}|${greatStorms()}`;
   let sky = skyOf();
   let stormMap = state.storm.map;
 

@@ -171,8 +171,9 @@ an ordinary storm.
   on the ring of paths three tiles around it, one for each courier on the island, at most four.
   Standing in the light calms it every second; every 8 seconds it looks elsewhere and the spots
   move. When two or more are lit and every one is held as they move, a "together" burst adds more.
-- **Shrine light:** while it is on, the shrine of every other island glows; the first courier on it
-  sends a beam of calm, once per island per stage. A sibling elsewhere still helps.
+- **Shrine light:** while it is on, the shrine of every other island glows; the first courier to
+  walk onto it sends a beam of calm, once per island per stage. Standing there already as it
+  starts or the eye opens does not count: step away and back. A sibling elsewhere still helps.
 - **The calming** (12 s, no input) ends it with the rainbow, and every helper (a pop, a whole second
   on a lit spot, or a shrine lit) gets storm treats, a `cloud-fluff` keepsake and experience. Not
   calmed within 10 minutes, or with nobody on Post Island for 90 s, it floats off sleepily, with no

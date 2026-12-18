@@ -42,7 +42,7 @@ export type GreatStart = 'asked' | 'called' | 'scheduled';
 export type GreatStormEnded = { readonly storm: GreatStormEvent; readonly end: StormEnd };
 
 export type GreatStormDesk = {
-  /** Moves the great storm on to `at`, lighting shrines couriers stand on; returns it when it ended now. */
+  /** Moves the great storm on to `at`, lighting shrines couriers step onto; returns it when it ended now. */
   tick(at: number, seats: readonly StormSeat[]): GreatStormEnded | null;
   /** Starts the great storm now for admin.ts, whatever the rest time: `busy` while any storm or its ending shows. */
   request(island: string, at: number, seats: readonly StormSeat[]): 'started' | 'busy' | 'invalid';
@@ -56,6 +56,8 @@ export type GreatStormDesk = {
   live(): GreatStormEvent | null;
   /** Whether the great storm or its ending shows. */
   showing(): boolean;
+  /** How many great storms have begun since the server started, so island-views.ts can tell one storm's beacons from the next's. */
+  begun(): number;
 };
 
 export type GreatStormDeskOptions = {
@@ -155,6 +157,14 @@ export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStorm
   let restUntil: number | null = null;
   /** The storms the schedule has brought since the server started, for hungry days. */
   let scheduledCount = 0;
+  let begunCount = 0;
+  /**
+   * For this storm, by profile id: whether each courier stood by a shrine of an island other than
+   * the storm's when the storm began, or when last seen free since. Only a step from false to true
+   * lights a shrine, so a courier parked there as the storm starts or the eye opens, or who comes
+   * back to the room standing there, earns no beam until they step away and back.
+   */
+  let byShrine = new Map<number, boolean>();
 
   const mapOfIsland = (): WorldMap | undefined => (island ? maps.get(island.map) : undefined);
   const resting = (at: number): boolean => restUntil !== null && at < restUntil;
@@ -165,18 +175,38 @@ export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStorm
     ground ??= stormGround(map);
     const couriers = couriersOn(seats, map.id);
     storm = startGreatStorm({ great, island: island.id, ground, now: at, couriers, rng: rng() });
+    begunCount += 1;
+    byShrine = new Map(seats.map((seat) => [seat.id, nearShrine(seat, map.id)]));
     show(shown, storm, 'active', at, islands);
     started(storm, couriers.length, how);
     return true;
   }
 
-  /** Lights the shrine of each other island the first free courier there stands on, in profile id order. */
+  /** Whether `seat` stands on or next to the shrine of an island whose map is not `stormMap`. */
+  function nearShrine(seat: StormSeat, stormMap: string): boolean {
+    const map = maps.get(seat.map);
+    return seat.map !== stormMap && islandOfMap.has(seat.map) && map !== undefined && shrineAt(map, seat) !== null;
+  }
+
+  /** Notes where each connected, free courier stands now, and returns those who stepped by a shrine since last seen. */
+  function arrivals(stormMap: string, seats: readonly StormSeat[]): ReadonlySet<number> {
+    const arrived = new Set<number>();
+    for (const seat of seats) {
+      if (!seat.connected || !seat.free) continue;
+      const near = nearShrine(seat, stormMap);
+      if (near && byShrine.get(seat.id) === false) arrived.add(seat.id);
+      byShrine.set(seat.id, near);
+    }
+    return arrived;
+  }
+
+  /** Lights the shrine of each other island for the first courier who stepped by it this tick, in profile id order. */
   function lightShrines(live: GreatStormEvent, seats: readonly StormSeat[]): GreatStormEvent {
+    const arrived = arrivals(live.map, seats);
     let next = live;
     for (const seat of seats) {
       const id = islandOfMap.get(seat.map);
-      const map = maps.get(seat.map);
-      if (!seat.connected || !seat.free || seat.map === next.map || id === undefined || !map || shrineAt(map, seat) === null) continue;
+      if (!arrived.has(seat.id) || id === undefined) continue;
       const lighted = lightBeacon(next, great, id, seat.id);
       if (!lighted) continue;
       next = lighted;
@@ -243,5 +273,6 @@ export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStorm
     },
     live: () => storm,
     showing: () => storm !== null || after !== null,
+    begun: () => begunCount,
   };
 }
