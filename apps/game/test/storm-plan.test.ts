@@ -23,8 +23,8 @@ describe('the storm glimpse', () => {
     expect(outward(40, 640)).toBe(-1);
   });
 
-  it('draws the storm band from the flag the lookout step sets with the cue', () => {
-    expect([...flagsSetWith('storm-glimpse', STORY)]).toEqual(['storm-seen']);
+  it('draws the storm band from the flags the lookout steps set with the cue', () => {
+    expect([...flagsSetWith('storm-glimpse', STORY)]).toEqual(['storm-seen', 'oblakojed-seen']);
   });
 });
 

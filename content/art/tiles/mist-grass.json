@@ -1,0 +1,8 @@
+{
+  "recolour": "tiles/grass",
+  "palette": {
+    "g": "#9cb3a3",
+    "d": "#86a08f",
+    "l": "#b5c9bb"
+  }
+}

@@ -79,7 +79,8 @@ describe('great-storm.json', () => {
     expect(greatStormProblems(live, links)).toEqual([]);
     expect(greatStormProblems({ ...live, island: 'nowhere' }, links)).toEqual(['great-storm.json: island "nowhere" is not in world.json']);
     expect(greatStormProblems({ ...live, eyeMark: 'lookout-nope' }, links)).toEqual(['great-storm.json: eyeMark "lookout-nope" is not on the "marks" layer of maps/post-island.tmj']);
-    expect(greatStormProblems({ ...live, faceFlag: 'nope', friendFlag: 'nope-too', rewards: { items: [{ item: 'nothing', count: 1 }], xp: 0 } }, links)).toHaveLength(3);
+    // The fourth: Vetrinka's bell after the chapter checks the real friend flag, not "nope-too".
+    expect(greatStormProblems({ ...live, faceFlag: 'nope', friendFlag: 'nope-too', rewards: { items: [{ item: 'nothing', count: 1 }], xp: 0 } }, links)).toHaveLength(4);
   });
 
   it('refuses an eye mark whose ring has fewer than 8 path tiles', () => {
