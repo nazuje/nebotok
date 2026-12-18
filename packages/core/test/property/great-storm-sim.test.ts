@@ -32,7 +32,7 @@ const SEEDS = 50;
 /**
  * How a bot plays: ms per tile walked, ms before it sets off after the storm starts or the lit spots
  * move, ms between wisp taps, one tap in `missOneIn` missed (0 never), and whether bots share out
- * the wisps and spots between them or each follows the page's arrow on their own.
+ * the wisps and spots between them or each heads off on their own.
  */
 type Mind = { readonly tileMs: number; readonly reactMs: number; readonly tapMs: number; readonly missOneIn: number; readonly shares: boolean };
 
@@ -45,8 +45,8 @@ const PERFECT: Mind = { tileMs: 200, reactMs: 0, tapMs: 0, missOneIn: 0, shares:
  */
 const CHILD: Mind = { tileMs: 1_000 / 3, reactMs: 1_500, tapMs: 1_500, missOneIn: 4, shares: false };
 
-/** A courier in the sim, and when it may next set off, take its next tile and tap. */
-type Bot = StormCourier & { stepAt: number | null; readyAt: number; tapAt: number };
+/** A courier in the sim, and when it next takes a tile while walking. */
+type Bot = StormCourier & { readonly stepAt: number | null };
 
 /** A second courier who first lights their own island's shrine, then glides in. */
 type Late = { readonly beaconMs: number; readonly arriveMs: number };
@@ -89,9 +89,9 @@ function onTheirOwn(storm: GreatStormEvent, bots: readonly Bot[]): Point[] {
   });
 }
 
-/** The bot a tile on toward `target` whenever its next step is due, or standing once there. */
-function walk(bot: Bot, target: Point, there: boolean, now: number, mind: Mind): Bot {
-  if (there || now < bot.readyAt) return { ...bot, stepAt: null };
+/** The bot a tile on toward `target` whenever its next step is due, or standing once there or before `readyAt`. */
+function walk(bot: Bot, target: Point, there: boolean, now: number, readyAt: number, mind: Mind): Bot {
+  if (there || now < readyAt) return { ...bot, stepAt: null };
   const stepAt = bot.stepAt ?? now + mind.tileMs;
   if (now < stepAt) return { ...bot, stepAt };
   const next = findPath(map, bot, target)?.[0];
@@ -111,11 +111,15 @@ function calmSeconds(mind: Mind, count: number, seed: number, late: Late | null 
   const hands = createRng(`hands-${seed}`);
   const spawn = map.spawns['player'] as Point;
   const arrives = (at: number) => (at > 0 && late ? late.arriveMs : 0);
-  let bots: Bot[] = Array.from({ length: count }, (_, at) => ({ id: at + 1, x: spawn.x, y: spawn.y, stepAt: null, readyAt: mind.reactMs, tapAt: 0 }));
+  let bots: Bot[] = Array.from({ length: count }, (_, at) => ({ id: at + 1, x: spawn.x, y: spawn.y, stepAt: null }));
   const here = (now: number) => bots.filter((bot) => arrives(bot.id - 1) <= now);
   const couriers = (now: number): StormCourier[] => here(now).map(({ id, x, y }) => ({ id, x, y }));
   let storm = startGreatStorm({ great, island: great.island, ground, now: 0, couriers: couriers(0), rng });
   let beaconed = late === null;
+  // Every bot sets off this long after the storm starts and after each time the spots move.
+  let readyAt = mind.reactMs;
+  /** When each bot may tap a wisp again, by id. */
+  const tapAt = new Map<number, number>();
   let eye = 0;
   for (let now = TICK_MS; ; now += TICK_MS) {
     if (!beaconed && late && now >= late.beaconMs) {
@@ -127,23 +131,23 @@ function calmSeconds(mind: Mind, count: number, seed: number, late: Late | null 
     const moved = new Map(
       playing.map((bot, at) => {
         const target = heading[at] as Point;
-        return [bot.id, walk(bot, target, storm.stage === 'eye' ? same(bot, target) : near(bot, target), now, mind)];
+        return [bot.id, walk(bot, target, storm.stage === 'eye' ? same(bot, target) : near(bot, target), now, readyAt, mind)];
       }),
     );
     bots = bots.map((bot) => moved.get(bot.id) ?? bot);
     for (const bot of here(now)) {
-      if (storm.stage !== 'wisps' || now < bot.tapAt || now < bot.readyAt) continue;
+      if (storm.stage !== 'wisps' || now < (tapAt.get(bot.id) ?? 0) || now < readyAt) continue;
       const others = couriers(now).filter((each) => each.id !== bot.id);
       const wisp = storm.wisps.find((each) => near(bot, each) && (!each.gust || others.some((other) => near(other, each))));
       if (!wisp) continue;
-      bots = bots.map((each) => (each.id === bot.id ? { ...each, tapAt: now + mind.tapMs } : each));
+      tapAt.set(bot.id, now + mind.tapMs);
       if (mind.missOneIn > 0 && hands.int(1, mind.missOneIn) === 1) continue;
       const popped = popGreatWisp(storm, great, wisp.id, bot, couriers(now));
       if (typeof popped !== 'string') storm = popped.storm;
     }
     const lit = storm.spots;
     storm = stepGreatStorm(storm, { great, ground, now, couriers: couriers(now), rng });
-    if (storm.spots !== lit && storm.spots.some((spot) => !lit.some((before) => same(before, spot)))) bots = bots.map((bot) => ({ ...bot, readyAt: now + mind.reactMs }));
+    if (storm.spots !== lit && storm.spots.some((spot) => !lit.some((before) => same(before, spot)))) readyAt = now + mind.reactMs;
     if (eye === 0 && storm.stage === 'eye') eye = now / 1_000;
     const end = greatStormEnd(storm, great, now);
     if (end) return { eye, calmed: end === 'calmed' ? now / 1_000 : null, together: storm.together };
