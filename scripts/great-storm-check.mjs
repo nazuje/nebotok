@@ -397,7 +397,7 @@ async function together(lead, helper, notes, expect) {
     }
   });
   const ended = lines.find((line) => line.msg === 'great storm ended');
-  // The tablet may still stand by Vetrnica's shrine as the eye opens, which lights it once more: one beam or two.
+  // The tablet still stands by Vetrnica's shrine as the eye opens, which lights nothing without a fresh step: one beam.
   expect(ended?.end === 'calmed' && ended.together >= 1 && ended.beams >= 1 && ended.helpers === 2, `the great storm ended ${JSON.stringify(ended)}`);
   await readAloud(lead, beforeEnd, [say('greatStorm.thanks', lead.spec.language)], 'the reward card', expect);
 }

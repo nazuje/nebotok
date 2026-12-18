@@ -1060,13 +1060,14 @@ While a great storm shows, `phase` is `active`, then `calmed` or `drifted` for `
   to a set sharing no tile with the last while the ring has room; when two or more are lit and every
   one is held at that moment, `calm.together` is added. Every `eye.everyMs` each held spot adds
   `calm.spot`. The target is the frozen mark plus `eyeTargets` for the couriers now.
-- **Shrine light, both stages:** the first free courier standing on the shrine of another island
-  lights it, once per island per stage, for `calm.beacon` up to the mark (stage `wisps`) or the
-  target (`eye`). Couriers on other islands never raise the target. The server checks every tick,
-  in profile id order, every connected courier not in a fight or a glide standing on or next to
-  their island's shrine (core `shrineAt`), so one already standing there when the storm or the eye
-  starts lights it at once. Each island but the storm's has a `beacons` entry for the whole storm;
-  its `lit` turns false again when the eye opens.
+- **Shrine light, both stages:** the first free courier to step onto or next to the shrine of
+  another island (core `shrineAt`) lights it, once per island per stage, for `calm.beacon` up to the
+  mark (stage `wisps`) or the target (`eye`). Couriers on other islands never raise the target.
+  The server checks every tick, in profile id order, every connected courier not in a fight or a
+  glide, and counts only a step: one who was not by the shrine when the storm began or when last
+  seen free. A courier already there as the storm starts or the eye opens, or who comes back to the
+  room standing there, lights nothing until they step away and back. Each island but the storm's
+  has a `beacons` entry for the whole storm; its `lit` turns false again when the eye opens.
 - **Helpers** are every courier who popped a wisp, held a lit spot through a whole `eye.everyMs`,
   or lit a shrine. Each gets `rewards` and the quest event `{ kind: 'stormHelped', storm: 'great' }`
   (an ordinary storm's helpers `storm: 'storm'`), which counts for `helpStorm` steps, together and
@@ -1087,8 +1088,9 @@ cannot pick the answer. A courier neither at a `helpStorm` step of that characte
 
 **The views.** `spots` follow `wisps`: a client is subscribed to both while its courier is on the
 storm's island. Each client's view holds its own island's `beacons` entry, if it has one, and no
-other; views are brought up to date when the storm's island changes, beacons come or go, or a courier
-changes islands, never every tick.
+other; views are brought up to date when the storm's island changes, beacons come or go, another
+great storm begins (one can clear and the next start between two ticks), or a courier changes
+islands, never every tick.
 
 **The log** (ids and counts only): `great storm started` (`how`: `asked`, `called` or
 `scheduled`, couriers, mark, target), `great storm stage`, `beacon lit` (island, playerId, stage,
