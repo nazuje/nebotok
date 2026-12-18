@@ -1,0 +1,30 @@
+{
+  "island": "post-island",
+  "eyeMark": "great-storm-eye",
+  "ringRadius": 3,
+  "faceFlag": "oblakojed-seen",
+  "friendFlag": "cloud-friends-done",
+  "lastsSeconds": 600,
+  "emptySeconds": 90,
+  "restMinutes": { "calmed": 10, "drifted": 2 },
+  "everyNthStorm": 5,
+  "wisps": { "count": 8, "gustEvery": 4, "driftMs": 2500, "reach": 7 },
+  "eye": { "spots": 4, "lookMs": 6000, "everyMs": 1000 },
+  "calm": {
+    "wisp": 1,
+    "gust": 3,
+    "spot": 1,
+    "together": 3,
+    "beacon": 4,
+    "wispTargets": [16, 26, 34, 40, 45, 50],
+    "eyeTargets": [105, 150, 180, 200, 215, 225]
+  },
+  "rewards": {
+    "items": [
+      { "item": "storm-treat", "count": 3 },
+      { "item": "cloud-fluff", "count": 1 }
+    ],
+    "xp": 60
+  },
+  "placeholder": true
+}

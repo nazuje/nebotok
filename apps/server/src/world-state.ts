@@ -54,12 +54,36 @@ export const StormWisp = schema(
 );
 export type StormWisp = SchemaType<typeof StormWisp>;
 
+/** A lit spot of the great storm's eye, on the storm's island map; `held` while a courier stands on it. */
+export const StormSpot = schema(
+  {
+    id: t.uint16(),
+    x: t.uint16(),
+    y: t.uint16(),
+    held: t.boolean().default(false),
+  },
+  'StormSpot',
+);
+export type StormSpot = SchemaType<typeof StormSpot>;
+
+/** A shrine on another island that can light for the great storm; `lit` once it has this stage. */
+export const StormBeacon = schema(
+  {
+    island: t.string().default(''),
+    lit: t.boolean().default(false),
+  },
+  'StormBeacon',
+);
+export type StormBeacon = SchemaType<typeof StormBeacon>;
+
 /**
  * The one storm over an island (docs/protocol.md, "Storms"), for everyone: couriers there see the
  * wisps and the calm meter, couriers elsewhere a banner. No player is named.
  */
 export const StormState = schema(
   {
+    /** `storm`, `great` (Oblakojed, docs/design.md "The great storm"), or '' for a clear sky. */
+    kind: t.string().default(''),
     /** The island and its map, or '' for a clear sky. */
     island: t.string().default(''),
     map: t.string().default(''),
@@ -68,12 +92,22 @@ export const StormState = schema(
     calm: t.uint16().default(0),
     /** The calm that pushes it back, for the couriers on the island now. */
     target: t.uint16().default(0),
+    /** A great storm's stage, `wisps` or `eye`; '' for an ordinary storm or a clear sky. */
+    stage: t.string().default(''),
+    /** A great storm's stage mark: the calm at which the eye opens. 0 otherwise. */
+    mark: t.uint16().default(0),
     /** Whole seconds until it drifts away while `active`, else 0. */
     secondsLeft: t.uint16().default(0),
     /** How many couriers have popped a wisp of it. */
     helpers: t.uint8().default(0),
     /** By wisp id, so a pop removes one and a drift moves one. Only the couriers on the storm's island get them (`island-views.ts`). */
     wisps: t.map(StormWisp).view(),
+    /** The great storm's lit spots by id, in the eye stage; only the couriers on its island get them. */
+    spots: t.map(StormSpot).view(),
+    /** The great storm's shrines on other islands by island id, for couriers there; empty otherwise. */
+    beacons: t.map(StormBeacon).view(),
+    /** How many shrine beams have reached the great storm. */
+    beams: t.uint8().default(0),
   },
   'StormState',
 );

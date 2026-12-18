@@ -140,7 +140,7 @@ describe('story content files', () => {
     expect(choices.map((choice) => choicePicture(parsed.nodes, choice))).toEqual([CHOICE_PICTURES.takes, CHOICE_PICTURES.declines, null]);
     const own = parsed.nodes['more']!.choices![0]!;
     expect([choiceKind(parsed.nodes, own), choicePicture(parsed.nodes, own)]).toEqual(['declines', 'heart']);
-    expect(CHOICE_PICTURES).toEqual({ takes: 'check', declines: 'clock', fights: 'challenge' });
+    expect(CHOICE_PICTURES).toEqual({ takes: 'check', declines: 'clock', fights: 'challenge', calls: 'storm-cloud' });
     const fights = DialogueFile.parse({ npc: 'bavko', entries: [{ node: 'ask' }], nodes: { ask: { say, choices: [{ say, next: 'fight' }] }, fight: { say, fight: 'bavko', won: 'bye', lost: 'bye' }, bye: { say } } });
     expect(choicePicture(fights.nodes, fights.nodes['ask']!.choices![0]!)).toBe(CHOICE_PICTURES.fights);
     const looped = DialogueFile.parse({ npc: 'bavko', entries: [{ node: 'ask' }], nodes: { ask: { say, choices: [{ say, next: 'round' }] }, round: { say, next: 'round' } } });

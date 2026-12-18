@@ -38,8 +38,10 @@ import type { PlayerSettings } from './save.ts';
  * rule (`STORM_REACH`), and `storm.ended` and `storm.reward`.
  * 21: island views: each client gets only the couriers on its own island (its own always) and the
  * storm's wisps only while the storm is over its island, without even the empty map elsewhere.
+ * 22: the great storm: `kind`, `stage`, `mark`, `spots`, `beacons` and `beams` on `storm`,
+ * `kind` on `storm.ended` and `storm.reward`, and its rules (`GREAT_AFTER_MS`, the stages, the bell's answers).
  */
-export const PROTOCOL_VERSION = 21;
+export const PROTOCOL_VERSION = 22;
 
 /**
  * The client-server contract each protocol version stands for, as hashed by
@@ -62,6 +64,7 @@ export const PROTOCOL_CONTRACTS: Readonly<Record<number, string>> = {
   19: '0b6c8ec1806b83',
   20: '1124ba110a6869',
   21: '17d8a7e69287cb',
+  22: '1cb99310cd41bf',
 };
 
 export type WorldInfo = {

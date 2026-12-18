@@ -247,6 +247,18 @@
      "width": 0,
      "x": 600,
      "y": 232
+    },
+    {
+     "height": 0,
+     "id": 25,
+     "name": "great-storm-eye",
+     "point": true,
+     "rotation": 0,
+     "type": "",
+     "visible": true,
+     "width": 0,
+     "x": 312,
+     "y": 296
     }
    ],
    "opacity": 1,
@@ -492,7 +504,7 @@
   }
  ],
  "nextlayerid": 12,
- "nextobjectid": 25,
+ "nextobjectid": 26,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",

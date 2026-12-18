@@ -44,32 +44,32 @@
       "creatures": [
         {
           "species": "pinwhirl",
-          "minLevel": 4,
-          "maxLevel": 5,
+          "minLevel": 3,
+          "maxLevel": 4,
           "weight": 20
         },
         {
           "species": "boltkit",
-          "minLevel": 4,
-          "maxLevel": 6,
+          "minLevel": 3,
+          "maxLevel": 5,
           "weight": 10
         },
         {
           "species": "rimemoth",
-          "minLevel": 4,
-          "maxLevel": 6,
+          "minLevel": 3,
+          "maxLevel": 5,
           "weight": 25
         },
         {
           "species": "pourpoise",
-          "minLevel": 4,
-          "maxLevel": 6,
+          "minLevel": 3,
+          "maxLevel": 5,
           "weight": 35
         },
         {
           "species": "gustowl",
-          "minLevel": 5,
-          "maxLevel": 7,
+          "minLevel": 4,
+          "maxLevel": 6,
           "weight": 10
         }
       ]
@@ -81,32 +81,32 @@
       "creatures": [
         {
           "species": "pinwhirl",
-          "minLevel": 6,
-          "maxLevel": 8,
+          "minLevel": 4,
+          "maxLevel": 5,
           "weight": 30
         },
         {
           "species": "breezeray",
-          "minLevel": 6,
-          "maxLevel": 8,
+          "minLevel": 4,
+          "maxLevel": 5,
           "weight": 25
         },
         {
           "species": "gustowl",
-          "minLevel": 7,
-          "maxLevel": 9,
+          "minLevel": 4,
+          "maxLevel": 6,
           "weight": 15
         },
         {
           "species": "boltkit",
-          "minLevel": 6,
-          "maxLevel": 8,
+          "minLevel": 5,
+          "maxLevel": 7,
           "weight": 15
         },
         {
           "species": "rimemoth",
-          "minLevel": 7,
-          "maxLevel": 9,
+          "minLevel": 5,
+          "maxLevel": 7,
           "weight": 15
         }
       ]
@@ -118,32 +118,32 @@
       "creatures": [
         {
           "species": "puddlepip",
-          "minLevel": 8,
-          "maxLevel": 10,
+          "minLevel": 5,
+          "maxLevel": 7,
           "weight": 30
         },
         {
           "species": "drizzlesnail",
-          "minLevel": 8,
-          "maxLevel": 10,
+          "minLevel": 5,
+          "maxLevel": 7,
           "weight": 25
         },
         {
           "species": "pourpoise",
-          "minLevel": 9,
-          "maxLevel": 11,
+          "minLevel": 6,
+          "maxLevel": 8,
           "weight": 20
         },
         {
           "species": "bloomlet",
-          "minLevel": 8,
-          "maxLevel": 10,
+          "minLevel": 5,
+          "maxLevel": 7,
           "weight": 15
         },
         {
           "species": "rumblejelly",
-          "minLevel": 9,
-          "maxLevel": 11,
+          "minLevel": 6,
+          "maxLevel": 8,
           "weight": 10
         }
       ]
@@ -155,32 +155,32 @@
       "creatures": [
         {
           "species": "snowsnoot",
-          "minLevel": 10,
-          "maxLevel": 12,
+          "minLevel": 5,
+          "maxLevel": 6,
           "weight": 30
         },
         {
           "species": "rimemoth",
-          "minLevel": 10,
-          "maxLevel": 12,
+          "minLevel": 5,
+          "maxLevel": 6,
           "weight": 25
         },
         {
           "species": "glaciyak",
-          "minLevel": 11,
-          "maxLevel": 13,
+          "minLevel": 5,
+          "maxLevel": 6,
           "weight": 20
         },
         {
           "species": "gustowl",
-          "minLevel": 10,
-          "maxLevel": 12,
+          "minLevel": 7,
+          "maxLevel": 9,
           "weight": 15
         },
         {
           "species": "sparkhog",
-          "minLevel": 11,
-          "maxLevel": 13,
+          "minLevel": 7,
+          "maxLevel": 9,
           "weight": 10
         }
       ]
