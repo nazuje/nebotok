@@ -102,11 +102,19 @@ const cueCount = (node: { cue?: unknown; effects?: readonly Effect[] | undefined
   (node.cue === undefined ? 0 : 1) + (node.effects ?? []).filter((effect) => 'cue' in effect || 'offerStarter' in effect).length;
 
 /**
+ * Ringing the storm bell: going on from a node with `callStorm` asks the room for a great storm,
+ * and the talk goes on at the node for its answer (STORM_CALL_ANSWERS in great-storm.ts).
+ */
+export const CallStorm = z.strictObject({ started: NodeId, busy: NodeId, resting: NodeId });
+export type CallStorm = z.infer<typeof CallStorm>;
+
+/**
  * One line of a talk. After it the talk goes on to `next`, offers `choices`, or ends (neither).
  * `speaker` is an npc id or `narrator`; without it, the character whose file this is speaks.
  * A node with `fight` (a trainer id) has neither: going on from it ends the talk and starts a best
  * of 3 against that trainer, and the fight's end opens the talk again at `won`, or at `lost` after
- * a loss or a draw.
+ * a loss or a draw. A node with `callStorm` has neither too: going on from it rings the storm bell,
+ * and the room's answer leads on to `started`, `busy` or `resting`.
  */
 export const DialogueNode = z
   .strictObject({
@@ -120,11 +128,13 @@ export const DialogueNode = z
     fight: ContentId.optional(),
     won: NodeId.optional(),
     lost: NodeId.optional(),
+    callStorm: CallStorm.optional(),
   })
   .refine((node) => !(node.choices && node.next), 'a node has choices or next, not both')
   .refine((node) => cueCount(node) <= 1, 'a node plays at most one cue: its cue, one cue effect or offerStarter')
   .refine((node) => (node.fight === undefined) === (node.won === undefined && node.lost === undefined) && (node.won === undefined) === (node.lost === undefined), 'a node with "fight" has both "won" and "lost", and only such a node has them')
-  .refine((node) => node.fight === undefined || (node.choices === undefined && node.next === undefined), 'a node with "fight" goes on to its fight, so it has no choices or next');
+  .refine((node) => node.fight === undefined || (node.choices === undefined && node.next === undefined), 'a node with "fight" goes on to its fight, so it has no choices or next')
+  .refine((node) => node.callStorm === undefined || (node.choices === undefined && node.next === undefined && node.fight === undefined), 'a node with "callStorm" goes on to the bell\'s answer, so it has no choices, next or fight');
 export type DialogueNode = z.infer<typeof DialogueNode>;
 
 /**
@@ -134,21 +144,23 @@ export type DialogueNode = z.infer<typeof DialogueNode>;
 export const DialogueEntry = z.strictObject({ if: Conditions.optional(), node: NodeId, reminder: z.literal(true).optional() });
 export type DialogueEntry = z.infer<typeof DialogueEntry>;
 
-/** The node ids a node leads to, in order: `next`, its choices', then a fight's `won` and `lost`. */
+/** The node ids a node leads to, in order: `next`, its choices', a fight's `won` and `lost`, then the bell's `started`, `busy` and `resting`. */
 export function nodeTargets(node: DialogueNode): string[] {
   const fought = node.won === undefined || node.lost === undefined ? [] : [node.won, node.lost];
-  return [...(node.next === undefined ? [] : [node.next]), ...(node.choices ?? []).map((choice) => choice.next), ...fought];
+  const called = node.callStorm === undefined ? [] : [node.callStorm.started, node.callStorm.busy, node.callStorm.resting];
+  return [...(node.next === undefined ? [] : [node.next]), ...(node.choices ?? []).map((choice) => choice.next), ...fought, ...called];
 }
 
 /**
  * What a choice does, for players who cannot read its words: `takes` when the lines it leads to
  * (through `next`, up to the next choices) start a quest, `fights` when they start a trainer
- * fight, `declines` when they end the talk with nothing done. Null for any other choice.
+ * fight, `calls` when they ring the storm bell, `declines` when they end the talk with nothing
+ * done. Null for any other choice.
  */
-export type ChoiceKind = 'takes' | 'fights' | 'declines';
+export type ChoiceKind = 'takes' | 'fights' | 'calls' | 'declines';
 
 /** The picture a choice of each kind shows unless its own `picture` names another. */
-export const CHOICE_PICTURES: Readonly<Record<ChoiceKind, PictureId>> = { takes: 'check', fights: 'challenge', declines: 'clock' };
+export const CHOICE_PICTURES: Readonly<Record<ChoiceKind, PictureId>> = { takes: 'check', fights: 'challenge', calls: 'storm-cloud', declines: 'clock' };
 
 export function choiceKind(nodes: Readonly<Record<string, DialogueNode>>, choice: DialogueChoice): ChoiceKind | null {
   const seen = new Set<string>();
@@ -159,6 +171,7 @@ export function choiceKind(nodes: Readonly<Record<string, DialogueNode>>, choice
     seen.add(id);
     if ((node.effects ?? []).some((effect) => 'startQuest' in effect)) return 'takes';
     if (node.fight !== undefined) return 'fights';
+    if (node.callStorm !== undefined) return 'calls';
     didSomething ||= node.effects !== undefined || node.cue !== undefined;
     id = node.next;
   }
@@ -240,6 +253,9 @@ export const StepPicture = z.union([
 ]);
 export type StepPicture = z.infer<typeof StepPicture>;
 
+/** Which storms a `helpStorm` step counts: only great storms, or any storm. */
+export const HELP_STORMS = ['great', 'any'] as const;
+
 const stepBase = { id: ContentId, hint: LocalizedText, picture: StepPicture.optional(), effects: z.array(StepEffect).min(1).max(4).optional() };
 
 /**
@@ -247,7 +263,9 @@ const stepBase = { id: ContentId, hint: LocalizedText, picture: StepPicture.opti
  * character (`completeStep`); the others count events from the moment the step begins: battles
  * won (in `zone`, or anywhere), creatures befriended (of `species` or `type`, or any), a rest at
  * `shrine`, reaching the map mark `mark`, `item`s gathered (a perfect counts 2), `treat`s cooked,
- * jobs from the board finished, or a best of 3 won against `trainer`.
+ * jobs from the board finished, a best of 3 won against `trainer`, or storms helped to calm
+ * (`helpStorm`: a great storm, or `any` storm), which the courier calls by ringing the bell of
+ * `caller`, whose dialogue has a `callStorm` node.
  */
 export const QuestStep = z.discriminatedUnion('kind', [
   z.strictObject({ ...stepBase, kind: z.literal('talk'), npc: ContentId }),
@@ -260,6 +278,7 @@ export const QuestStep = z.discriminatedUnion('kind', [
   z.strictObject({ ...stepBase, kind: z.literal('cook'), treat: ContentId, count: Count }),
   z.strictObject({ ...stepBase, kind: z.literal('finishJobs'), count: Count }),
   z.strictObject({ ...stepBase, kind: z.literal('beatTrainer'), trainer: ContentId }),
+  z.strictObject({ ...stepBase, kind: z.literal('helpStorm'), storm: z.enum(HELP_STORMS), caller: ContentId, count: Count }),
 ]);
 export type QuestStep = z.infer<typeof QuestStep>;
 

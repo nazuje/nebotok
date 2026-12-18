@@ -86,6 +86,14 @@
     {
       "id": "island-letters-done",
       "about": "The player told Bavko about the cloud-eater. Closes the Letters to the Islands chapter."
+    },
+    {
+      "id": "oblakojed-seen",
+      "about": "Placeholder until the chapter 4 story: the player has seen Oblakojed's face, so a great storm shows its face and name (great-storm.json faceFlag)."
+    },
+    {
+      "id": "cloud-friends-done",
+      "about": "Placeholder until the chapter 4 story: the player made friends with Oblakojed. Hungry days may bring a great storm, and Vetrinka's bell can call one again (great-storm.json friendFlag)."
     }
   ]
 }

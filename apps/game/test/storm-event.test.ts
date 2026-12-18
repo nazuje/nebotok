@@ -98,7 +98,7 @@ describe('what a page shows of the storm', () => {
   });
 
   it('thanks a helper and lists what the storm gave and what did not fit', () => {
-    const reward = { island: 'ivje', items: [{ item: 'storm-treat', count: 2 }], extra: [{ item: 'cloudberry', count: 1 }], xp: 25, creatures: [] };
+    const reward = { kind: 'storm' as const, island: 'ivje', items: [{ item: 'storm-treat', count: 2 }], extra: [{ item: 'cloudberry', count: 1 }], xp: 25, creatures: [] };
     const lines = stormRewardLines(reward, 'en');
     expect(lines[0]).toBe('Thanks for helping with the storm!');
     expect(lines[1]).toContain('×2');

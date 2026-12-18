@@ -114,6 +114,26 @@ couriers (never falling; the last holds for more), and the `rewards` every helpe
 and `xp` for each team creature). `content:validate` checks the flag is declared in `story.json`
 and the items exist. Keep one courier's target near a minute of play: about one wisp every 5 to 6
 seconds.
+
+`great-storm.json` tunes the chapter 4 finale (`docs/design.md`, "The great storm"; schema: core
+`great-storm-content.ts`): the `island` it always comes to and the point `eyeMark` on that map's
+`marks` layer, the `ringRadius` of the lit spots' ring (at least 8 path tiles, checked), the story
+flags `faceFlag` (shows Oblakojed's face) and `friendFlag` (made friends: hungry days and the bell
+again), `lastsSeconds`, `emptySeconds` with nobody on its island before it drifts,
+`restMinutes` after a `calmed` or `drifted` end, `everyNthStorm` (hungry days, 0 for never), stage
+1's `wisps` as in `storms.json`, the `eye` (`spots` at most, `lookMs` between moves, `everyMs`
+between calm ticks), the `calm` a wisp, gust, held `spot`, `together` burst and shrine `beacon`
+give, `wispTargets` (the stage mark) and `eyeTargets` (the eye's calm on top), both by couriers,
+never falling and the same length, and the `rewards`. `content:validate` checks every link.
+
+A quest step `helpStorm` (`{ storm: "great" | "any", caller, count }`) counts storms helped to
+calm (`any` counts ordinary ones too); its goal is its `caller`, whose dialogue must have a storm
+bell: a node with `"callStorm": { "started", "busy", "resting" }` and no `next`, choices or
+`fight`. Ringing it asks the server for a great storm, and the talk goes on at the node for its
+answer. Only a `helpStorm` step's caller may have a bell, only a choice may lead to it, that choice
+needs a `picture` (the bell), and its `if` must check `{ "quest", "at" }` of such a step, or the
+`friendFlag` (`{ "flag", "set": true }`) for couriers who finished the chapter.
+
 ## Art
 
 `art/` holds every sprite as JSON, one character per pixel, and `art/png/` the real art that
@@ -175,6 +195,10 @@ item that is gone without a line here is dropped or replaced as a save loads (`s
   cooking, see below) and `material`.
 - `encounters.json`: encounter zones. Each has the chance per step in its tall grass, the
   battlefield weather (or null) and the creatures, with level ranges and weights.
+  `packages/core/test/property/story-pace.test.ts` plays the story with each starter and no extra
+  fights, and checks that the team arriving at each zone (at its `winBattles` step, or on its
+  island) wins at least 70% of its turn battles there with the strongest button. Run it after
+  changing levels, a zone, a quest's XP or a new island's grass.
 - `shrines.json`: the shrines maps may place, and `teamFainted`: whether waking heals the team
   and what share of each item is kept (100: nothing is lost).
 - `starters.json`: the three starters a new player chooses from (one per weather type), their
