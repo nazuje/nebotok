@@ -1,0 +1,73 @@
+{
+  "width": 16,
+  "height": 16,
+  "palette": {
+    "k": "#1b1b2f",
+    "w": "#ffffff",
+    "s": "#f4c7a1",
+    "c": "#ffe9b8",
+    "o": "#f2b45a",
+    "q": "#c97f2e",
+    "r": "#3e8f8a",
+    "z": "#2a5f5c",
+    "f": "#4a3426",
+    "y": "#ffd94a",
+    "Y": "#fff2a8"
+  },
+  "frames": {
+    "down": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "......kkkk......",
+      "....kkcccckk....",
+      "...kcwwcooook...",
+      "..kcwssssssoqk..",
+      "..kcoskssksoqk..",
+      "..kcorssssroqk..",
+      "..kcoossssooqkk.",
+      "...koqqqqqqqkkkk",
+      "....ksrrrrsk.kyk",
+      "...krrrrrrrzkkYk",
+      "....kffkkffk..k.",
+      ".....kk..kk....."
+    ],
+    "up": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "......kkkk......",
+      "....kkcccckk....",
+      "...kcwwcooook...",
+      "..kcwcooooooqk..",
+      "..kcooooooooqk..",
+      "..kcooooooooqk..",
+      "..kcoooooooqqkk.",
+      "...koqqqqqqqkkkk",
+      "....ksrrrrsk.kyk",
+      "...krrrrrrrzkkYk",
+      "....kffkkffk..k.",
+      ".....kk..kk....."
+    ],
+    "right": [
+      "................",
+      "................",
+      "................",
+      "................",
+      "......kkkk......",
+      "....kkcccckk....",
+      "...kcwwcooook...",
+      "..kcwcoossssqk..",
+      "..kcooosssksqk..",
+      "..kcooosssrsqk..",
+      "..kcoooossssqkk.",
+      "...koqqqqqqqkkkk",
+      "....krrrrsrk.kyk",
+      "...krrrrrrrzkkYk",
+      "....kkffffkk..k.",
+      "......kkkk......"
+    ]
+  }
+}

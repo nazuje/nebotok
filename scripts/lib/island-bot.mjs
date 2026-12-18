@@ -1,7 +1,8 @@
 // The islander of the bot run (scripts/bot-run.mjs). On an in-process server, a courier whose save
 // has the story flag of every island starts beside a glide spot of the start map and glides to
 // every other island in turn, as world.json lists them, then home. Each glide leaves from a glide
-// spot of the island it stands on that reaches the next one, walking beside it first. After each
+// spot of the island it stands on that reaches the next one, walking beside it first; where none
+// does, it glides home first. After each
 // landing it checks that the room state puts it on that island, at the landing of the glide spot
 // it left from, and that its save says the same.
 import { Client } from '@colyseus/sdk';
@@ -20,10 +21,19 @@ function besideOutOfGrass(map, point) {
   return tile;
 }
 
-/** The world's islands from the start map's round every other one and home again, each with the glide spot that flies there from the one before. */
+/**
+ * The world's islands from the start map's round every other one and home again, each with the glide
+ * spot that flies there from the one before, stopping at home between two islands no glide joins.
+ */
 function route(world) {
   const home = world.islands.find((island) => island.map === world.map.id);
-  const stops = [...world.islands.filter((island) => island !== home), home];
+  const joined = (from, to) => glidesTo(world.maps.get(from.map), to.id).length > 0;
+  const stops = [];
+  for (const island of [...world.islands.filter((each) => each !== home), home]) {
+    const last = stops.at(-1) ?? home;
+    if (last !== home && island !== home && !joined(last, island)) stops.push(home);
+    stops.push(island);
+  }
   return stops.map((island, index) => {
     const from = world.maps.get((stops[index - 1] ?? home).map);
     const [glide] = glidesTo(from, island.id);

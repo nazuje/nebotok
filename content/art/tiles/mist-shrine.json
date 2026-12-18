@@ -1,0 +1,12 @@
+{
+  "recolour": "tiles/shrine",
+  "palette": {
+    "g": "#9cb3a3",
+    "d": "#86a08f",
+    "l": "#b5c9bb",
+    "j": "#5f7a68",
+    "w": "#ffad33",
+    "v": "#ffd94a",
+    "W": "#fff2a8"
+  }
+}

@@ -16,6 +16,7 @@ import {
   type StormGround,
   type StormPop,
   type StormsFile,
+  type Wisp,
   type WorldMap,
 } from '@nebotok/core';
 import { StormWisp, type StormState } from './world-state.ts';
@@ -24,7 +25,8 @@ import { StormWisp, type StormState } from './world-state.ts';
  * Storm events (docs/design.md, "Storm events"; docs/protocol.md, "Storms"): when a storm comes,
  * which island it picks, and the storm itself, shown on the world state for everyone. The rules are
  * core's (storm-event.ts); the room hands this desk its couriers each tick, and gives the rewards
- * and sends the messages when a storm ends.
+ * and sends the messages when a storm ends. The great storm has its own desk (great-storms.ts) and
+ * shares the one storm slot through `sky`.
  */
 
 /** How often the room looks for a storm admin.ts asked for. */
@@ -54,6 +56,18 @@ export type StormDesk = {
   pop(seat: StormSeat, wisp: number, seats: readonly StormSeat[]): StormPop | RefusalReason;
   /** The storm under way, or null. */
   live(): StormEvent | null;
+  /** Whether a storm or its ending shows. */
+  showing(): boolean;
+};
+
+/**
+ * The other storm sharing the sky (the great storm's desk): while it shows, no storm comes or starts
+ * here and the time until the next one stands still. When the schedule brings a storm, `scheduled`
+ * may take it instead (a hungry day), given the candidate islands; true when it did.
+ */
+export type SharedSky = {
+  showing(): boolean;
+  scheduled(where: readonly string[], at: number, seats: readonly StormSeat[]): boolean;
 };
 
 export type StormDeskOptions = {
@@ -66,10 +80,11 @@ export type StormDeskOptions = {
   readonly shown: StormState;
   /** Told when a storm starts: its island, the couriers there and whether admin.ts asked for it. */
   readonly started: (storm: StormEvent, couriers: number, asked: boolean) => void;
+  readonly sky?: SharedSky;
 };
 
 /** The couriers who may pop wisps on `map`, in profile id order. */
-const couriersOn = (seats: readonly StormSeat[], map: string): StormCourier[] => seats.filter((seat) => seat.connected && seat.free && seat.map === map).map(({ id, x, y }) => ({ id, x, y }));
+export const couriersOn = (seats: readonly StormSeat[], map: string): StormCourier[] => seats.filter((seat) => seat.connected && seat.free && seat.map === map).map(({ id, x, y }) => ({ id, x, y }));
 
 /** The islands where a storm may come: some connected courier who heard Bavko's hint stands there. */
 function candidates(storms: StormsFile, islands: readonly Island[], seats: readonly StormSeat[]): string[] {
@@ -77,16 +92,8 @@ function candidates(storms: StormsFile, islands: readonly Island[], seats: reado
   return islands.filter((island) => maps.has(island.map)).map((island) => island.id);
 }
 
-/** Copies the storm onto the world state, changing only what moved. With no storm the sky is clear. */
-function show(shown: StormState, storm: StormEvent | null, phase: StormPhase, at: number) {
-  shown.island = storm?.island ?? '';
-  shown.map = storm?.map ?? '';
-  shown.phase = phase;
-  shown.calm = storm?.calm ?? 0;
-  shown.target = storm?.target ?? 0;
-  shown.helpers = Math.min(storm?.helpers.length ?? 0, 255);
-  shown.secondsLeft = storm && phase === 'active' ? Math.max(0, Math.ceil((storm.endsAt - at) / 1_000)) : 0;
-  const wisps = storm && phase === 'active' ? storm.wisps : [];
+/** Copies `wisps` onto the state's wisps, changing only what moved. */
+export function showWisps(shown: StormState, wisps: readonly Wisp[]) {
   const ids = new Set(wisps.map((wisp) => String(wisp.id)));
   for (const key of shown.wisps.keys()) if (!ids.has(key)) shown.wisps.delete(key);
   for (const wisp of wisps) {
@@ -101,7 +108,20 @@ function show(shown: StormState, storm: StormEvent | null, phase: StormPhase, at
   }
 }
 
-export function createStormDesk({ storms, islands, maps, rng, shown, started }: StormDeskOptions): StormDesk {
+/** Copies the storm onto the world state, changing only what moved. With no storm the sky is clear. */
+function show(shown: StormState, storm: StormEvent | null, phase: StormPhase, at: number) {
+  shown.kind = storm ? 'storm' : '';
+  shown.island = storm?.island ?? '';
+  shown.map = storm?.map ?? '';
+  shown.phase = phase;
+  shown.calm = storm?.calm ?? 0;
+  shown.target = storm?.target ?? 0;
+  shown.helpers = Math.min(storm?.helpers.length ?? 0, 255);
+  shown.secondsLeft = storm && phase === 'active' ? Math.max(0, Math.ceil((storm.endsAt - at) / 1_000)) : 0;
+  showWisps(shown, storm && phase === 'active' ? storm.wisps : []);
+}
+
+export function createStormDesk({ storms, islands, maps, rng, shown, started, sky }: StormDeskOptions): StormDesk {
   const grounds = new Map<string, StormGround>();
   let storm: StormEvent | null = null;
   /** The storm that ended and when its ending stops showing, or null. */
@@ -154,6 +174,10 @@ export function createStormDesk({ storms, islands, maps, rng, shown, started }: 
     if (where.length === 0) return;
     untilNext = (untilNext ?? stormDelayMs(storms, rng())) - elapsed;
     if (untilNext > 0) return;
+    if (sky?.scheduled(where, at, seats)) {
+      untilNext = null;
+      return;
+    }
     const id = pickStormIsland(where, rng());
     const island = islands.find((each) => each.id === id);
     if (island) begin(island, at, seats, false);
@@ -171,13 +195,14 @@ export function createStormDesk({ storms, islands, maps, rng, shown, started }: 
         }
         return null;
       }
+      if (sky?.showing()) return null;
       schedule(at, seats, elapsed);
       return null;
     },
     request(id, at, seats) {
       const island = islands.find((each) => each.id === id);
       if (!island) return 'invalid';
-      if (storm || after) return 'busy';
+      if (storm || after || sky?.showing()) return 'busy';
       return begin(island, at, seats, true) ? 'started' : 'invalid';
     },
     pop(seat, wisp, seats) {
@@ -190,5 +215,6 @@ export function createStormDesk({ storms, islands, maps, rng, shown, started }: 
       return popped.pop;
     },
     live: () => storm,
+    showing: () => storm !== null || after !== null,
   };
 }

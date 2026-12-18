@@ -60,7 +60,8 @@ const STEPS = [
   { level: 1, name: 'property-tests', run: vitest('core-property') },
   { level: 1, name: 'golden-replays', run: vitest('core-golden') },
   { level: 2, name: 'save-migrations', run: vitest('core-saves') },
-  { level: 3, name: 'server-tests', run: vitest('server') },
+  // The room tests run one file at a time against real servers, about 5 minutes in CI.
+  { level: 3, name: 'server-tests', run: vitest('server'), timeoutMs: 600_000 },
   { level: 3, name: 'bot-run', run: [process.execPath, ['scripts/bot-run.mjs', '--out', proof]], timeoutMs: 120_000 },
   { level: 4, name: 'build', run: ['npm', ['run', 'build']] },
   ...BROWSER_CHECK_PARTS.map((part) => ({ level: 4, name: `browser-check-${part.name}`, run: [process.execPath, ['scripts/browser-check.mjs', '--part', part.name, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),

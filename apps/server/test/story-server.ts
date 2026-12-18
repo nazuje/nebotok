@@ -12,6 +12,10 @@ const text = (en: string) => ({ en, sl: en });
 const say = (en: string) => ({ say: text(en) });
 const offer = (quest: string) => ({ if: [{ quest, is: 'available' }], node: 'offer' });
 const quest = (id: string, giver: string, steps: object[], rewards: object) => ({ id, chapter: 'test-chapter', giver, requires: [], name: text(id), summary: text(id), steps, rewards, effects: [] });
+/** The `helpStorm` step of the test story's storm quest, whose bell is Vetrinka's. */
+export const AT_BELL = { quest: 'test-storm', at: 'calm' } as const;
+/** content/great-storm.json's friendFlag, set after the chapter: such a courier may ring the bell again. */
+const FRIENDS = { flag: 'cloud-friends-done', set: true } as const;
 
 /** The one wild creature of every zone, and the treat it always takes. */
 export const WILD = { species: 'drizzlesnail', level: 3 } as const;
@@ -20,8 +24,9 @@ export const WILD = { species: 'drizzlesnail', level: 3 } as const;
  * A small frozen story for room tests, so editing content/ never moves them. It uses the four
  * characters the map places: Bavko offers the starter and a delivery to Tobolko, Mehurka a walk to
  * the lookout (and a node whose effect cannot happen once it is done), and Vetrinka a round of a
- * rest, a won battle and a befriending. With arena fights on, Mehurka is a trainer first: a quest
- * to beat her best of 3, and the best of 3 again after.
+ * rest, a won battle and a befriending, and a storm bell: a courier at the `helpStorm` step of
+ * `test-storm`, or with the great storm's friend flag, rings it. With arena fights on, Mehurka is a
+ * trainer first: a quest to beat her best of 3, and the best of 3 again after.
  */
 export function testStory(battle: BattleContent): StoryContent {
   const note: Item = { id: 'test-note', kind: 'quest', quest: 'test-delivery', name: text('Test note'), description: text('A note for tests.') };
@@ -75,8 +80,31 @@ export function testStory(battle: BattleContent): StoryContent {
       },
       vetrinka: {
         npc: 'vetrinka',
-        entries: [offer('test-rounds'), { node: 'idle' }],
-        nodes: { offer: { ...say('Rest, win and befriend.'), effects: [{ startQuest: 'test-rounds' }] }, idle: say('Hello.') },
+        entries: [
+          { if: [AT_BELL], node: 'bell-ask', reminder: true },
+          { if: [FRIENDS], node: 'bell-ask' },
+          offer('test-rounds'),
+          { if: [{ quest: 'test-storm', is: 'available' }, { flag: 'test-storm-wanted', set: true }], node: 'storm-offer' },
+          { node: 'idle' },
+        ],
+        nodes: {
+          offer: { ...say('Rest, win and befriend.'), effects: [{ startQuest: 'test-rounds' }] },
+          'storm-offer': { ...say('Ring my bell.'), effects: [{ startQuest: 'test-storm' }] },
+          'bell-ask': {
+            ...say('Shall we call it?'),
+            choices: [
+              { ...say('Ring the bell!'), if: [AT_BELL], picture: 'storm-cloud', next: 'bell' },
+              { ...say('Ring it again!'), if: [FRIENDS], picture: 'storm-cloud', next: 'bell' },
+              { ...say('Later.'), next: 'bell-later' },
+            ],
+          },
+          bell: { ...say('Ding!'), callStorm: { started: 'bell-started', busy: 'bell-busy', resting: 'bell-resting' } },
+          'bell-started': say('Here it comes.'),
+          'bell-busy': say('The sky is busy.'),
+          'bell-resting': say('It is resting.'),
+          'bell-later': say('Later, then.'),
+          idle: say('Hello.'),
+        },
       },
     },
     quests: {
@@ -94,11 +122,16 @@ export function testStory(battle: BattleContent): StoryContent {
           { items: [], xp: 0 },
         ),
         quest('test-trainer', 'mehurka', [{ id: 'beat', kind: 'beatTrainer', trainer: 'test-trainer', hint: text('Beat Mehurka.') }], { items: [], xp: 0 }),
+        quest('test-storm', 'vetrinka', [{ id: 'calm', kind: 'helpStorm', storm: 'great', caller: 'vetrinka', count: 1, hint: text('Calm the great storm.') }], { items: [], xp: 0 }),
       ],
     },
     story: {
-      chapters: [{ id: 'test-chapter', name: text('Tests'), quests: ['test-delivery', 'test-walk', 'test-rounds', 'test-trainer'] }],
-      flags: [{ id: 'test-trainer-won', about: 'The player beat Mehurka the first time.' }],
+      chapters: [{ id: 'test-chapter', name: text('Tests'), quests: ['test-delivery', 'test-walk', 'test-rounds', 'test-trainer', 'test-storm'] }],
+      flags: [
+        { id: 'test-trainer-won', about: 'The player beat Mehurka the first time.' },
+        { id: 'test-storm-wanted', about: 'Vetrinka offers the storm quest.' },
+        { id: FRIENDS.flag, about: 'The player made friends with the great storm.' },
+      ],
     },
     trainers: {
       trainers: [{ id: 'test-trainer', npc: 'mehurka', creatures: [trainee(1), trainee(2), trainee(3)], mind: 'WILD', reward: { xpPercent: 50, item: { item: 'plain-treat', count: 3 } }, flag: 'test-trainer-won', rematch: 'again' }],

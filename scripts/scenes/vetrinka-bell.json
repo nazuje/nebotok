@@ -1,0 +1,15 @@
+{
+  "name": "vetrinka-bell",
+  "about": "Two couriers at the bell step of Oblakojed Arrives, a phone in English and a tablet in Slovenian: each opens Vetrinka's talk and sees the bell and the clock, then waits with \"Not yet\". Nobody rings, so no great storm starts.",
+  "players": [
+    { "id": "lan", "name": "Scena Lan", "avatar": "green", "browser": "chromium", "device": "iphone-portrait", "language": "en", "prepared": { "quest": "oblakojed-arrives", "step": "calm-it", "at": { "x": 34, "y": 14 } } },
+    { "id": "zarja", "name": "Scena Zarja", "avatar": "purple", "browser": "webkit", "device": "ipad-landscape", "language": "sl", "prepared": { "quest": "oblakojed-arrives", "step": "calm-it", "at": { "x": 35, "y": 12 } } }
+  ],
+  "steps": [
+    { "do": "join", "player": "lan" },
+    { "do": "join", "player": "zarja" },
+    { "do": "talk", "player": "lan", "npc": "vetrinka", "open": true },
+    { "do": "talk", "player": "zarja", "npc": "vetrinka", "open": true },
+    { "do": "wait", "ms": 1500, "shot": "bell-choice" }
+  ]
+}

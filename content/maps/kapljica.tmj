@@ -326,12 +326,12 @@
    "columns": 4,
    "firstgid": 1,
    "image": "sky-tiles.png",
-   "imageheight": 112,
+   "imageheight": 128,
    "imagewidth": 64,
    "margin": 0,
    "name": "sky-tiles",
    "spacing": 0,
-   "tilecount": 27,
+   "tilecount": 32,
    "tileheight": 16,
    "tilewidth": 16,
    "tiles": [
@@ -477,6 +477,36 @@
     },
     {
      "id": 25,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 29,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 30,
+     "properties": [
+      {
+       "name": "collides",
+       "type": "bool",
+       "value": true
+      }
+     ]
+    },
+    {
+     "id": 31,
      "properties": [
       {
        "name": "collides",
