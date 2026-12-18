@@ -17,9 +17,9 @@ import {
   type TalkNode,
 } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { mayRingBell } from '../src/great-storms.ts';
+import { mayRingBell, type GreatStormDesk } from '../src/great-storms.ts';
 import { MAX_OWED_REWARDS, createOwedRewards, type OwedRewards } from '../src/storm-rewards.ts';
-import { STORM_AFTER_MS } from '../src/storms.ts';
+import { STORM_AFTER_MS, type StormSeat } from '../src/storms.ts';
 import type { WorldRoom } from '../src/world-room.ts';
 import { until } from './helpers.ts';
 import { AT_BELL, send, sleep, storyServer, testStory, type Player } from './story-server.ts';
@@ -127,6 +127,20 @@ function onVetrnicaShrine(): Point & { readonly map: string } {
   if (!shrine) throw new Error('Vetrnica has no shrine');
   const tile = [shrine, ...DIRECTIONS.map((direction) => stepFrom(shrine, direction))].find((each) => isWalkable(map, each));
   if (!tile) throw new Error('nothing walkable at Vetrnica\'s shrine');
+  return { map: VETRNICA, ...tile };
+}
+
+/** A walkable tile on Vetrnica a few steps from its shrine and out of its reach, nearest first. */
+function nearVetrnicaShrine(): Point & { readonly map: string } {
+  const map = mapOf(VETRNICA);
+  const shrine = Object.values(map.shrines)[0];
+  if (!shrine) throw new Error('Vetrnica has no shrine');
+  const offsets = [-3, -2, -1, 0, 1, 2, 3];
+  const around = offsets.flatMap((dy) => offsets.map((dx) => ({ x: shrine.x + dx, y: shrine.y + dy })));
+  const tile = around
+    .filter((each) => isWalkable(map, each) && shrineAt(map, each) === null)
+    .toSorted((a, b) => Math.abs(a.x - shrine.x) + Math.abs(a.y - shrine.y) - (Math.abs(b.x - shrine.x) + Math.abs(b.y - shrine.y)))[0];
+  if (!tile) throw new Error('nowhere to wait near Vetrnica\'s shrine');
   return { map: VETRNICA, ...tile };
 }
 
@@ -257,13 +271,14 @@ describe('the great storm', () => {
     await askGreat(watcher);
   });
 
-  it('lets one courier calm both stages, with Vetrnica\'s shrine lit once a stage, and rewards both with the step', async () => {
+  it('lets one courier calm both stages, with Vetrnica\'s shrine lit once a stage by stepping onto it, and rewards both with the step', async () => {
     const solo = await server.player('Test Solo', spawn(), flagged());
-    const lighter = await server.player('Test Lighter', onVetrnicaShrine(), flagged('vetrnica-open'));
+    const lighter = await server.player('Test Lighter', nearVetrnicaShrine(), flagged('vetrnica-open'));
     const frost = await server.player('Test Frost', { map: 'ivje', ...(mapOf('ivje').spawns['player'] ?? { x: 0, y: 0 }) }, flagged('ivje-open'));
     atBellStep(solo);
     await askGreat(solo);
-    // Standing on the shrine already counts: its beam brings 1 calm of the 2 the eye needs.
+    // Walking onto the shrine lights it: its beam brings 1 calm of the 2 the eye needs.
+    await walkTo(lighter, onVetrnicaShrine());
     await until(() => storm(solo).beams === 1, 'the first beam');
     expect(storm(solo).calm).toBe(1);
     expect(beacons(lighter)).toEqual([{ island: VETRNICA, lit: true }]);
@@ -272,7 +287,10 @@ describe('the great storm', () => {
     expect(wisps(lighter)).toEqual([]);
 
     await popToEye(solo);
-    await until(() => storm(solo).stage === 'eye' && storm(solo).beams === 2, 'the eye, and the shrine lit again');
+    await until(() => storm(solo).stage === 'eye', 'the eye');
+    await walkTo(lighter, nearVetrnicaShrine());
+    await walkTo(lighter, onVetrnicaShrine());
+    await until(() => storm(solo).beams === 2, 'the shrine lit again in the eye');
     expect(logged('great storm stage')).toEqual([expect.objectContaining({ stage: 'eye', couriers: 1 })]);
     expect(spots(solo)).toHaveLength(1);
     expect(spots(lighter)).toEqual([]);
@@ -298,6 +316,54 @@ describe('the great storm', () => {
     expect(frost.box.has('storm.reward')).toBe(false);
     server.clock.offset += GREAT_AFTER_MS;
     await until(() => storm(solo).phase === '' && storm(lighter).beacons?.size === 0, 'a clear sky');
+  });
+
+  it('lights no shrine for a courier already by it as the storm starts or the eye opens, until they step away and back', async () => {
+    const solo = await server.player('Test Solo', spawn(), flagged());
+    const parked = await server.player('Test Parked', onVetrnicaShrine(), flagged('vetrnica-open'));
+    await askGreat(solo);
+    await sleep(500);
+    expect({ beams: storm(solo).beams, calm: storm(solo).calm }).toEqual({ beams: 0, calm: 0 });
+    expect(beacons(parked)).toEqual([{ island: VETRNICA, lit: false }]);
+    await walkTo(parked, nearVetrnicaShrine());
+    await sleep(300);
+    expect(storm(solo).beams).toBe(0);
+    await walkTo(parked, onVetrnicaShrine());
+    await until(() => storm(solo).beams === 1 && beacons(parked)[0]?.lit === true, 'the beam after stepping back');
+
+    // Still by the shrine as the eye opens: no beam until another step away and back.
+    await popToEye(solo);
+    await until(() => storm(solo).stage === 'eye' && beacons(parked)[0]?.lit === false, 'the eye, with the shrine dark again');
+    await sleep(500);
+    expect(storm(solo).beams).toBe(1);
+    await walkTo(parked, nearVetrnicaShrine());
+    await walkTo(parked, onVetrnicaShrine());
+    await until(() => storm(solo).beams === 2, 'the beam in the eye after stepping back');
+    expect(logged('beacon lit').map((line) => [line['stage'], line['playerId']])).toEqual([
+      ['wisps', parked.id],
+      ['eye', parked.id],
+    ]);
+  }, LONG_MS);
+
+  it('gives a courier on another island the beacon of a great storm that starts as the last one clears', async () => {
+    tune({ restMinutes: { calmed: 0, drifted: 0 } });
+    const there = await server.player('Test There', nearVetrnicaShrine(), flagged('vetrnica-open'));
+    await askGreat(there);
+    await until(() => beacons(there).length === 1, 'the first storm\'s beacon');
+    server.clock.offset += server.world.greatStorm.lastsSeconds * 1_000;
+    await until(() => storm(there).phase === 'drifted', 'the drift');
+
+    // Cleared and started again between two of the room's ticks: the same island, and as many beacons.
+    const room = roomOf(there) as unknown as { greatDesk: GreatStormDesk; stormSeats(): StormSeat[] };
+    server.clock.offset += GREAT_AFTER_MS;
+    expect(room.greatDesk.tick(now(), room.stormSeats())).toBeNull();
+    expect(room.greatDesk.request(POST, now(), room.stormSeats())).toBe('started');
+    await until(() => storm(there).phase === 'active' && storm(there).beams === 0, 'the second storm');
+    // The page reads the second storm's own beacon, so it sees the shrine light.
+    await walkTo(there, onVetrnicaShrine());
+    await until(() => storm(there).beams === 1, 'the beam');
+    await until(() => beacons(there)[0]?.lit === true, 'the second storm\'s beacon lit', Date.now() + 3_000);
+    expect(beacons(there)).toEqual([{ island: VETRNICA, lit: true }]);
   });
 
   it('needs two couriers beside a gust, and gives the burst when every lit spot is held as they move', async () => {
