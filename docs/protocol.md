@@ -635,7 +635,7 @@ there.
 
 | Type | Payload | When | Effect |
 | --- | --- | --- | --- |
-| `talk.start` | `{ npc }` | Standing next to the character (core `npcInReach`: on a tile beside theirs, not diagonally), not in a battle, not talking, no `move.offer` waiting | Opens the talk at the first entry of `dialogue/<npc>.json` whose `if` holds (core `openConversation`), does that node's effects, sets `talking` and sends `talk.node` |
+| `talk.start` | `{ npc }` | Standing next to the character (core `npcInReach`: on a tile beside theirs, not diagonally), not in a battle, not talking (a `move.offer` waiting does not stop it) | Opens the talk at the first entry of `dialogue/<npc>.json` whose `if` holds (core `openConversation`), does that node's effects, sets `talking` and sends `talk.node` |
 | `talk.next` | `{ conversation, choice }`: `choice` 0 to 2, or null | Talking, `conversation` the id of the current talk | With a number, picks that choice, which must be one of `talk.node`'s `choices`; with null, goes on to the node's `next`, or ends the talk when the node has neither `next` nor a choice to show (core `advanceConversation`). At a node with a trainer's `fight`, null ends the talk and starts the fight (below) |
 | `talk.end` | `{ conversation }` | Talking | Ends the talk at once. Nothing is undone: effects happen on entering a node |
 | `starter.choose` | `{ species }` | See "The starter" below | As in protocol 5 |
@@ -644,7 +644,9 @@ A talk request that matches its schema but is not allowed now is answered with `
 `tooFar` (not next to that character, or the character is on another map), `notTalking`
 (`talk.next` or `talk.end` with no talk open), `invalid` (an unknown character, another talk's
 `conversation`, a choice the node does not show, or null where the player must choose), and
-`inBattle` or `notNow` (a battle or a move offer is in the way, or already talking).
+`inBattle` or `notNow` (a battle is in the way, or already talking). A waiting `move.offer` never
+holds up a talk: it stays waiting, still skipped 2 minutes after it was sent, and the client asks it
+once the talk closes.
 
 ### Server to client
 
@@ -664,8 +666,8 @@ counted across the room, so an answer to an old talk never matches a new one.
 After each step that changes them the server sends, in this order: `quest.changed` for each quest
 that changed, then `progress` (items and experience), then `story`, and then the `talk.node` the
 step leads to, if any. A `quest.changed` with experience brings the same learning of moves as after
-a battle: a move offered on a level up comes as `move.offer` just before that `progress`, and
-`talk.start` is refused with `notNow` until it is answered.
+a battle: a move offered on a level up comes as `move.offer` just before that `progress`, and the
+talk goes on while it waits.
 
 ### A trainer's fight
 
@@ -676,13 +678,14 @@ with `arena.join` as for any fight; the player picks three in the arena room. A 
 reached only through a `{ "canFight": trainerId }` check, which fails while the player has no
 creature that can fight, after the first win of a trainer whose `rematch` is `once`, and always
 while `ARENA_BATTLES` is off, since the server then loads the story without its trainers. Should the
-fight still not start (the trainer's character asked after a team fainted, say), the talk ends.
+fight still not start (the trainer's character asked after a team fainted, or a `move.offer` is
+waiting), the talk ends; the offer stays.
 
 When the fight is settled the server sends `arena.result` (with the trainer's experience share in
 `rewards`, half of it after a loss or a draw), then the fight's quest events as for any fight, then the trainer's: a win counts for
 `beatTrainer` steps and, the first time, gives the trainer's item and sets their flag (core
 `endTrainerFight`), with any `quest.changed`, `progress` and `story`. Then, for a player still in
-the world with no `move.offer` waiting, the talk opens again at the fight node's `won` node (a
+the world, the talk opens again at the fight node's `won` node (a
 loss or draw: `lost`) with a new `conversation`, `talking` and `talk.node`. The client keeps that
 `talk.node` until the fight's result is put away, then shows it.
 

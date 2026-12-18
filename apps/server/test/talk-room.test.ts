@@ -17,7 +17,7 @@ import {
 } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { TALK_IDLE_MS } from '../src/talk.ts';
-import type { WorldRoom } from '../src/world-room.ts';
+import { OFFER_IDLE_MS, type WorldRoom } from '../src/world-room.ts';
 import type { WorldState } from '../src/world-state.ts';
 import { repeat, until } from './helpers.ts';
 import { WILD, beside, inbox, send, sleep, storyServer, type Player } from './story-server.ts';
@@ -213,6 +213,35 @@ describe('a delivery', () => {
   });
 });
 
+describe('a talk while a move offer waits', () => {
+  it('keeps the offer timed from when it was sent, so talking never puts off its skip', async () => {
+    const level = 14;
+    const full = ['sun-ray', 'storm-tap', 'sun-call', 'heat-shimmer'];
+    const learner = { ...newCreature('glowbun', level, server.world.battle), xp: xpToNextLevel(level) - 1, moves: full };
+    const who = await server.player('Chatting Learner', besideNpc('mehurka'), { team: [learner] });
+    const offer = await talk(who, 'mehurka');
+    await send(who, 'talk.end', { conversation: offer.conversation });
+    await who.box.take<TalkEnded>('talk.ended');
+    who.room.send('walk.to', beside(map(), map().marks['lookout']!));
+    const move = await who.box.take<MoveOffer>('move.offer');
+
+    await walkTo(who, besideNpc('bavko'));
+    server.clock.offset += OFFER_IDLE_MS - 10_000;
+    const node = await talk(who, 'bavko');
+    // Still talking, with a fresh request, when the offer's two minutes are up: the offer goes, the talk stays.
+    server.clock.offset += 10_000;
+    roomOf(who).checkBattles();
+    await until(() => server.logged.lines.some((line) => line.msg === 'move offer settled'), 'the offer to be skipped');
+    expect(server.logged.lines.filter((line) => line.msg === 'move offer settled')).toEqual([expect.objectContaining({ offer: move.offer, how: 'timedOut' })]);
+    expect(who.box.has('talk.ended')).toBe(false);
+    await send(who, 'move.choose', { offer: move.offer, forget: 0 });
+    expect(await who.box.take<Refused>('refused')).toEqual({ request: 'move.choose', reason: 'notNow' });
+    await send(who, 'talk.next', { conversation: node.conversation, choice: 1 });
+    expect((await who.box.take<TalkNode>('talk.node')).node).toBe('later');
+    expect(server.stored(who.id)?.team[0]?.moves).toEqual(full);
+  });
+});
+
 describe('a talk and the connection', () => {
   it('ends a talk left without a request for two minutes', async () => {
     const who = await server.player('Sleepy Talker', besideNpc('bavko'), { team: [strong()] });
@@ -304,11 +333,18 @@ describe('quests finished by events', () => {
     expect(move).toMatchObject({ index: 0, move: 'sun-wallop', moves: full });
     expect((await who.box.take<ProgressMessage>('progress')).team[0]).toMatchObject({ level: level + 1, moves: full });
 
+    // The waiting offer does not hold up a talk, and is still there to answer, once, after it.
     await walkTo(who, besideNpc('mehurka'));
-    await send(who, 'talk.start', { npc: 'mehurka' });
-    expect(await who.box.take<Refused>('refused')).toEqual({ request: 'talk.start', reason: 'notNow' });
+    const meanwhile = await talk(who, 'mehurka');
+    expect(meanwhile.node).toBe('done');
+    await send(who, 'talk.end', { conversation: meanwhile.conversation });
+    await who.box.take<TalkEnded>('talk.ended');
+    expect(who.box.has('refused')).toBe(false);
     await send(who, 'move.choose', { offer: move.offer, forget: 0 });
     expect((await who.box.take<ProgressMessage>('progress')).team[0]?.moves[0]).toBe('sun-wallop');
+    await send(who, 'move.choose', { offer: move.offer, forget: 1 });
+    expect(await who.box.take<Refused>('refused')).toEqual({ request: 'move.choose', reason: 'notNow' });
+    expect(server.logged.lines.filter((line) => line.msg === 'move offer settled')).toEqual([expect.objectContaining({ offer: move.offer, how: 'learned' })]);
 
     // A node whose effect cannot happen is a content bug: refused, the talk ends, and it is logged.
     const done = await talk(who, 'mehurka');
