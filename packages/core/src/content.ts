@@ -362,6 +362,22 @@ export const REQUIRED_STRING_IDS = [
   'stormEvent.calmed',
   'stormEvent.drifted',
   'stormEvent.thanks',
+  'greatStorm.arrive.swirl',
+  'greatStorm.arrive.face',
+  'greatStorm.arrive.friend',
+  'greatStorm.eye',
+  'greatStorm.together',
+  'greatStorm.meter',
+  'greatStorm.beams',
+  'greatStorm.elsewhere',
+  'greatStorm.far',
+  'greatStorm.shrine',
+  'greatStorm.walkShrine',
+  'greatStorm.lightSent',
+  'greatStorm.calmed.swirl',
+  'greatStorm.calmed.face',
+  'greatStorm.drifted',
+  'greatStorm.thanks',
 ] as const;
 export type StringId = (typeof REQUIRED_STRING_IDS)[number];
 

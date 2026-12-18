@@ -61,7 +61,7 @@ const ACTION_OFFSET = { x: 12, y: -6 } as const;
 const HEAD_MARK_BOB_MS = 600;
 /**
  * The storm band: once a player has seen the storm, a dim bank of cloud hangs along the top of their
- * screen, with a puffy lower edge and a haze fading below it. Drawn once per screen size; the puffs
+ * screen (light and fluffy once they are Oblakojed's friend), with a puffy lower edge and a haze fading below it. Drawn once per screen size; the puffs
  * are half discs side by side, so no two shapes overlap and darken each other.
  */
 const STORM_BAND_COLOUR = 0x2a2c45;
@@ -73,6 +73,10 @@ const STORM_BAND_PUFF_SHARE = 0.4;
 const STORM_BAND_ROW_PX = 2;
 /** Over every courier and head mark, under a story cue. */
 const STORM_BAND_DEPTH = 9_000;
+/** Once a courier has made friends with Oblakojed, the band is light and fluffy instead. */
+const FRIENDLY_BAND_COLOUR = 0xf4f8ff;
+const FRIENDLY_BAND_ALPHA = 0.62;
+const FRIENDLY_BAND_HAZE_ALPHA = 0.3;
 
 /**
  * What to show above a courier, at a spot on the page in CSS pixels: the name of another player,
@@ -177,6 +181,8 @@ export class WorldScene extends Scene {
   cameraHeld = false;
   /** Whether the storm band is on this player's horizon. */
   stormBandShown = false;
+  /** Whether the storm band is the light, fluffy one of a friend of Oblakojed. */
+  stormBandFriendly = false;
   private stormBand: GameObjects.Graphics | null = null;
   private created = false;
   /** How far down the page the top bar reaches, in CSS pixels. */
@@ -643,21 +649,30 @@ export class WorldScene extends Scene {
     this.drawStormBand();
   }
 
+  /** Makes the storm band the light, fluffy one of a friend of Oblakojed, or the dim one again. */
+  friendlyStormBand(friendly: boolean): void {
+    if (friendly === this.stormBandFriendly) return;
+    this.stormBandFriendly = friendly;
+    this.drawStormBand();
+  }
+
   private drawStormBand(): void {
     if (!this.created) return;
     const band = (this.stormBand ??= this.add.graphics().setScrollFactor(0).setDepth(STORM_BAND_DEPTH));
     band.clear().setVisible(this.stormBandShown);
     if (!this.stormBandShown) return;
+    const friendly = this.stormBandFriendly;
+    const colour = friendly ? FRIENDLY_BAND_COLOUR : STORM_BAND_COLOUR;
     const { width, height } = this.cameras.main;
     const bank = Math.round(Math.min(STORM_BAND_PX.max, Math.max(STORM_BAND_PX.min, height * STORM_BAND_SHARE)));
     const puff = Math.round(bank * STORM_BAND_PUFF_SHARE);
-    band.fillStyle(STORM_BAND_COLOUR, STORM_BAND_ALPHA).fillRect(0, 0, width, bank);
+    band.fillStyle(colour, friendly ? FRIENDLY_BAND_ALPHA : STORM_BAND_ALPHA).fillRect(0, 0, width, bank);
     for (let x = puff; x - puff < width; x += puff * 2) {
       band.beginPath().arc(x, bank, puff, 0, Math.PI).closePath().fillPath();
     }
     const haze = bank + puff;
     for (let y = 0; y < bank; y += STORM_BAND_ROW_PX) {
-      band.fillStyle(STORM_BAND_COLOUR, STORM_BAND_HAZE_ALPHA * (1 - y / bank)).fillRect(0, haze + y, width, STORM_BAND_ROW_PX);
+      band.fillStyle(colour, (friendly ? FRIENDLY_BAND_HAZE_ALPHA : STORM_BAND_HAZE_ALPHA) * (1 - y / bank)).fillRect(0, haze + y, width, STORM_BAND_ROW_PX);
     }
   }
 

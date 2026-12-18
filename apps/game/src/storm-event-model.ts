@@ -7,6 +7,8 @@ export type ShownWisp = { readonly id: number; readonly x: number; readonly y: n
 
 /** The room's `storm`, copied out of its state. */
 export type StormFacts = {
+  /** 'storm' or 'great' (`StormKind`); storm-event.ts shows only an ordinary one, great-storm.ts the great one. */
+  readonly kind: string;
   readonly island: string;
   readonly map: string;
   readonly phase: string;
@@ -106,9 +108,12 @@ export function stormWay(here: WorldMap, island: string, from: Point | null): Po
 
 const itemList = (items: readonly ItemCount[], language: Language) => items.map(({ item, count }) => format('quest.rewardItem', language, { item: itemName(item, language), count })).join(', ');
 
+/** The thanks a storm's reward card says first and reads aloud: the great storm's own, or an ordinary storm's. */
+export const stormThanks = (kind: StormRewardMessage['kind']): StringId => (kind === 'great' ? 'greatStorm.thanks' : 'stormEvent.thanks');
+
 /** What the reward card says: thanks, what it gave, and what did not fit in the bag. */
 export function stormRewardLines(reward: StormRewardMessage, language: Language): string[] {
-  const lines = [text('stormEvent.thanks', language)];
+  const lines = [text(stormThanks(reward.kind), language)];
   const given = reward.items.length > 0 ? [itemList(reward.items, language)] : [];
   if (reward.xp > 0) given.push(format('quest.rewardXp', language, { xp: reward.xp }));
   if (given.length > 0) lines.push(given.join(', '));

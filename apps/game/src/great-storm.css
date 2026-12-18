@@ -1,0 +1,64 @@
+/*
+ * The great storm's card reuses the storm event's (storm-event.css). Its meter is one bar in two
+ * parts, the wisps up to the notch and the eye after it, with the eye's picture on the notch.
+ */
+.great-meter-bar {
+  position: relative;
+  display: flex;
+  flex: 1;
+  height: 16px;
+  border: 2px solid #4c4f7a;
+  border-radius: 999px;
+  background: #e3e7f1;
+}
+
+.great-meter-part {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+}
+
+.great-meter-wisps {
+  border-radius: 999px 0 0 999px;
+}
+
+.great-meter-eye {
+  border-left: 2px solid #4c4f7a;
+  border-radius: 0 999px 999px 0;
+}
+
+.great-meter-fill {
+  display: block;
+  height: 100%;
+  transition: width 250ms ease-out;
+}
+
+.great-meter-wisps .great-meter-fill {
+  background: linear-gradient(90deg, #8a87b8, #7fb6ff);
+}
+
+.great-meter-eye .great-meter-fill {
+  background: linear-gradient(90deg, #ffd94a, var(--ok));
+}
+
+.great-meter-notch {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  transform: translate(-50%, -50%);
+}
+
+.great-storm[data-shown='calmed'] .storm-event-card {
+  border-color: var(--ok);
+}
+
+.great-storm-calm {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .great-meter-fill {
+    transition: none;
+  }
+}

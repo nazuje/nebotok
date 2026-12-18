@@ -69,6 +69,7 @@ const STEPS = [
   ...['chromium', 'webkit'].map((browser) => ({ level: 4, name: `trade-check-${browser}`, run: [process.execPath, ['scripts/trade-check.mjs', '--browser', browser, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),
   ...['chromium', 'webkit'].map((browser) => ({ level: 4, name: `glide-check-${browser}`, run: [process.execPath, ['scripts/glide-check.mjs', '--browser', browser, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),
   ...['chromium', 'webkit'].map((browser) => ({ level: 4, name: `storm-check-${browser}`, run: [process.execPath, ['scripts/storm-check.mjs', '--browser', browser, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),
+  ...['chromium', 'webkit'].map((browser) => ({ level: 4, name: `great-storm-check-${browser}`, run: [process.execPath, ['scripts/great-storm-check.mjs', '--browser', browser, '--out', proof]], needs: 'build', timeoutMs: 300_000 })),
   { level: 4, name: 'restart-check', run: [process.execPath, ['scripts/restart-check.mjs', '--out', proof]], needs: 'build', timeoutMs: 180_000 },
   { level: 4, name: 'update-check', run: [process.execPath, ['scripts/update-check.mjs', '--out', proof]], needs: 'build', timeoutMs: 300_000 },
   { level: 4, container: true, name: 'container-check', run: [process.execPath, ['scripts/container-check.mjs', '--out', proof]], timeoutMs: 1_500_000 },

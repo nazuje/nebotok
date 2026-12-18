@@ -6,7 +6,7 @@ import { text } from '../src/strings.ts';
 import { voiceClip } from '../src/voice-clips.ts';
 import { LANGUAGES, type WorldMap } from '@nebotok/core';
 
-const storm = (over: Partial<StormFacts> = {}): StormFacts => ({ island: 'ivje', map: 'ivje', phase: 'active', calm: 2, target: 10, secondsLeft: 90, helpers: 1, wisps: [], ...over });
+const storm = (over: Partial<StormFacts> = {}): StormFacts => ({ kind: 'storm', island: 'ivje', map: 'ivje', phase: 'active', calm: 2, target: 10, secondsLeft: 90, helpers: 1, wisps: [], ...over });
 const wisp = (id: number, x: number, y: number, gust = false) => ({ id, x, y, gust });
 
 describe('what a page shows of the storm', () => {

@@ -70,13 +70,13 @@ export type StormEvents = {
   snapshot(): { stormEvent: TestStormEvent };
 };
 
-/** The room's storm, copied out of its state; null before the state has one. */
+/** The room's ordinary storm, copied out of its state; null before the state has one, and for a great storm, which great-storm.ts shows. */
 function factsOf(room: WorldRoom | null): StormFacts | null {
   const storm = room?.state?.storm;
-  if (!storm) return null;
+  if (!storm || storm.kind === 'great') return null;
   const sent: StormState['wisps'] | undefined = storm.wisps;
-  const { island, map, phase, calm, target, secondsLeft, helpers } = storm;
-  return { island, map, phase, calm, target, secondsLeft, helpers, wisps: shownWisps(sent) };
+  const { kind, island, map, phase, calm, target, secondsLeft, helpers } = storm;
+  return { kind, island, map, phase, calm, target, secondsLeft, helpers, wisps: shownWisps(sent) };
 }
 
 /** The calm meter on the storm's island: how far the shared calm has come, and a word on gusts while one is there. */
@@ -140,6 +140,7 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
   }
 
   function reward(message: StormRewardMessage) {
+    if (message.kind === 'great') return;
     rewards += 1;
     options.news(
       (language) => stormRewardLines(message, language),
@@ -210,6 +211,7 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
       room = joined;
       const stops = [
         joined.onMessage(SERVER_MESSAGES.stormEnded, (message: StormEndedMessage) => {
+          if (message.kind === 'great') return;
           ended = message;
           helped = message.end === 'calmed' && message.helped;
         }),

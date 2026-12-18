@@ -34,6 +34,7 @@ import { createSpeech } from './speech.ts';
 import { createSkills } from './skills-link.ts';
 import { createStoryCues } from './storm-cue.ts';
 import { createStormEvents } from './storm-event.ts';
+import { createGreatStorm } from './great-storm.ts';
 import { STORY } from './story-content.ts';
 import { createStory } from './story-link.ts';
 import { createTalkHint } from './talk-hint.ts';
@@ -75,6 +76,7 @@ let stopPlayerSettings: () => void = () => {};
 let stopBubbles: () => void = () => {};
 let stopGlides: () => void = () => {};
 let stopStormEvents: () => void = () => {};
+let stopGreatStorm: () => void = () => {};
 /** Every island's map once loaded, so the compass can point the way to a goal on another island. */
 let islandMaps: readonly WorldMap[] = [];
 
@@ -241,6 +243,7 @@ const story = createStory({
   },
   speech,
   sound,
+  compassOverride: () => greatStorm.compass(),
 });
 const skills = createSkills({
   language: () => language,
@@ -310,6 +313,23 @@ const stormEvents = createStormEvents(element<HTMLElement>('#storm-event'), {
   toast: (id) => hud.toast(id),
   news: (lines, picture, soundId, said) => story.news(lines, 'good', picture, soundId, said),
   lookAt: (tile) => scene.lookAt(tile),
+});
+const greatStorm = createGreatStorm(element<HTMLElement>('#great-storm'), {
+  scene,
+  language: () => language,
+  standing: () => view.standing(),
+  tile: () => view.predicted()?.tile ?? null,
+  flags: () => story.flags(),
+  requests,
+  sound,
+  speech,
+  toast: (id) => hud.toast(id),
+  news: (lines, picture, soundId, said) => story.news(lines, 'good', picture, soundId, said),
+  lookAt: (tile) => scene.lookAt(tile),
+  walkTo: (tile) => {
+    scene.setMarker(tile);
+    outbox.send({ kind: 'to', target: tile });
+  },
 });
 /** How long a spot rests after a success, in ms: its skill's `restSeconds`. */
 const restMs = (spot: string): number => {
@@ -388,7 +408,7 @@ const input = createInput({
   canReach: (tile) => view.canReach(tile),
   marker: (tile, refused) => scene.setMarker(tile, refused),
   ...useControls(view, talks, skills, glides),
-  tapped: (tile) => duels.tapped(tile) || stormEvents.tapped(tile),
+  tapped: (tile) => duels.tapped(tile) || stormEvents.tapped(tile) || greatStorm.tapped(tile),
 });
 
 /** Where the new player's hint points: at the character who gives the first creature, while nothing else is up. */
@@ -407,6 +427,7 @@ function frame(now: number) {
   trades.frame(now);
   glides.frame();
   stormEvents.frame();
+  greatStorm.frame();
   talks.frame(now);
   story.frame();
   skills.frame(now);
@@ -533,6 +554,8 @@ function forgetRoom() {
   stopGlides = () => {};
   stopStormEvents();
   stopStormEvents = () => {};
+  stopGreatStorm();
+  stopGreatStorm = () => {};
   room = null;
   input.release();
   outbox.reset();
@@ -563,6 +586,7 @@ async function leaveWorld() {
   bubbles.reset();
   glides.reset();
   stormEvents.reset();
+  greatStorm.reset();
   await leaving?.leave();
 }
 
@@ -633,6 +657,7 @@ function enterWorld() {
       stopBubbles = bubbles.joined(joined);
       stopGlides = glides.joined(joined);
       stopStormEvents = stormEvents.joined(joined);
+      stopGreatStorm = greatStorm.joined(joined);
       if (islandMaps.length < ISLANDS.length) void loadIslandMaps();
       stopFeed = feedWorldView(joined, view, {
         map: (id) => {
@@ -765,6 +790,7 @@ installTestHook({
       ...bubbles.snapshot(),
       ...glides.snapshot(),
       ...stormEvents.snapshot(),
+      ...greatStorm.snapshot(),
       spots: scene.drawnSpots(),
       looking: scene.lookingAt,
     };

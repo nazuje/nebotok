@@ -35,7 +35,9 @@ export const DEFAULT_COURIER = 'couriers/courier';
  * `digits`, one frame per digit. Then trading's pictures, and one picture for each emote and phrase of
  * content/together.json (trading's swap screen uses `swap`). Then gliding's: the glide spot on the
  * map, and the picture of each island in world.json. Last, storm events': a wisp and a gust drifting
- * on the map (each with a `drift` animation), the storm cloud and the rainbow after it.
+ * on the map (each with a `drift` animation), the storm cloud and the rainbow after it. The great
+ * storm's sit on their own line after trading's: its nameless swirl, Oblakojed's storm face, the
+ * eye, a lit spot to stand in, a beam of shrine light and a glowing shrine.
  */
 export const PICTURES = [
   'check', 'cross', 'heart', 'lock', 'clock', 'trophy', 'arrow', 'again', 'envelope', 'compass', 'footprints', 'bag-full', 'stamp', 'star-burst', 'speaker', 'flag', 'cloud-off', 'exclamation', 'puff', 'plus', 'minus', 'grown-up',
@@ -43,6 +45,7 @@ export const PICTURES = [
   'kind-quick', 'kind-special', 'kind-ultimate',
   'dash', 'treat', 'swap', 'leave', 'turtle', 'digits', 'challenge', 'watch', 'even-match', 'level-badge', 'ring-out', 'team-three',
   'trade', 'ready', 'gift',
+  'great-swirl', 'oblakojed-storm', 'storm-eye', 'light-spot', 'light-beam', 'shrine-light',
   'emote-wave', 'emote-laugh', 'emote-dance', 'emote-jump', 'emote-thumbs-up', 'emote-sleepy', 'emote-cheer', 'emote-shrug', 'emote-heart',
   'phrase-hi', 'phrase-come-here', 'phrase-follow-me', 'phrase-look', 'phrase-help', 'phrase-thank-you', 'phrase-good-game', 'phrase-want-to-trade',
   'glide', 'island-post', 'island-vetrnica', 'island-kapljica', 'island-ivje', 'island-meglica',
