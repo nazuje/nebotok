@@ -323,6 +323,7 @@ const greatStorm = createGreatStorm(element<HTMLElement>('#great-storm'), {
   language: () => language,
   standing: () => view.standing(),
   tile: () => view.predicted()?.tile ?? null,
+  sharing: () => ({ self: view.self(), others: view.shown(performance.now()).filter((player) => !player.self) }),
   flags: () => story.flags(),
   requests,
   sound,
@@ -725,6 +726,7 @@ else showProfiles(null);
 const round = (value: number) => Math.round(value * 100) / 100;
 const players = (): TestPlayer[] =>
   view.shown(performance.now()).map((player) => ({
+    id: player.id,
     name: player.name,
     avatar: player.avatar,
     self: player.self,

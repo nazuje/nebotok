@@ -82,7 +82,8 @@ changing Phaser code, and use Phaser 4 APIs only.
   `src/great-storm.ts` (with `src/great-storm-model.ts` and `src/great-storm-scene.ts`): each
   courier sees it in their own view (a nameless swirl before chapter 4's `faceFlag`), a meter
   without numbers that each stage fills from empty, the compass on the nearest wisp and then the
-  eye's nearest lit spot (the camera easing toward it, an edge arrow when it is off screen), the
+  eye's nearest lit spot no other courier stands on (two on one: the lower session id keeps it),
+  with the camera easing toward it and an edge arrow when it is off screen, the
   bell ringer's turn-in mark hidden, quest news held while it arrives and is calmed, a tap on a
   wisp or lit spot never opening a courier's card, and on other islands a banner
   that walks to the glowing shrine; `scripts/great-storm-check.mjs` lights a shrine, opens the eye

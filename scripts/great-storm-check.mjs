@@ -6,11 +6,12 @@
 // spots move when the check says. Two players, a phone and a tablet in the two languages (crossed
 // between the browsers), have seen Oblakojed's face: the phone, with "Read to me" on, stands on the
 // post island, the tablet a few tiles from Vetrnica's shrine. The great storm comes to the post
-// island: the phone sees the dark sky, Oblakojed and the two-part meter; the tablet sees the banner
+// island: the phone sees the dark sky, Oblakojed and the stage's meter; the tablet sees the banner
 // with Oblakojed and the island, taps "Walk to the shrine" and lights it, and the phone sees the beam
 // arrive. A third page, a courier still in chapter 1, comes to the post island and sees only the
 // nameless swirl, then leaves. The phone pops wisps until the eye opens and the compass and an arrow
-// point at the lit spot. The tablet glides over; the spots move to two, both stand on one each, and
+// point at the lit spot. The tablet glides over; the spots move to two, both walk onto one, where the
+// lower session id keeps it and the other's compass and arrow turn to the other spot; it walks there, and
 // as Oblakojed looks away the together burst calms the storm: both see the calm cloud, the rainbow
 // and the reward card, and both saves hold the reward. Then a second great storm comes and drifts
 // away unhelped: the phone sees the sleepy cloud float off. The phone asks for the arrival, the eye,
@@ -371,7 +372,29 @@ async function eyeOpens(lead, notes, expect) {
   await lead.shot('5-eye-spots');
 }
 
-/** The two couriers stand on a lit spot each, then Oblakojed looks away: the together burst calms it. */
+/**
+ * Both couriers walk onto one lit spot: the lower session id keeps it, and the other's compass,
+ * arrow and camera go to the other spot, on both pages alike.
+ */
+async function sharedSpot(lead, helper, shared, other, notes, expect) {
+  const both = [lead, helper];
+  await walkByTaps(lead.page, worldOf(stormMap), shared, { notes });
+  await walkByTaps(helper.page, worldOf(stormMap), shared, { notes });
+  // The chapter 1 courier who left is still listed, away, so only the connected two count.
+  const here = (s) => s.players.filter((each) => each.connected);
+  const on = (s) => here(s).length === 2 && here(s).every((each) => each.x === shared.x && each.y === shared.y && !each.moving);
+  const states = await inTurn(both, (player) => until(player.page, (s) => settledOn(s, shared) && on(s) && s.greatStorm.nearest !== null, `${player.label}: both couriers on lit spot ${shared.id}`, 10_000));
+  const keeper = here(states[0]).map((each) => each.id).toSorted()[0];
+  states.forEach((state, index) => {
+    const keeps = selfIn(state).id === keeper;
+    const spot = keeps ? shared : other;
+    const tile = JSON.stringify({ x: spot.x, y: spot.y });
+    expect(JSON.stringify(state.greatStorm.nearest) === tile && JSON.stringify(state.greatStorm.compass?.tile) === tile, `${both[index].label}: sharing lit spot ${shared.id} with the ${keeps ? 'lower' : 'higher'} id, the arrow points at ${JSON.stringify(state.greatStorm.nearest)} and the compass at ${JSON.stringify(state.greatStorm.compass)}, not ${tile}`);
+  });
+  return both.find((_, index) => selfIn(states[index]).id !== keeper) ?? helper;
+}
+
+/** The two couriers share a lit spot until one is sent on, stand on one each, then Oblakojed looks away: the together burst calms it. */
 async function together(lead, helper, notes, expect) {
   eyeLooksAway();
   const both = [lead, helper];
@@ -380,8 +403,8 @@ async function together(lead, helper, notes, expect) {
   const leadSelf = selfIn(states[0]);
   const leadSpot = spots.toSorted((a, b) => steps(a, leadSelf) - steps(b, leadSelf))[0];
   const helperSpot = spots.find((spot) => spot.id !== leadSpot.id);
-  await walkByTaps(lead.page, worldOf(stormMap), leadSpot, { notes });
-  await walkByTaps(helper.page, worldOf(stormMap), helperSpot, { notes });
+  const sentOn = await sharedSpot(lead, helper, leadSpot, helperSpot, notes, expect);
+  await walkByTaps(sentOn.page, worldOf(stormMap), helperSpot, { notes });
   const held = await inTurn(both, (player) => until(player.page, (s) => s.greatStorm.spots.length === 2 && s.greatStorm.spots.every((spot) => spot.held), `${player.label}: both spots held`, 10_000));
   expect(held[0].greatStorm.sky.held === 2 && held[0].greatStorm.sky.arrow === null, `${lead.label}: drawn ${held[0].greatStorm.sky.held} held spots, arrow ${JSON.stringify(held[0].greatStorm.sky.arrow)}`);
   await inTurn(both, (player) => player.shot('6-both-on-spots'));
@@ -448,7 +471,7 @@ async function checkGreatStorm(browser) {
     await eyeOpens(lead, notes, expect);
     await glideOver(helper, notes);
     await together(lead, helper, notes, expect);
-    notes.push('both couriers held a lit spot each and the together burst calmed the great storm; both saves hold the reward');
+    notes.push('two couriers on one lit spot: the higher session id was sent to the other spot; both held a spot each and the together burst calmed the great storm; both saves hold the reward');
     await drifted(lead, expect);
     notes.push('a second great storm drifted away unhelped');
     expect(helper.asked.length === 0, `${helper.label}: with "Read to me" off the storm asked for ${JSON.stringify(helper.asked)}`);

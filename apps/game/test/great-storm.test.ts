@@ -110,6 +110,33 @@ describe('how a page sees the great storm', () => {
     expect(nearestSpot(spots, null)).toBeNull();
     expect(nearestSpot([], { x: 1, y: 1 })).toBeNull();
     expect(nearestShrine(vetrnica, { x: 1, y: 1 })).toEqual({ x: 19, y: 14 });
+  });
+
+  it('keeps a shared lit spot for the courier with the lower id and sends the other to the nearest free one', () => {
+    const shared = spot(1, 16, 18, true);
+    const spots = [shared, spot(2, 22, 18), spot(3, 18, 15)];
+    const on = { x: 16, y: 18 };
+    // Two on one spot: the lower id stays, on either page, and the higher id is sent on.
+    expect(nearestSpot(spots, on, { self: 'aaa', others: [{ id: 'bbb', tile: on }] })).toEqual(shared);
+    expect(nearestSpot(spots, on, { self: 'bbb', others: [{ id: 'aaa', tile: on }] })).toEqual(spots[2]);
+    // Alone on a spot, you keep it.
+    expect(nearestSpot(spots, on, { self: 'bbb', others: [] })).toEqual(shared);
+    // A spot another courier stands on is not the one to walk to, held yet or not.
+    const unheld = [spot(1, 16, 18), spot(2, 22, 18)];
+    expect(nearestSpot(unheld, { x: 17, y: 18 }, { self: 'aaa', others: [{ id: 'bbb', tile: on }] })).toEqual(unheld[1]);
+    // Moved on, the higher id still goes to the free spot, not back: the lower id is still there.
+    expect(nearestSpot(spots, { x: 17, y: 17 }, { self: 'bbb', others: [{ id: 'aaa', tile: on }] })).toEqual(spots[2]);
+  });
+
+  it('points at the nearest lit spot when every one is taken, your own shared one first', () => {
+    const spots = [spot(1, 16, 18, true), spot(2, 22, 18, true)];
+    const others = [
+      { id: 'aaa', tile: { x: 16, y: 18 } },
+      { id: 'ccc', tile: { x: 22, y: 18 } },
+    ];
+    expect(nearestSpot(spots, { x: 16, y: 18 }, { self: 'bbb', others })).toEqual(spots[0]);
+    expect(nearestSpot(spots, { x: 21, y: 17 }, { self: 'bbb', others })).toEqual(spots[1]);
+    expect(nearestSpot(spots, { x: 21, y: 17 }, { self: null, others: [] })).toEqual(spots[1]);
     expect(nearestShrine({ ...vetrnica, shrines: {} }, null)).toBeNull();
   });
 
@@ -118,6 +145,9 @@ describe('how a page sees the great storm', () => {
     const eye = great({ stage: 'eye', spots: [spot(1, 16, 18), spot(2, 22, 18)] });
     expect(greatCompass(eye, 'here', { map: post, tile: { x: 21, y: 17 } })).toEqual({ tile: { x: 22, y: 18 }, island: null });
     expect(greatCompass(great({ stage: 'eye', spots: [spot(1, 16, 18), spot(2, 22, 18, true)] }), 'here', { map: post, tile: { x: 21, y: 17 } })).toEqual({ tile: { x: 16, y: 18 }, island: null });
+    const shared = great({ stage: 'eye', spots: [spot(1, 16, 18, true), spot(2, 22, 18)] });
+    expect(greatCompass(shared, 'here', { map: post, tile: { x: 16, y: 18 } }, { self: 'bbb', others: [{ id: 'aaa', tile: { x: 16, y: 18 } }] })).toEqual({ tile: { x: 22, y: 18 }, island: null });
+    expect(greatCompass(shared, 'here', { map: post, tile: { x: 16, y: 18 } }, { self: 'aaa', others: [{ id: 'bbb', tile: { x: 16, y: 18 } }] })).toEqual({ tile: { x: 16, y: 18 }, island: null });
     expect(greatCompass(great({ wisps: [wisp(3), wisp(9), wisp(12)] }), 'here', { map: post, tile: { x: 10, y: 4 } })).toEqual({ tile: { x: 9, y: 1 }, island: null });
     expect(greatCompass(great(), 'here', { map: post, tile: { x: 21, y: 17 } })).toEqual({ tile: { x: 19, y: 18 }, island: null });
     expect(greatCompass(great(), 'here', { map: vetrnica, tile: { x: 21, y: 17 } })).toBeNull();

@@ -60,14 +60,35 @@ export function greatMeter(storm: Pick<GreatFacts, 'calm' | 'mark' | 'target' | 
 
 const steps = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
+/** A courier on your island by its stable id (the room's session id) and the tile the server last gave. */
+export type Courier = { readonly id: string; readonly tile: Point };
+
+/** Who else is on the island, for telling which lit spots are taken: your own id, and every other courier. */
+export type Sharing = { readonly self: string | null; readonly others: readonly Courier[] };
+
+const ALONE: Sharing = { self: null, others: [] };
+
 /**
- * The lit spot to walk to: the one your courier stands on, else the nearest one nobody holds, else
- * the nearest held one; the lower id on a tie. Null with no spots or no courier.
+ * Whether a lit spot is taken by someone else for a courier on `from`: another courier stands on
+ * it, or it is held while you are not on it. Two on one spot keep it for the lower id, so exactly
+ * one of them is sent on, and the same one on both pages.
  */
-export function nearestSpot(spots: readonly ShownSpot[], from: Point | null): ShownSpot | null {
+function takenFrom(spot: ShownSpot, from: Point, sharing: Sharing): boolean {
+  const there = sharing.others.filter((other) => other.tile.x === spot.x && other.tile.y === spot.y);
+  if (steps(spot, from) !== 0) return there.length > 0 || spot.held;
+  const self = sharing.self;
+  return there.length > 0 && (self === null || there.some((other) => other.id < self));
+}
+
+/**
+ * The lit spot to walk to: the nearest one not taken by someone else (`takenFrom`), which is the
+ * one you stand on while you keep it; when every spot is taken, the nearest one. The lower id on a
+ * tie. Null with no spots or no courier.
+ */
+export function nearestSpot(spots: readonly ShownSpot[], from: Point | null, sharing: Sharing = ALONE): ShownSpot | null {
   if (!from) return null;
-  const rank = (spot: ShownSpot) => (steps(spot, from) === 0 ? 0 : spot.held ? 2 : 1);
-  return spots.toSorted((a, b) => rank(a) - rank(b) || steps(a, from) - steps(b, from) || a.id - b.id)[0] ?? null;
+  const nearest = (among: readonly ShownSpot[]) => among.toSorted((a, b) => steps(a, from) - steps(b, from) || a.id - b.id)[0] ?? null;
+  return nearest(spots.filter((spot) => !takenFrom(spot, from, sharing))) ?? nearest(spots);
 }
 
 /** The wisp nearest to `from`, the lower id on a tie; null with none. */
@@ -88,8 +109,8 @@ export function nearestShrine(map: WorldMap, from: Point | null): Point | null {
 export type GreatCompass = { readonly tile: Point; readonly island: string | null };
 
 /** Where the compass points over the storm's island: the nearest wisp, or in the eye the lit spot to walk to; the eye mark between them. */
-function compassHere(storm: GreatFacts, standing: { readonly map: WorldMap; readonly tile: Point }): Point | null {
-  const target = storm.stage === 'eye' ? nearestSpot(storm.spots, standing.tile) : nearestWisp(storm.wisps, standing.tile);
+function compassHere(storm: GreatFacts, standing: { readonly map: WorldMap; readonly tile: Point }, sharing: Sharing): Point | null {
+  const target = storm.stage === 'eye' ? nearestSpot(storm.spots, standing.tile, sharing) : nearestWisp(storm.wisps, standing.tile);
   const tile = target ?? standing.map.marks[GREAT.eyeMark] ?? null;
   return tile ? { x: tile.x, y: tile.y } : null;
 }
@@ -100,10 +121,10 @@ function compassHere(storm: GreatFacts, standing: { readonly map: WorldMap; read
  * another island, its glowing shrine until its light has gone, then the glide spot to the storm.
  * Null leaves the compass to the story.
  */
-export function greatCompass(storm: GreatFacts | null, shown: StormShown, standing: { readonly map: WorldMap; readonly tile: Point } | null): GreatCompass | null {
+export function greatCompass(storm: GreatFacts | null, shown: StormShown, standing: { readonly map: WorldMap; readonly tile: Point } | null, sharing: Sharing = ALONE): GreatCompass | null {
   if (!storm || !standing) return null;
   if (shown === 'here') {
-    const tile = compassHere(storm, standing);
+    const tile = compassHere(storm, standing, sharing);
     return tile ? { tile, island: null } : null;
   }
   if (shown !== 'elsewhere') return null;

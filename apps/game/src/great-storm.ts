@@ -28,6 +28,7 @@ import {
   type GreatSaid,
   type GreatSeen,
   type ScreenBox,
+  type Sharing,
   type ShownSpot,
 } from './great-storm-model.ts';
 import { islandById } from './islands.ts';
@@ -99,6 +100,8 @@ export type GreatStormOptions = {
   standing(): { map: WorldMap; tile: Point } | null;
   /** Your courier's tile as this page predicts it. */
   tile(): Point | null;
+  /** Your own courier's id and every other courier on your island, so a lit spot someone else stands on is not the one to walk to. */
+  sharing(): Sharing;
   /** Your story's flags, as the server last sent them. */
   flags(): readonly string[];
   requests: RequestPacer;
@@ -303,8 +306,9 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
     const from = standing ? { map: standing.map, tile: options.tile() ?? standing.tile } : null;
     way = shown === 'elsewhere' && from && facts ? stormWay(from.map, facts.island, from.tile) : null;
     shrine = shown === 'elsewhere' && from ? nearestShrine(from.map, from.tile) : null;
-    compass = greatCompass(facts, shown, from);
-    nearest = shown === 'here' && facts?.stage === 'eye' ? nearestSpot(facts.spots, from?.tile ?? null) : null;
+    const sharing = options.sharing();
+    compass = greatCompass(facts, shown, from, sharing);
+    nearest = shown === 'here' && facts?.stage === 'eye' ? nearestSpot(facts.spots, from?.tile ?? null, sharing) : null;
     if (shown === 'here' && before.shown !== 'here') hereSince = performance.now();
     const after = seenOf(shown, facts);
     const heard = greatHeard(before, after);
