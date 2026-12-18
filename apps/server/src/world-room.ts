@@ -1179,14 +1179,15 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     /**
      * After a trainer's fight: the talk goes on to the fight node's `won` or `lost` node
      * (`endTrainerFight`), whose story is applied, and opens again there for a player still here
-     * and free to talk (no move offer waiting). The page shows it once the fight's result is put away.
+     * and free to talk. A move offer that story brings waits for the talk, as after `talk.start`. The
+     * page shows the talk once the fight's result is put away.
      */
     private backToTalk(sessionId: string, seat: Seat, { conversation }: TrainerTalk, won: boolean) {
       const step = endTrainerFight(conversation, won, seat.progress, story);
       if (!step) return;
       this.applyStory(sessionId, seat, step, this.deliveries(seat, step));
       const player = this.state.players.get(sessionId);
-      if (!step.conversation || !player || !this.clients.get(sessionId) || seat.reconnection || seat.closing || seat.replaced || fighting(seat) || seat.talk || seat.offer || seat.trade) return;
+      if (!step.conversation || !player || !this.clients.get(sessionId) || seat.reconnection || seat.closing || seat.replaced || fighting(seat) || seat.talk || seat.trade) return;
       this.talkCount += 1;
       seat.talk = { id: this.talkCount, conversation: step.conversation, lastInputAt: now() };
       player.talking = true;
@@ -1974,7 +1975,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       if (!seat) return;
       // A gather or cook under way, an open trade or a glide keeps the player busy as a talk does.
       const talking = seat.talk !== null || seat.skills.attempt !== null || seat.trade !== null || seat.glide !== null;
-      const refusal = talkStartRefusal(npc, seat.walker, { battle: fighting(seat), offer: seat.offer !== null, talking }, seat.map, story);
+      const refusal = talkStartRefusal(npc, seat.walker, { battle: fighting(seat), talking }, seat.map, story);
       if (refusal) {
         this.refuse(client, CLIENT_MESSAGES.talkStart, refusal);
         return;

@@ -57,13 +57,16 @@ export type LiveTalk = {
   lastInputAt: number;
 };
 
-/** What the player is doing that a new talk must wait for. */
-export type Busy = { readonly battle: boolean; readonly offer: boolean; readonly talking: boolean };
+/**
+ * What the player is doing that a new talk must wait for. A move offer waiting is not among them:
+ * it keeps its own timeout, and the page asks it once the talk closes.
+ */
+export type Busy = { readonly battle: boolean; readonly talking: boolean };
 
 /** Why `talk.start` with `npc` from `at` is refused, or null when it may open. */
 export function talkStartRefusal(npc: string, at: Point, busy: Busy, map: WorldMap, content: StoryContent): RefusalReason | null {
   if (busy.battle) return 'inBattle';
-  if (busy.offer || busy.talking) return 'notNow';
+  if (busy.talking) return 'notNow';
   if (!content.npcs.has(npc)) return 'invalid';
   return npcInReach(map, at, npc) ? null : 'tooFar';
 }

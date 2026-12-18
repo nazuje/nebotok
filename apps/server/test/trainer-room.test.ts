@@ -1,9 +1,14 @@
 import {
   newCreature,
+  xpToNextLevel,
   type ArenaFight,
   type ArenaJoinMessage,
   type ArenaResultMessage,
   type CreatureInstance,
+  type MoveOffer,
+  type Point,
+  type Progress,
+  type ProgressMessage,
   type QuestChanged,
   type RoundsResult,
   type TalkEnded,
@@ -11,6 +16,7 @@ import {
 } from '@nebotok/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ArenaRoom } from '../src/arena-room.ts';
+import type { WorldRoom } from '../src/world-room.ts';
 import { until } from './helpers.ts';
 import { WILD, beside, send, storyServer, type Player } from './story-server.ts';
 
@@ -28,6 +34,13 @@ beforeEach(async () => {
 
 const besideMehurka = () => beside(server.world.map, server.world.map.npcs['mehurka']!);
 const me = ({ room }: Player) => room.state.players.get(room.sessionId);
+type TestSeat = { progress: Progress; offer: { id: number } | null };
+const seatOf = ({ room }: Player) => (server.colyseus.getRoomById<WorldRoom>(room.roomId) as unknown as { seats: Map<string, TestSeat> }).seats.get(room.sessionId)!;
+const standsOn = (who: Player, tile: Point) => me(who)?.x === tile.x && me(who)?.y === tile.y && me(who)?.moving === false;
+async function walkTo(who: Player, tile: Point) {
+  who.room.send('walk.to', tile);
+  await until(() => standsOn(who, tile), `the walk to ${tile.x},${tile.y}`, Date.now() + 10_000);
+}
 const team = (): CreatureInstance[] => ['glowbun', 'pinwhirl', 'puddlepip'].map((species) => newCreature(species, 20, server.world.battle));
 
 async function talkTo(who: Player): Promise<TalkNode> {
@@ -97,6 +110,36 @@ describe('trainer fights from a talk', () => {
     expect(await who.box.take<TalkNode>('talk.node')).toMatchObject({ node: 'lost' });
     expect(server.stored(who.id)?.inventory).toEqual([{ item: 'plain-treat', count: 3 }]);
     expect(server.logged.lines.filter((line) => line['msg'] === 'fight planned')).toEqual([expect.objectContaining({ trainer: 'test-trainer' }), expect.objectContaining({ trainer: 'test-trainer' })]);
+  });
+
+  it('talks while a move offer waits but starts no fight until it is answered, and the offer stays', async () => {
+    const level = 14;
+    const learner = { ...newCreature('glowbun', level, server.world.battle), xp: xpToNextLevel(level) - 1, moves: ['sun-ray', 'storm-tap', 'sun-call', 'heat-shimmer'] };
+    const who = await server.player('Learning Challenger', besideMehurka(), { team: [learner, ...team().slice(1)] });
+    // The load repair drops the test story's quest ids from the save, so the walk is made active in memory, as Mehurka's talk would with arena fights off.
+    const seat = seatOf(who);
+    seat.progress = { ...seat.progress, story: { active: [{ quest: 'test-walk', step: 0, count: 0 }], done: [], flags: [] } };
+    who.room.send('walk.to', beside(server.world.map, server.world.map.marks['lookout']!));
+    const move = await who.box.take<MoveOffer>('move.offer');
+    await walkTo(who, besideMehurka());
+
+    const offer = await talkTo(who);
+    expect(offer.node).toBe('trainer');
+    await next(who, offer, null);
+    const challenge = await who.box.take<TalkNode>('talk.node');
+    await next(who, challenge, 0);
+    const fight = await who.box.take<TalkNode>('talk.node');
+    expect(fight.node).toBe('fight');
+    await next(who, fight, null);
+    expect(await who.box.take<TalkEnded>('talk.ended')).toEqual({ conversation: fight.conversation });
+    expect(who.box.has('arena.join')).toBe(false);
+    expect(seatOf(who).offer).toMatchObject({ id: move.offer });
+
+    who.box.heard.length = 0;
+    await send(who, 'move.choose', { offer: move.offer, forget: 0 });
+    expect((await who.box.take<ProgressMessage>('progress')).team[0]?.moves[0]).toBe('sun-wallop');
+    const join = await acceptChallenge(who, await talkTo(who));
+    expect(join.fightId).toEqual(expect.any(String));
   });
 
   it('refuses a choice at the fight node', async () => {
