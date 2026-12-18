@@ -1,4 +1,4 @@
-import type { ItemCount, Language, QuestChanged } from '@nebotok/core';
+import type { ItemCount, Language, QuestChanged, StoryMessage } from '@nebotok/core';
 import { itemName } from './battle-content.ts';
 import { el } from './dom.ts';
 import { pictureIcon } from './pictures.ts';
@@ -59,6 +59,47 @@ export function questBanner(change: QuestChanged): QuestBanner {
   return { giver, goal: questGoal(change.quest, change.step), done: change.step, of, rewards, extra: [] };
 }
 
+/** The most toasts that wait at once, so news never shows long after it happened. */
+export const MAX_WAITING = 3;
+
+/** What the queue rules read of a waiting toast. */
+type Queued = { readonly kind: 'quest'; readonly change: QuestChanged } | { readonly kind: 'news' };
+
+/** A done quest that finishes its chapter: the last toast a full queue lets go. */
+function endsChapter(entry: Queued): boolean {
+  if (entry.kind !== 'quest' || entry.change.change !== 'done') return false;
+  const { quest } = entry.change;
+  return STORY.chapters.some((chapter) => chapter.quests.at(-1) === quest);
+}
+
+/**
+ * The waiting toasts with `entry` added last: a quest change replaces any older change of the same
+ * quest still waiting, and past MAX_WAITING the oldest goes, one that ends a chapter only when
+ * nothing else is left to drop.
+ */
+export function enqueue<T extends Queued>(waiting: readonly T[], entry: T): T[] {
+  const quest = entry.kind === 'quest' ? entry.change.quest : null;
+  const kept = waiting.filter((each) => quest === null || each.kind !== 'quest' || each.change.quest !== quest);
+  kept.push(entry);
+  while (kept.length > MAX_WAITING) {
+    const oldest = kept.findIndex((each) => !endsChapter(each));
+    kept.splice(Math.max(oldest, 0), 1);
+  }
+  return kept;
+}
+
+/**
+ * A new quest or a new step the player is already past, by the story the client last heard: the
+ * quest is done, or is on a later step. A done quest is never stale, nor is a change the story does
+ * not know of yet.
+ */
+export function questStale(change: QuestChanged, story: StoryMessage | null): boolean {
+  if (change.change === 'done' || story === null) return false;
+  if (story.done.includes(change.quest)) return true;
+  const active = story.active.find((entry) => entry.quest === change.quest);
+  return active !== undefined && active.step > change.step;
+}
+
 /** Other news the toast carries: something gained (`good`) or a start turned down (`refused`). */
 export type NewsTone = 'good' | 'refused';
 
@@ -104,10 +145,16 @@ export type QuestToastOptions = {
   readonly say?: (words: string) => void;
   /** Plays the sound a toast came with, as it first comes into view. */
   readonly play?: (sound: string) => void;
+  /** The player's story as the server last sent it, so a quest change already past is skipped (`questStale`). */
+  readonly story?: () => StoryMessage | null;
 };
 
 export type QuestToast = {
-  /** Shows a quest change for QUEST_TOAST_MS of the world being in view, after any shown or waiting before it, with the sound it plays as it shows. */
+  /**
+   * Shows a quest change for QUEST_TOAST_MS of the world being in view, after any shown or waiting
+   * before it, with the sound it plays as it shows. The queue keeps to `enqueue`'s rules, and a
+   * change already past (`questStale`) is skipped unseen and unheard when its turn comes.
+   */
   show(change: QuestChanged, sound?: string): void;
   /** Shows other news the same way, in the same queue: what a skill gave, a level up, a refused start, a job's progress, a storm's reward (with `said`, its line read aloud). */
   news(lines: NewsLines, tone: NewsTone, picture?: NewsPicture, sound?: string, said?: NewsSaid): void;
@@ -154,27 +201,44 @@ function bannerParts(change: QuestChanged, lines: readonly string[], language: L
  * The quest news at the top of the world, one change at a time, so a step that starts the next
  * quest shows both. A quest change shows as a banner of pictures (`bannerParts`); other news as
  * words. News that comes during a battle or over a screen waits for the world, where it would not
- * cover the screen's title, and then stays its full time. Skill news shares the queue.
+ * cover the screen's title, and then stays its full time; a screen that covers it once it showed
+ * pauses its time, which goes on from there when the world is back. Skill news shares the queue. A
+ * quest change is checked for being stale (`questStale`) each time it comes into view: as it is
+ * taken from the queue, and again as it comes back after a screen covered it.
  */
 export function createQuestToast(root: HTMLElement, language: () => Language, options: QuestToastOptions = {}): QuestToast {
-  const waiting: Entry[] = [];
+  let waiting: Entry[] = [];
   let current: Entry | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let showing = false;
   let shown = '';
+  // How long the toast showing has left in view, and since when it has been counting down.
+  let left = QUEST_TOAST_MS;
+  let since = 0;
 
-  function next() {
+  function finish() {
     clearTimeout(timer);
     timer = undefined;
-    current = waiting.shift() ?? null;
+    current = null;
     showing = false;
+    left = QUEST_TOAST_MS;
+  }
+
+  const stale = (entry: Entry | null): boolean => entry?.kind === 'quest' && questStale(entry.change, options.story?.() ?? null);
+
+  function take() {
+    let entry = waiting.shift() ?? null;
+    while (stale(entry)) entry = waiting.shift() ?? null;
+    current = entry;
   }
 
   function render(inView: boolean) {
-    if (current === null && inView) next();
+    if (inView && !showing && stale(current)) finish();
+    if (current === null && inView) take();
     const visible = current !== null && inView;
     if (visible && !showing) {
-      timer = setTimeout(next, QUEST_TOAST_MS);
+      since = performance.now();
+      timer = setTimeout(finish, left);
       if (current && !current.heard) {
         current.heard = true;
         if (current.sound !== null) options.play?.(current.sound);
@@ -185,6 +249,7 @@ export function createQuestToast(root: HTMLElement, language: () => Language, op
     if (!visible && showing) {
       clearTimeout(timer);
       timer = undefined;
+      left = Math.max(0, left - (performance.now() - since));
     }
     showing = visible;
     root.hidden = !visible;
@@ -209,14 +274,14 @@ export function createQuestToast(root: HTMLElement, language: () => Language, op
 
   return {
     show: (change, sound) => {
-      waiting.push({ kind: 'quest', change, sound: sound ?? null, heard: false });
+      waiting = enqueue(waiting, { kind: 'quest', change, sound: sound ?? null, heard: false });
     },
     news: (lines, tone, picture, sound, said) => {
-      waiting.push({ kind: 'news', tone, lines, picture: picture ?? null, said: said ?? null, sound: sound ?? null, heard: false });
+      waiting = enqueue(waiting, { kind: 'news', tone, lines, picture: picture ?? null, said: said ?? null, sound: sound ?? null, heard: false });
     },
     clear: () => {
-      waiting.length = 0;
-      next();
+      waiting = [];
+      finish();
       root.hidden = true;
       shown = '';
     },
