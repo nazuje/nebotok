@@ -266,12 +266,15 @@ describe('the great storm', () => {
     const at = 100_000;
     expect(greatRestUntil(live, 'calmed', at)).toBe(at + 10 * 60_000);
     expect(greatRestUntil(live, 'drifted', at)).toBe(at + 2 * 60_000);
-    expect(stormCallAnswer({ great: 'none', storm: false, restUntil: null }, at)).toBe('started');
-    expect(stormCallAnswer({ great: 'active', storm: false, restUntil: null }, at)).toBe('started');
-    expect(stormCallAnswer({ great: 'none', storm: true, restUntil: null }, at)).toBe('busy');
-    expect(stormCallAnswer({ great: 'ending', storm: false, restUntil: null }, at)).toBe('resting');
-    expect(stormCallAnswer({ great: 'none', storm: false, restUntil: at + 1 }, at)).toBe('resting');
-    expect(stormCallAnswer({ great: 'none', storm: false, restUntil: at }, at)).toBe('started');
+    expect(stormCallAnswer({ great: 'none', storm: 'none', restUntil: null }, at)).toBe('started');
+    expect(stormCallAnswer({ great: 'active', storm: 'none', restUntil: null }, at)).toBe('started');
+    expect(stormCallAnswer({ great: 'none', storm: 'active', restUntil: null }, at)).toBe('busy');
+    // An ordinary storm's rainbow or drift is no storm to help with: the great storm comes after it.
+    expect(stormCallAnswer({ great: 'none', storm: 'ending', restUntil: null }, at)).toBe('started');
+    expect(stormCallAnswer({ great: 'none', storm: 'ending', restUntil: at + 1 }, at)).toBe('resting');
+    expect(stormCallAnswer({ great: 'ending', storm: 'none', restUntil: null }, at)).toBe('resting');
+    expect(stormCallAnswer({ great: 'none', storm: 'none', restUntil: at + 1 }, at)).toBe('resting');
+    expect(stormCallAnswer({ great: 'none', storm: 'none', restUntil: at }, at)).toBe('started');
     expect([1, 4, 5, 10, 0].map((nth) => isHungryDay(live, nth))).toEqual([false, false, true, true, false]);
     expect(isHungryDay({ ...live, everyNthStorm: 0 }, 5)).toBe(false);
     expect(greatView(live, [])).toBe('swirl');

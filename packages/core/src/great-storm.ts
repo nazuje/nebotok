@@ -285,13 +285,20 @@ export function greatRestUntil(great: GreatStormFile, end: StormEnd, at: number)
   return at + great.restMinutes[end] * 60_000;
 }
 
-/** The sky when a courier rings the bell: the great storm's phase, whether an ordinary storm or its ending shows, and the rest time. */
-export type StormSky = { readonly great: 'none' | 'active' | 'ending'; readonly storm: boolean; readonly restUntil: number | null };
+/** Where a storm is: none, `active` in the sky, or `ending` (its rainbow or drift still shows). */
+export type SkyPhase = 'none' | 'active' | 'ending';
 
-/** What the bell answers at `now` (STORM_CALL_ANSWERS). `started` with no great storm means the caller starts one now. */
+/** The sky when a courier rings the bell: the great storm's phase, the ordinary storm's, and the rest time. */
+export type StormSky = { readonly great: SkyPhase; readonly storm: SkyPhase; readonly restUntil: number | null };
+
+/**
+ * What the bell answers at `now` (STORM_CALL_ANSWERS). `busy` only while an ordinary storm is in the
+ * sky, never during its ending, when a child sees no storm left to help with. `started` with no
+ * great storm means the caller starts one now, or as soon as an ordinary storm's ending is over.
+ */
 export function stormCallAnswer(sky: StormSky, now: number): StormCallAnswer {
   if (sky.great === 'active') return 'started';
-  if (sky.storm) return 'busy';
+  if (sky.storm === 'active') return 'busy';
   return sky.great === 'ending' || (sky.restUntil !== null && now < sky.restUntil) ? 'resting' : 'started';
 }
 

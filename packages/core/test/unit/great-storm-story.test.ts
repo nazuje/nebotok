@@ -79,7 +79,6 @@ describe('the storm bell and the helpStorm step', () => {
     expect(storyContentProblems(byEntry, battleContent)).toEqual(['dialogue/vetrinka.json node "bell": rings the storm bell, so only a choice may lead here, not entry 0']);
     const byNext = withBell(undefined, (_, vetrinka) => {
       vetrinka.nodes['bell-ask'] = { ...line('Ready?', 'Pripravljen?'), next: 'bell' };
-      delete vetrinka.nodes['bell-later'];
     });
     expect(storyContentProblems(byNext, battleContent)).toContain('dialogue/vetrinka.json node "bell": rings the storm bell, so only a choice may lead here, not node "bell-ask"');
   });
@@ -121,6 +120,21 @@ describe('the storm bell and the helpStorm step', () => {
     expect(answerStormCall(bell, 'resting', progress, content)?.conversation?.node).toBe('bell-resting');
     expect(callStormAt(opened.conversation!, content)).toBeNull();
     expect(answerStormCall(opened.conversation!, 'started', progress, content)).toBeNull();
+  });
+
+  it('starts the quest and offers the bell in one choice, with a clock to wait', () => {
+    const before = atBell();
+    const progress = { ...before, story: { ...before.story, active: [] } };
+    const opened = openConversation('vetrinka', progress, storyContent)!;
+    expect(opened.conversation?.node).toBe('storm-offer');
+    expect(opened.progress.story.active).toEqual([{ quest: QUEST, step: 0, count: 0 }]);
+    const view = conversationView(opened.conversation!, opened.progress, storyContent)!;
+    expect(view.choices).toHaveLength(2);
+    const nodes = storyContent.dialogue.get('vetrinka')!.nodes;
+    const [ring, wait] = nodes['storm-offer']!.choices!;
+    expect([ring!.picture, wait!.picture]).toEqual(['bell', 'clock']);
+    const bell = advanceConversation(opened.conversation!, view.choices[0]!, opened.progress, storyContent)!.conversation!;
+    expect(callStormAt(bell, storyContent)).not.toBeNull();
   });
 
   it('offers the bell again after the chapter, with the friend flag', () => {

@@ -18,6 +18,7 @@ import {
   type Progress,
   type RefusalReason,
   type Rng,
+  type SkyPhase,
   type StormCallAnswer,
   type StormEnd,
   type StormGround,
@@ -46,7 +47,10 @@ export type GreatStormDesk = {
   tick(at: number, seats: readonly StormSeat[]): GreatStormEnded | null;
   /** Starts the great storm now for admin.ts, whatever the rest time: `busy` while any storm or its ending shows. */
   request(island: string, at: number, seats: readonly StormSeat[]): 'started' | 'busy' | 'invalid';
-  /** A courier rings the storm bell: starts the great storm when the sky and its rest allow (core `stormCallAnswer`). */
+  /**
+   * A courier rings the storm bell: starts the great storm when the sky and its rest allow (core
+   * `stormCallAnswer`). During an ordinary storm's ending it answers `started` and starts once that ending is over.
+   */
   call(at: number, seats: readonly StormSeat[]): StormCallAnswer;
   /** The schedule brings a storm, with these candidate islands: true when it is a hungry day's great storm instead, started now. */
   scheduled(where: readonly string[], at: number, seats: readonly StormSeat[]): boolean;
@@ -54,7 +58,7 @@ export type GreatStormDesk = {
   pop(seat: StormSeat, wisp: number, seats: readonly StormSeat[]): StormPop | RefusalReason;
   /** The great storm under way, or null. */
   live(): GreatStormEvent | null;
-  /** Whether the great storm or its ending shows. */
+  /** Whether the great storm or its ending shows, or a bell is waiting for an ordinary storm's ending to start it. */
   showing(): boolean;
   /** How many great storms have begun since the server started, so island-views.ts can tell one storm's beacons from the next's. */
   begun(): number;
@@ -70,8 +74,8 @@ export type GreatStormDeskOptions = {
   readonly rng: () => Rng;
   /** The world state's `storm`, which this desk writes while its storm shows. */
   readonly shown: StormState;
-  /** Whether an ordinary storm or its ending shows. */
-  readonly stormShowing: () => boolean;
+  /** The ordinary storm: `active` in the sky, `ending` while its ending shows, or `none`. */
+  readonly ordinary: () => SkyPhase;
   /** Told when it starts, how, and the couriers on its island. */
   readonly started: (storm: GreatStormEvent, couriers: number, how: GreatStart) => void;
   /** Told when the eye opens. */
@@ -146,7 +150,7 @@ function show(shown: StormState, storm: GreatStormEvent | null, phase: StormPhas
 }
 
 export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStormDesk {
-  const { great, islands, maps, unlockFlag, rng, shown, stormShowing, started, staged, lit } = options;
+  const { great, islands, maps, unlockFlag, rng, shown, ordinary, started, staged, lit } = options;
   const island = islands.find((each) => each.id === great.island);
   const islandOfMap = new Map(islands.map((each) => [each.map, each.id]));
   let ground: StormGround | null = null;
@@ -157,6 +161,8 @@ export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStorm
   let restUntil: number | null = null;
   /** The storms the schedule has brought since the server started, for hungry days. */
   let scheduledCount = 0;
+  /** A bell answered `started` while an ordinary storm's ending showed, and the great storm waits for that ending to be over. */
+  let called = false;
   let begunCount = 0;
   /**
    * For this storm, by profile id: whether each courier stood by a shrine of an island other than
@@ -243,17 +249,27 @@ export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStorm
         after = null;
         show(shown, null, '', at, islands);
       }
+      if (called && ordinary() === 'none') {
+        called = false;
+        begin(at, seats, 'called');
+      }
       return null;
     },
     request(id, at, seats) {
       if (id !== great.island) return 'invalid';
-      if (storm || after || stormShowing()) return 'busy';
+      if (storm || after || called || ordinary() !== 'none') return 'busy';
       return begin(at, seats, 'asked') ? 'started' : 'invalid';
     },
     call(at, seats) {
-      const answer = stormCallAnswer({ great: storm ? 'active' : after ? 'ending' : 'none', storm: stormShowing(), restUntil }, at);
-      if (answer === 'started' && !storm && !begin(at, seats, 'called')) return 'busy';
-      return answer;
+      const sky = ordinary();
+      const answer = stormCallAnswer({ great: storm ? 'active' : after ? 'ending' : 'none', storm: sky, restUntil }, at);
+      if (answer !== 'started' || storm) return answer;
+      // The ordinary desk clears the shared state when its ending is over, so starting now would be wiped.
+      if (sky === 'ending') {
+        called = true;
+        return answer;
+      }
+      return begin(at, seats, 'called') ? answer : 'busy';
     },
     scheduled(where, at, seats) {
       scheduledCount += 1;
@@ -272,7 +288,7 @@ export function createGreatStormDesk(options: GreatStormDeskOptions): GreatStorm
       return popped.pop;
     },
     live: () => storm,
-    showing: () => storm !== null || after !== null,
+    showing: () => storm !== null || after !== null || called,
     begun: () => begunCount,
   };
 }
