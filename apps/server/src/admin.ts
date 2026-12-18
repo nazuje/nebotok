@@ -1,4 +1,4 @@
-// Profile admin for the person who runs the server, and a storm on demand. In the container: scripts/admin.sh <command>.
+// Profile admin for the person who runs the server, and a storm or the great storm on demand. In the container: scripts/admin.sh <command>.
 // Outside it: node apps/server/src/admin.ts <command>, against DATA_DIR (default .local-data/).
 // It prints names to the terminal it runs in and nowhere else.
 import { readConfig } from './config.ts';
@@ -14,19 +14,20 @@ export const ADMIN_USAGE = `usage: admin.ts <command>
   reset-pin <name>   give the profile a new random PIN, printed once, and sign it out everywhere
   remove-pin <name>  take the PIN off, so the profile opens without one
   delete <name>      delete the profile with its progress (only a backup can bring it back)
-  storm <island>     start a storm over the island (its id in content/world.json) within a few seconds`;
+  storm <island>     start a storm over the island (its id in content/world.json) within a few seconds
+  great-storm        start the great storm (content/great-storm.json) within a few seconds, rest time or not`;
 
 /** How many trades `trades` prints without a number. */
 export const TRADES_SHOWN = 20;
 
 type Output = { out(line: string): void; error(line: string): void };
 
-/** What the admin commands read and change, and the islands a storm may be asked for. */
+/** What the admin commands read and change, the islands a storm may be asked for, and the great storm's island. */
 export type AdminStores = {
   readonly profiles: ProfileStore;
   readonly trades: TradeStore;
   readonly stormRequests: StormRequestStore;
-  readonly world: { readonly islands: readonly Island[] };
+  readonly world: { readonly islands: readonly Island[]; readonly greatStorm: { readonly island: string } };
   readonly now: () => number;
 };
 
@@ -44,6 +45,17 @@ function askStorm({ stormRequests, world, now }: AdminStores, rest: readonly str
   }
   stormRequests.request(island, now());
   output.out(`A storm is on its way to ${island}. The running server starts it within a few seconds, unless a storm is already under way there or anywhere.`);
+  return 0;
+}
+
+/** Asks the running server for the great storm; the world room starts it unless a storm or its ending shows, whatever its rest time. */
+function askGreatStorm({ stormRequests, world, now }: AdminStores, rest: readonly string[], output: Output): number {
+  if (rest.length !== 0) {
+    output.error(ADMIN_USAGE);
+    return 2;
+  }
+  stormRequests.request(world.greatStorm.island, now(), 'great');
+  output.out(`The great storm is on its way to ${world.greatStorm.island}. The running server starts it within a few seconds, unless a storm is already under way anywhere.`);
   return 0;
 }
 
@@ -83,6 +95,7 @@ export async function runAdmin(args: readonly string[], stores: AdminStores, out
   const { profiles, trades } = stores;
   const [command, ...rest] = args;
   if (command === 'storm') return askStorm(stores, rest, output);
+  if (command === 'great-storm') return askGreatStorm(stores, rest, output);
   if (command === 'list' && rest.length === 0) {
     for (const line of listLines(profiles)) output.out(line);
     return 0;

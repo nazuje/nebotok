@@ -1012,10 +1012,25 @@ line. Nothing about a storm names a player.
 
 ### The great storm
 
-Protocol 22 (#266 sets the contract; the server's desk and the page follow). The design is "The
-great storm" in `docs/design.md`; the numbers are in `content/great-storm.json` (core
-`great-storm-content.ts`, `GreatStormFile`), and the rules in core `great-storm.ts`. A great storm
-shares the one storm slot with ordinary storms: never both at once.
+Protocol 22 (#266 set the contract, #267 the server's desk). The design is "The great storm" in
+`docs/design.md`; the numbers are in `content/great-storm.json` (core `great-storm-content.ts`,
+`GreatStormFile`), and the rules in core `great-storm.ts`. The server's
+`apps/server/src/great-storms.ts` starts it and plays it every tick, beside `storms.ts`. A great
+storm shares the one storm slot with ordinary storms: neither starts while the other or its ending
+shows, and the ordinary schedule neither brings a storm nor counts play towards the next one while
+a great storm shows.
+
+A great storm starts three ways, always over great-storm.json's `island`:
+
+- **The storm bell** (below), rung by a courier at a `helpStorm` step of that character, or by one
+  with `friendFlag` after the chapter. Within `restMinutes` of the last great storm's end it
+  answers `resting`.
+- **A hungry day:** every `everyNthStorm`-th storm the ordinary schedule brings since the server
+  started (counted in memory, so a restart starts over) is a great storm instead, when that island
+  is one the schedule could pick, a free connected courier there has both storms.json's
+  `unlockFlag` and `friendFlag`, and it is not resting. Otherwise that storm comes as usual.
+- **`scripts/admin.sh great-storm`** writes a `storm_requests` row of `kind` `great`, which the room
+  starts within 2 s unless any storm or its ending shows, whatever the rest time.
 
 ```text
 WorldState.storm   StormState (protocol 22 adds)
@@ -1044,10 +1059,17 @@ While a great storm shows, `phase` is `active`, then `calmed` or `drifted` for `
   `calm.spot`. The target is the frozen mark plus `eyeTargets` for the couriers now.
 - **Shrine light, both stages:** the first free courier standing on the shrine of another island
   lights it, once per island per stage, for `calm.beacon` up to the mark (stage `wisps`) or the
-  target (`eye`). Couriers on other islands never raise the target.
+  target (`eye`). Couriers on other islands never raise the target. The server checks every tick,
+  in profile id order, every connected courier not in a fight or a glide standing on or next to
+  their island's shrine (core `shrineAt`), so one already standing there when the storm or the eye
+  starts lights it at once. Each island but the storm's has a `beacons` entry for the whole storm;
+  its `lit` turns false again when the eye opens.
 - **Helpers** are every courier who popped a wisp, held a lit spot through a whole `eye.everyMs`,
   or lit a shrine. Each gets `rewards` and the quest event `{ kind: 'stormHelped', storm: 'great' }`
-  (an ordinary storm's helpers `storm: 'storm'`), which counts for `helpStorm` steps.
+  (an ordinary storm's helpers `storm: 'storm'`), which counts for `helpStorm` steps, together and
+  when they are free, as for an ordinary storm. The room keeps up to 4 owed rewards per profile in
+  memory, oldest first, so a later storm never overwrites one; a fifth drops the oldest ordinary one.
+  A dropped courier is not on the island for the targets, the spots or a gust until they are back.
 - **Ending:** `calmed` when the eye's meter is full; `drifted` after `lastsSeconds`, or after
   `emptySeconds` with no free courier on its island.
 
@@ -1057,8 +1079,19 @@ it, and the server answers with core `stormCallAnswer`: `started` when it starts
 one is under way, `busy` while an ordinary storm or its ending shows, `resting` while a great
 storm's ending shows or within `restMinutes` (`calmed` or `drifted`, `greatRestUntil`) of the
 last one's end. The talk goes on at that node (core `answerStormCall`) with a `talk.node`. The page
-cannot pick the answer. Until the server's desk handles the bell, `talk.next` there is refused
-`notNow` and the talk stays.
+cannot pick the answer. A courier neither at a `helpStorm` step of that character nor with
+`friendFlag` (which content already keeps from a bell) is refused `invalid`, and the talk stays.
+
+**The views.** `spots` follow `wisps`: a client is subscribed to both while its courier is on the
+storm's island. Each client's view holds its own island's `beacons` entry, if it has one, and no
+other; views are brought up to date when the storm's island changes, beacons come or go, or a courier
+changes islands, never every tick.
+
+**The log** (ids and counts only): `great storm started` (`how`: `asked`, `called` or
+`scheduled`, couriers, mark, target), `great storm stage`, `beacon lit` (island, playerId, stage,
+beams), `great storm called` (playerId, npc, answer), `great storm ended` (end, helpers, beams,
+together, calm, target, seconds), `storm requested` (island, kind, answer) and `storm reward
+given` (kind).
 
 Core API for the server and the page (all pure, the time and a seeded RNG passed in):
 
