@@ -404,6 +404,63 @@
       ]
     },
     {
+      "id": "world.great.arrive",
+      "volume": 44,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 100, "envelope": { "attackMs": 300, "releaseMs": 500 }, "ms": 950, "filterHz": 260 },
+        { "kind": "tone", "startMs": 0, "volume": 70, "envelope": { "attackMs": 200, "releaseMs": 500 }, "wave": "triangle", "steps": [{ "hz": 82, "ms": 150 }, { "hz": 62, "ms": 800 }], "glide": true },
+        { "kind": "tone", "startMs": 150, "volume": 35, "envelope": { "attackMs": 150, "releaseMs": 400 }, "wave": "sine", "steps": [{ "hz": 123, "ms": 300 }, { "hz": 98, "ms": 450 }], "glide": true }
+      ]
+    },
+    {
+      "id": "world.great.eye",
+      "volume": 40,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 70, "envelope": { "attackMs": 120, "releaseMs": 450 }, "wave": "sine", "steps": [{ "hz": 330, "ms": 200 }, { "hz": 494, "ms": 650 }], "glide": true },
+        { "kind": "tone", "startMs": 200, "volume": 45, "envelope": { "attackMs": 80, "releaseMs": 400 }, "wave": "sine", "steps": [{ "hz": 740, "ms": 650 }], "glide": false }
+      ]
+    },
+    {
+      "id": "world.great.spot",
+      "volume": 36,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 5, "releaseMs": 260 }, "wave": "sine", "steps": [{ "hz": 880, "ms": 320 }], "glide": false },
+        { "kind": "tone", "startMs": 60, "volume": 50, "envelope": { "attackMs": 5, "releaseMs": 260 }, "wave": "sine", "steps": [{ "hz": 1319, "ms": 320 }], "glide": false }
+      ]
+    },
+    {
+      "id": "world.great.together",
+      "volume": 48,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 5, "releaseMs": 300 }, "wave": "triangle", "steps": [{ "hz": 659, "ms": 90 }, { "hz": 784, "ms": 90 }, { "hz": 988, "ms": 90 }, { "hz": 1319, "ms": 380 }], "glide": false },
+        { "kind": "noise", "startMs": 260, "volume": 30, "envelope": { "attackMs": 20, "releaseMs": 300 }, "ms": 380, "filterHz": 6000 }
+      ]
+    },
+    {
+      "id": "world.great.beacon",
+      "volume": 42,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 75, "envelope": { "attackMs": 60, "releaseMs": 400 }, "wave": "sine", "steps": [{ "hz": 523, "ms": 100 }, { "hz": 1047, "ms": 700 }], "glide": true },
+        { "kind": "tone", "startMs": 120, "volume": 45, "envelope": { "attackMs": 60, "releaseMs": 400 }, "wave": "triangle", "steps": [{ "hz": 784, "ms": 100 }, { "hz": 1568, "ms": 600 }], "glide": true }
+      ]
+    },
+    {
+      "id": "world.great.calmed",
+      "volume": 52,
+      "layers": [
+        { "kind": "tone", "startMs": 0, "volume": 80, "envelope": { "attackMs": 5, "releaseMs": 300 }, "wave": "triangle", "steps": [{ "hz": 392, "ms": 120 }, { "hz": 523, "ms": 120 }, { "hz": 659, "ms": 120 }, { "hz": 784, "ms": 120 }, { "hz": 1047, "ms": 450 }], "glide": false },
+        { "kind": "tone", "startMs": 0, "volume": 55, "envelope": { "attackMs": 80, "releaseMs": 450 }, "wave": "sine", "steps": [{ "hz": 196, "ms": 930 }], "glide": false }
+      ]
+    },
+    {
+      "id": "world.great.drifted",
+      "volume": 34,
+      "layers": [
+        { "kind": "noise", "startMs": 0, "volume": 80, "envelope": { "attackMs": 150, "releaseMs": 500 }, "ms": 900, "filterHz": 280 },
+        { "kind": "tone", "startMs": 0, "volume": 55, "envelope": { "attackMs": 120, "releaseMs": 450 }, "wave": "sine", "steps": [{ "hz": 262, "ms": 300 }, { "hz": 196, "ms": 300 }, { "hz": 131, "ms": 300 }], "glide": true }
+      ]
+    },
+    {
       "id": "world.job-done",
       "volume": 50,
       "layers": [

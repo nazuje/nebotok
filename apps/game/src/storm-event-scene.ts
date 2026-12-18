@@ -11,7 +11,7 @@ const reducedMotion = () => REDUCED_MOTION.matches;
 const DIM_COLOUR = 0x1b1b3a;
 const DIM_ALPHA = 0.34;
 /** Over the map's tile layers and under couriers, characters and wisps, so they stand out of the dark. */
-const DIM_DEPTH = 50;
+export const DIM_DEPTH = 50;
 /** The dim reaches past the screen's edges, so a camera shake never shows an undimmed strip. */
 const DIM_MARGIN = 24;
 const FADE_MS = 600;
@@ -26,7 +26,7 @@ const WIND_ALPHA = 0.4;
 const WIND_PX = { length: 22, thick: 1 } as const;
 const WIND_MS = 1_500;
 /** The rainbow over a calmed island and the cloud of one that drifted, over the map, under the storm band and story cues. */
-const SKY_DEPTH = 8_500;
+export const SKY_DEPTH = 8_500;
 const RAINBOW_SCALE = 5;
 const CLOUD_SCALE = 3;
 const CLOUD_AWAY_MS = 2_600;
@@ -55,9 +55,12 @@ export class StormSky {
   private windSize = '';
   private readonly wisps = new Map<number, { sprite: GameObjects.Sprite; gust: boolean; x: number; y: number }>();
   private ending: Ending | null = null;
+  private readonly dimAlpha: number;
 
-  constructor(scene: WorldScene) {
+  /** `dimAlpha`: how dark the sky gets, darker for the great storm. */
+  constructor(scene: WorldScene, dimAlpha = DIM_ALPHA) {
     this.scene = scene;
+    this.dimAlpha = dimAlpha;
   }
 
   /** Called every frame with what the page shows of the storm on the map drawn now, and its wisps there. */
@@ -83,7 +86,7 @@ export class StormSky {
     if (dark === this.dark) return;
     this.dark = dark;
     scene.tweens.killTweensOf(dim);
-    scene.tweens.add({ targets: dim, alpha: dark ? DIM_ALPHA : 0, duration: reducedMotion() ? 0 : FADE_MS, ease: 'Sine.easeInOut' });
+    scene.tweens.add({ targets: dim, alpha: dark ? this.dimAlpha : 0, duration: reducedMotion() ? 0 : FADE_MS, ease: 'Sine.easeInOut' });
   }
 
   /** The streaks, made again whenever the screen's size changes so they cross all of it. */

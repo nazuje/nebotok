@@ -50,6 +50,8 @@ export type StoryOptions = {
   speech: Speech;
   /** Plays each toast's sound as it shows: a new quest, a step done, a quest's fanfare, and the news' own. */
   sound: Pick<SoundPlayer, 'play'>;
+  /** Where the compass points instead of the story's goal while something more pressing needs the player (the great storm), or null. */
+  compassOverride?(): GoalPlace | null;
 };
 
 export type TestStory = {
@@ -184,7 +186,7 @@ export function createStory(options: StoryOptions): Story {
     },
     frame: () => {
       if (overlay !== null && options.blocked()) close();
-      compass = overlay === null && !options.blocked() ? compassGoal() : null;
+      compass = overlay === null && !options.blocked() ? (options.compassOverride?.() ?? compassGoal()) : null;
       buttons.render(progress !== null, news, compass !== null, options.language(), islandPicture(compass?.island ?? null));
       bag.render();
       journal.render();

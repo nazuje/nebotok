@@ -23,6 +23,7 @@ import type { TestTalk } from './talks.ts';
 import type { TeamTab } from './team-screen.ts';
 import type { TestStorm } from './storm-cue.ts';
 import type { TestStormEvent } from './storm-event.ts';
+import type { TestGreatStorm } from './great-storm.ts';
 import type { DrawnNpc, DrawnSpot } from './world-scene.ts';
 import type { WorldView } from './world-view.ts';
 import type { PinSetupState } from './pin-setup.ts';
@@ -122,6 +123,8 @@ export type TestSnapshot = TestStory &
   storm: TestStorm;
   /** The storm event as this page shows it: on your island, a banner for one elsewhere, or how it ended, with its wisps and what the sky draws. */
   stormEvent: TestStormEvent;
+  /** The great storm as this page shows it: the view, the stage, the meter's numbers, the lit spots and the one to walk to, your shrine's light, the beams, the compass and what the sky draws. */
+  greatStorm: TestGreatStorm;
   scene: string | null;
   /** The map whose tiles are drawn, if any. */
   map: string | null;

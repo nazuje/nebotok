@@ -341,5 +341,21 @@
   "stormEvent.hide": { "en": "Hide", "sl": "Skrij" },
   "stormEvent.calmed": { "en": "The storm is pushed back. A rainbow!", "sl": "Nevihta se umakne. Mavrica!" },
   "stormEvent.drifted": { "en": "The storm moved on.", "sl": "Nevihta odpotuje naprej." },
-  "stormEvent.thanks": { "en": "Thanks for helping with the storm!", "sl": "Hvala za pomoč pri nevihti!" }
+  "stormEvent.thanks": { "en": "Thanks for helping with the storm!", "sl": "Hvala za pomoč pri nevihti!" },
+  "greatStorm.arrive.swirl": { "en": "A great storm! Pop the little clouds.", "sl": "Velika nevihta! Razpihaj oblačke." },
+  "greatStorm.arrive.face": { "en": "Oblakojed is here! Free the little clouds.", "sl": "Oblakojed je tu! Osvobodi oblačke." },
+  "greatStorm.arrive.friend": { "en": "Oblakojed is hungry again! Free the little clouds.", "sl": "Oblakojed je spet lačen! Osvobodi oblačke." },
+  "greatStorm.eye": { "en": "Stand in the light!", "sl": "Stopi v svetlobo!" },
+  "greatStorm.together": { "en": "Together! The light grows.", "sl": "Skupaj! Svetloba raste." },
+  "greatStorm.meter": { "en": "How calm the great storm is", "sl": "Kako mirna je velika nevihta" },
+  "greatStorm.beams": { "en": "Light from other islands: {beams}", "sl": "Svetloba z drugih otokov: {beams}" },
+  "greatStorm.elsewhere": { "en": "A great storm over {island}!", "sl": "Velika nevihta: {island}!" },
+  "greatStorm.far": { "en": "Everyone is needed there!", "sl": "Tam potrebujejo vse!" },
+  "greatStorm.shrine": { "en": "Step on the glowing shrine to send light.", "sl": "Stopi na žareče svetišče in pošlji svetlobo." },
+  "greatStorm.walkShrine": { "en": "Walk to the shrine", "sl": "Pojdi do svetišča" },
+  "greatStorm.lightSent": { "en": "Your light is on its way!", "sl": "Tvoja svetloba je na poti!" },
+  "greatStorm.calmed.swirl": { "en": "The great storm is calm. A rainbow!", "sl": "Velika nevihta se umiri. Mavrica!" },
+  "greatStorm.calmed.face": { "en": "Oblakojed is calm and happy. A rainbow!", "sl": "Oblakojed se umiri in je vesel. Mavrica!" },
+  "greatStorm.drifted": { "en": "It got sleepy and floated away. It will be back.", "sl": "Zazeha in odplava stran. Še se vrne." },
+  "greatStorm.thanks": { "en": "Thank you for calming the great storm!", "sl": "Hvala, ker pomagaš umiriti veliko nevihto!" }
 }

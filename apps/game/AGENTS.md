@@ -78,7 +78,12 @@ changing Phaser code, and use Phaser 4 APIs only.
   a phone and a tablet tapping the quest mark nearest a map's top edge.
   Storm events (`src/storm-event.ts`, `src/storm-event-scene.ts`) draw the room's `storm` and read
   its lines aloud (`stormSaid`); `scripts/storm-check.mjs` pushes one back with two players in both
-  browsers at verify level 4, the phone with "Read to me" on.
+  browsers at verify level 4, the phone with "Read to me" on. The great storm has its own
+  `src/great-storm.ts` (with `src/great-storm-model.ts` and `src/great-storm-scene.ts`): each
+  courier sees it in their own view (a nameless swirl before chapter 4's `faceFlag`), the meter in
+  two parts, the eye's lit spots with the compass on the nearest, and on other islands a banner
+  that walks to the glowing shrine; `scripts/great-storm-check.mjs` lights a shrine, opens the eye
+  and calms it with two players, then lets one drift, in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model
   (`src/world-view.ts`), which `src/world-scene.ts` reads every frame. Others are drawn
   `OTHERS_DELAY_MS` in the past along their `src/track.ts` so each step is smooth; prediction of

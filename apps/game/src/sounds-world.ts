@@ -1,5 +1,6 @@
 import type { BattleResult, BattleView, BefriendResult, JobChanged, QuestChanged, SkillAttemptMessage, SkillOutcome, StoryContent, TalkNode } from '@nebotok/core';
 import { resultLines } from './battle-model.ts';
+import type { GreatHeard } from './great-storm-model.ts';
 import type { StormHeard } from './storm-event-model.ts';
 
 const QUEST_SOUNDS: Readonly<Record<QuestChanged['change'], string>> = { started: 'world.quest.new', step: 'world.quest.step', done: 'quest.done' };
@@ -49,3 +50,19 @@ const STORM_SOUNDS: Readonly<Record<StormHeard, string>> = {
 
 /** The sound of a storm event: it comes to your island or another, a wisp or a gust pops, it is calmed or drifts away. */
 export const stormSound = (heard: StormHeard): string => STORM_SOUNDS[heard];
+
+const GREAT_SOUNDS: Readonly<Record<GreatHeard, string>> = {
+  arrive: 'world.great.arrive',
+  far: 'world.storm.far',
+  eye: 'world.great.eye',
+  together: 'world.great.together',
+  beacon: 'world.great.beacon',
+  spot: 'world.great.spot',
+  pop: 'world.storm.pop',
+  gust: 'world.storm.gust',
+  calmed: 'world.great.calmed',
+  drifted: 'world.great.drifted',
+};
+
+/** The sound of the great storm: wisps, gusts and a storm elsewhere sound as an ordinary storm's, the rest its own. */
+export const greatSound = (heard: GreatHeard): string => GREAT_SOUNDS[heard];
