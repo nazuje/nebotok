@@ -1990,6 +1990,11 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
         void this.startTrainerFight(client.sessionId, seat, talk.conversation, next.trainer);
         return;
       }
+      if (next.kind === 'callStorm') {
+        // The storm desk does not call great storms yet: the bell is refused and the talk stays.
+        this.refuse(client, CLIENT_MESSAGES.talkNext, 'notNow');
+        return;
+      }
       if (next.kind === 'refused' || next.kind === 'failed') {
         this.refuse(client, CLIENT_MESSAGES.talkNext, 'invalid');
         if (next.kind === 'failed') {
@@ -2099,7 +2104,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
     /** Tells everyone how the storm ended, and owes each helper of a calmed one their reward. */
     private stormEnded({ storm, end }: StormEnded) {
       for (const [sessionId, seat] of this.seats) {
-        const message: StormEndedMessage = { island: storm.island, end, helped: storm.helpers.includes(seat.playerId) };
+        const message: StormEndedMessage = { kind: 'storm', island: storm.island, end, helped: storm.helpers.includes(seat.playerId) };
         this.clients.get(sessionId)?.send(SERVER_MESSAGES.stormEnded, message);
       }
       if (end === 'calmed') for (const helper of storm.helpers) this.stormRewardsOwed.set(helper, { island: storm.island, at: now() });
@@ -2118,7 +2123,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
       if ((profiles.get(seat.playerId)?.createdAt ?? Infinity) > owed.at) return;
       const { island } = owed;
       const { progress: next, reward } = stormReward(seat.progress, world.storms, story);
-      const message: StormRewardMessage = { ...reward, island };
+      const message: StormRewardMessage = { ...reward, kind: 'storm', island };
       this.applyStory(sessionId, seat, { progress: next, changes: [] }, { ...NO_EXTRAS, last: [{ type: SERVER_MESSAGES.stormReward, message }] });
       log.info('storm reward given', { roomId: this.roomId, playerId: seat.playerId, island, items: reward.items.length, creatures: reward.creatures.length });
     }

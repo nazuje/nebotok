@@ -6,7 +6,7 @@
 // all exist and name only types, weather, moves, species and treats that the others define, and
 // pass the arena's checks against creatures/arena.json (core arenaLinkProblems); so must
 // encounters.json, starters.json and creatures/renamed.json, and each map's tall grass and shrines must name a zone in
-// encounters.json and a shrine in shrines.json. storms.json must name a declared flag and items that exist. The story files (npcs.json, dialogue/, quests.json,
+// encounters.json and a shrine in shrines.json. storms.json must name a declared flag and items that exist; great-storm.json too, and its island's map must have its eye mark on open paths. The story files (npcs.json, dialogue/, quests.json,
 // story.json, inventory.json) and the skill files (skills.json, spots.json, recipes.json,
 // stations.json, jobs.json) must link up (core storyProblems, skillProblems) and to the maps
 // (storyMapProblems). Art (content/art/) must hold every sprite that avatars, creatures, weather,
@@ -28,6 +28,7 @@ import {
   ShrinesFile,
   StartersFile,
   StormsFile,
+  GreatStormFile,
   WorldSettings,
   battleContentProblems,
   checkContentFile,
@@ -45,6 +46,8 @@ import {
   storyContentProblems,
   storyMapProblems,
   stormProblems,
+  greatStormProblems,
+  stormBellFlags,
 } from '../packages/core/src/index.ts';
 import { artPixels, pngProblems, renderTileset } from './lib/art.mjs';
 import { checkClips } from './voice/clips.mjs';
@@ -177,6 +180,12 @@ function checkStory(battle, maps, encounters, shrines) {
   else {
     const storms = stormProblems(StormsFile.parse(parsed.get('storms.json')), story);
     if (storms.length) fail('storms.json', storms);
+  }
+  if (!parsed.has('great-storm.json')) fail('great-storm.json', ['content/great-storm.json is missing; the game needs it']);
+  else if (world) {
+    const great = GreatStormFile.parse(parsed.get('great-storm.json'));
+    const greatLinks = greatStormProblems(great, { flags: story.flags, items: story.items, islands: WorldSettings.parse(world).islands, maps, bells: stormBellFlags(story) });
+    if (greatLinks.length) fail('great-storm.json', greatLinks);
   }
   checkVoice({ ...storyFiles, moves: parsed.get(BATTLE_FILES.moves), strings: parsed.get('strings.json'), together: parsed.get('together.json'), world });
 }
