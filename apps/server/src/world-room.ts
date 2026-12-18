@@ -105,8 +105,8 @@ import {
   wakeAfterFainting,
   wakePoint,
   welcome,
+  wildFightMind,
   wildLoadout,
-  wildMindFor,
   withIntent,
   type ArenaJoinMessage,
   type ArenaResultMessage,
@@ -1005,7 +1005,7 @@ export function worldRoom({ log, world, profiles, progress, trades, stormRequest
           weather: zone?.weather ?? null,
         });
         seat.progress = markSeen(seat.progress, wild.species);
-        return { setup, minds: [{ side: 1, mind: wildMindFor(turtle) }] };
+        return { setup, minds: [{ side: 1, mind: wildFightMind(setup, turtle, arenaContent.arena) }] };
       });
     }
 

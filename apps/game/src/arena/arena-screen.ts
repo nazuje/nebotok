@@ -6,6 +6,7 @@ import { el, pictureButton } from '../dom.ts';
 import { healthLevel } from '../health-level.ts';
 import type { WokeAway } from '../islands.ts';
 import { pictureIcon, weatherIcon } from '../pictures.ts';
+import { speakerButton } from '../speaker-button.ts';
 import { format, text } from '../strings.ts';
 import { levelBadge } from './arena-buttons.ts';
 import type { BadgeTone, Popup } from './arena-juice.ts';
@@ -15,7 +16,8 @@ import type { BadgeTone, Popup } from './arena-juice.ts';
  * level badge coloured by the level gap, and health with a trail of what was just lost), the
  * island's weather in the corner, the damage numbers over the creatures, the parts the controls
  * fill in, and the result once the server has settled the fight, with a picture for every ending
- * so it reads without words. Your card has a yellow edge, and an arrow to the shrine under it when
+ * so it reads without words. After wild fights lost in a row (turtle-offer.ts) the result offers
+ * the turtle setting, with a turtle and a big tick and cross in place of Continue. Your card has a yellow edge, and an arrow to the shrine under it when
  * your creature came in hurt. A duel's watcher has no side of their own, so no yellow edge, and gets
  * Stop watching, a one-tap button, instead of the controls; everyone sees when the fight waits for
  * a player.
@@ -41,6 +43,18 @@ export type ArenaScreenView = {
   readonly waiting: boolean;
   /** The island your fainted team woke on, when it is not the one the fight was on. */
   readonly away: WokeAway | null;
+  /** Whether the result offers the turtle setting. */
+  readonly turtleOffer: boolean;
+};
+
+export type ArenaScreenOptions = {
+  continue(): void;
+  unwatch(): void;
+  /** The answer to the turtle offer: either closes the result, and a yes turns the setting on. */
+  turtle(yes: boolean): void;
+  /** Whether `words` have a voice clip, and plays it, for a speaker button. */
+  canSay(words: string): boolean;
+  say(words: string): void;
 };
 
 export type ArenaScreen = {
@@ -148,7 +162,7 @@ function rewardRow(reward: ArenaResultMessage['rewards'][number], team: readonly
   ]);
 }
 
-export function createArenaScreen(root: HTMLElement, options: { continue(): void; unwatch(): void }): ArenaScreen {
+export function createArenaScreen(root: HTMLElement, options: ArenaScreenOptions): ArenaScreen {
   const cards = [makeCard('mine'), makeCard('theirs')] as const;
   const leave = el('button', { className: 'arena-leave', attrs: { type: 'button' } });
   const top = el('div', { className: 'arena-top' }, [cards[0].root, cards[1].root, leave]);
@@ -186,11 +200,24 @@ export function createArenaScreen(root: HTMLElement, options: { continue(): void
     weather.replaceChildren(...(type === '' ? [] : [weatherIcon(type, 40, { label: weatherName(type, language) })]));
   }
 
+  /** The turtle offer: a turtle, its line with a speaker button, and a big cross and tick. */
+  function turtleOffer(language: Language): HTMLElement {
+    const line = text('arena.turtleOffer', language);
+    return el('div', { className: 'arena-turtle-offer', attrs: { role: 'group', 'aria-label': line } }, [
+      pictureIcon('turtle', 64, { className: 'arena-turtle-offer-picture' }),
+      el('p', { className: 'arena-turtle-offer-line' }, [el('span', { text: line }), ...(options.canSay(line) ? [speakerButton('arena-speaker', text('speech.play', language), () => options.say(line))] : [])]),
+      el('div', { className: 'arena-turtle-answers' }, [
+        pictureButton('secondary arena-turtle-no', pictureIcon('cross', 48), text('arena.turtleNo', language), () => options.turtle(false)),
+        pictureButton('primary arena-turtle-yes', pictureIcon('check', 48), text('arena.turtleYes', language), () => options.turtle(true)),
+      ]),
+    ]);
+  }
+
   function renderResult(view: ArenaScreenView, language: Language) {
     const shown = view.result;
     result.hidden = shown === null;
     root.dataset.ended = String(shown !== null);
-    const key = JSON.stringify([language, shown, view.team.map((creature) => [creature.species, creature.level, creature.xp]), view.away?.id]);
+    const key = JSON.stringify([language, shown, view.team.map((creature) => [creature.species, creature.level, creature.xp]), view.away?.id, view.turtleOffer]);
     if (!shown || key === resultKey) return;
     resultKey = key;
     const ending = endingOf(shown, view.watching, view.away);
@@ -208,7 +235,7 @@ export function createArenaScreen(root: HTMLElement, options: { continue(): void
         { className: 'arena-rewards' },
         shown.rewards.map((reward) => rewardRow(reward, view.team, language)),
       ),
-      proceed,
+      view.turtleOffer ? turtleOffer(language) : proceed,
     );
   }
 

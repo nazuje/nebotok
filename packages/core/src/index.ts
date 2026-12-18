@@ -633,7 +633,7 @@ export { knockFor, healthPermille, SLOW_HOLD_TICKS } from './arena/hits.ts';
 export { abilityOf, aimOf, fanOf, inCone, isBusy, type Ability, type AbilityOf } from './arena/abilities.ts';
 export type { Aim } from './arena/working.ts';
 export { ArenaInputRun, ArenaGoldenFile, arenaReplay, arenaReplayHash, type ArenaReplay } from './arena/golden.ts';
-export { createBrain, directionOf, mindFight, wildInput, wildLoadout, wildMindFor, type Brain, type MindStep } from './arena/mind.ts';
+export { MASHER, createBrain, directionOf, masherInput, mindFight, mindWildFight, wildFightMind, wildInput, wildLoadout, wildMindFor, type Brain, type FightMindName, type MindStep } from './arena/mind.ts';
 export {
   TreatStack,
   WildTeamEntry,
@@ -657,7 +657,8 @@ export {
   type FightStepResult,
 } from './arena/fight-state.ts';
 export { fightStart, fightStep } from './arena/fight.ts';
-export { ENTRY_GRACE_TICKS } from './arena/wild-fight.ts';
+export { ENTRY_GRACE_TICKS, teamLevelsAhead, wildHealthPercent } from './arena/wild-fight.ts';
+export { masherWildFights, type MasherWildOptions, type MasherWildReport } from './arena/wild-sim.ts';
 export { ROUNDS, ROUND_WINS, roundsGiveUp } from './arena/rounds.ts';
 export { defaultPickOrder, isPickOrder, pickCount, togglePick } from './arena/picks.ts';
 export {

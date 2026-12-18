@@ -1,8 +1,10 @@
 // Plays the computer's BOT mind against the WILD and WILD_EASIER minds, every species against
 // every species at levels 5, 10 and 20, and prints how the fights go next to the balance targets in
 // docs/arena.md: how often BOT wins, how fights end, how long they last, how many reach the storm,
-// how a type advantage moves the wins, and how much each shape deals a cast.
-//   node scripts/arena-sim.mjs [--seeds 1] [--levels 5,10,20] [--plus 0] [--shapes-level 40] [--arena <file>]
+// how a type advantage moves the wins, and how much each shape deals a cast. Then MASHER, a young
+// child's play, through whole wild fights against wild creatures 2 below to 2 above its level,
+// with the turtle setting off and on, next to its own targets.
+//   node scripts/arena-sim.mjs [--seeds 1] [--masher-seeds 2] [--levels 5,10,20] [--plus 0] [--shapes-level 40] [--arena <file>]
 // BOT plays a player's creature with its default loadout (the turtle setting on against
 // WILD_EASIER); the wild creature has `wildLoadout`. `--plus 4` makes the wild creature 4 levels
 // higher. `--shapes-level` adds a BOT against WILD round at a level where every shape is learned,
@@ -10,11 +12,12 @@
 // before changing the real one.
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { defaultLoadout, loadArenaContent, mindFight, wildLoadout } from '../packages/core/src/index.ts';
+import { defaultLoadout, loadFightContent, masherWildFights, mindFight, wildLoadout } from '../packages/core/src/index.ts';
 
 const { values } = parseArgs({
   options: {
     seeds: { type: 'string', default: '1' },
+    'masher-seeds': { type: 'string', default: '2' },
     levels: { type: 'string', default: '5,10,20' },
     plus: { type: 'string', default: '0' },
     'shapes-level': { type: 'string', default: '40' },
@@ -22,13 +25,16 @@ const { values } = parseArgs({
   },
 });
 const seeds = Number(values.seeds);
+const masherSeeds = Number(values['masher-seeds']);
 const levels = values.levels.split(',').map(Number);
 const plus = Number(values.plus);
 const shapesLevel = Number(values['shapes-level']);
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../content/creatures/${name}.json`, import.meta.url), 'utf8'));
 const arena = values.arena ? JSON.parse(readFileSync(values.arena, 'utf8')) : read('arena');
-const content = loadArenaContent({ arena, rules: read('battle-rules'), species: read('species'), moves: read('moves'), weather: read('weather') });
+const items = JSON.parse(readFileSync(new URL('../content/items.json', import.meta.url), 'utf8'));
+const fightContent = loadFightContent({ arena, rules: read('battle-rules'), species: read('species'), moves: read('moves'), weather: read('weather'), items });
+const content = fightContent;
 const species = [...content.species.keys()].toSorted();
 const SECOND = 60;
 
@@ -163,4 +169,32 @@ console.log(`  ${check(botWinShare >= 0.75 && botWinShare <= 0.9)}  BOT wins 75 
 console.log(`  ${swing === null ? '-' : check(swing >= 10 && swing <= 20)}  a type advantage moves it about 15 points: ${swing === null ? 'no matchups' : `${swing.toFixed(1)} points each way`}`);
 console.log(`  ${check(worstRatio <= 1.5)}  no shape deals more than 1.5× its kind's average: at most ${worstRatio.toFixed(2)}×`);
 console.log(`  ${check(ringOutShare >= 0.2 && ringOutShare <= 0.45)}  ring-outs end 20 to 45% of fights: ${(100 * ringOutShare).toFixed(1)}%`);
+// A young child's play through real wild fights (docs/arena.md, "A child's play"): MASHER walks
+// straight at the wild creature and taps ready buttons twice a second; the wild creature plays the
+// mind the arena room gives it, at full health shares from arena.json `wild`.
+console.log(`\nMASHER against wild creatures (wild-sim.ts), every pair, ${masherSeeds} seed(s) each:`);
+console.log('turtle  level  wild  fights  MASHER wins  ring-out  time-up  mean length');
+const masherRows = [];
+for (const turtle of [false, true]) {
+  for (const level of levels) {
+    for (const gap of [-2, -1, 0, 1, 2]) {
+      const row = masherWildFights({ level, gap, turtle, seeds: masherSeeds }, fightContent);
+      masherRows.push(row);
+      const below = gap === 0 ? 'same' : `${gap > 0 ? '+' : ''}${gap}`;
+      console.log(`${(turtle ? 'on' : 'off').padEnd(6)}  ${String(level).padStart(5)}  ${below.padStart(4)}  ${String(row.fights).padStart(6)}  ${percent(row.wins, row.fights).padStart(11)}  ${percent(row.ringOuts, row.fights).padStart(8)}  ${percent(row.timeUps, row.fights).padStart(7)}  ${row.meanSeconds.toFixed(1).padStart(9)} s`);
+    }
+  }
+}
+const masherWorst = (test, pick) => Math.min(...masherRows.filter(test).map(pick));
+const lower = (row) => !row.turtle && row.gap < 0;
+const winShare = (row) => row.wins / row.fights;
+const worstLower = masherWorst(lower, winShare);
+const worstEven = masherWorst((row) => !row.turtle && row.gap === 0, winShare);
+const longestLower = Math.max(...masherRows.filter(lower).map((row) => row.meanSeconds));
+const worstTurtle = masherWorst((row) => row.turtle && row.gap < 0, winShare);
+console.log('\nTargets (docs/arena.md "Balance targets"), MASHER in wild fights, at each level:');
+console.log(`  ${check(worstLower >= 0.85)}  wins at least 85% against a wild creature 1 or 2 levels lower: at least ${(100 * worstLower).toFixed(1)}%`);
+console.log(`  ${check(worstEven >= 0.6)}  wins at least 60% at the same level: at least ${(100 * worstEven).toFixed(1)}%`);
+console.log(`  ${check(longestLower <= 40)}  a fight against a lower wild creature lasts 40 s or less on average: at most ${longestLower.toFixed(1)} s`);
+console.log(`  ${check(worstTurtle >= 0.95)}  with the turtle on, wins at least 95% against a lower wild creature: at least ${(100 * worstTurtle).toFixed(1)}%`);
 console.log(`\n${((performance.now() - started) / 1000).toFixed(1)} s`);

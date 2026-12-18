@@ -123,7 +123,11 @@ const arena = createArena({
   learned: (moves) => battles.learned(moves),
   watcher: () => view.shown(performance.now()).some((player) => player.self && player.watching),
   standing: () => view.standing()?.map.id ?? null,
-  readAloud: (words) => speech.onHint(words),
+  readAloud: (words, then) => speech.onHint(words, then),
+  canSay: (words) => speech.has(null, words),
+  say: (words) => speech.say(null, words),
+  turtle: () => playerSettings.turtle(),
+  turnTurtleOn: () => playerSettings.toggleTurtle(),
   sound,
   cries,
 });

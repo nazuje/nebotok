@@ -17,7 +17,8 @@
 // the score between rounds and finish. Trainer runs (#156) stand beside Vetrinka with the first
 // chapter done, take her challenge in a talk, pick three, win the best of 3 against her trainer
 // made easy for the check, and see the talk come back at her won line once the result is put
-// away, with her first win's treats and flag saved. An iPhone, an iPad and 360px wide, in both
+// away, with her first win's treats and flag saved. Turtle runs (#273) lose two wild fights in a
+// row with the turtle setting off, see the second result offer it, read aloud, and take it. An iPhone, an iPad and 360px wide, in both
 // languages across the two browsers. Back in the world, the team button shows the shrine while a
 // creature's bar is no longer green. Fails on any console error, failed or outside request, small touch target or
 // sideways scrolling.
@@ -35,7 +36,8 @@ import { PLAYER_SPAWN, arenaContentOf, createSave, defaultSettings, emptyProgres
 import { BROWSERS, DEVICES, animationsSettled, makeThumb, nextFrames, openTalk, presetLanguage, readState, reportCspViolations, screenshot, servedMap, talkThrough, until, watch } from './lib/game-page.mjs';
 import { inTurn, poll, sleep } from './lib/in-turn.mjs';
 import { ROOT, freePort } from './lib/server-process.mjs';
-import { arenaName, runTag, trainerName } from './lib/test-players.mjs';
+import { arenaName, runTag, trainerName, turtleName } from './lib/test-players.mjs';
+import { clipFor } from './lib/voice-check.mjs';
 
 const { values } = parseArgs({ options: { out: { type: 'string' }, browser: { type: 'string' } } });
 const chosen = BROWSERS.find((browser) => browser.name === values.browser);
@@ -66,6 +68,12 @@ const FIGHT_MS = 40_000;
 /** The storm's first warning comes 2 s before its first shrink, at 18 s, which takes half a second more. */
 const STORM_WAIT_MS = 30_000;
 const STORM_STEP_MS = 6_000;
+/**
+ * How long a storm run attacks for its first strong number before it holds off for the storm. A wild
+ * creature far below the team comes in at half health, so after the storm the next strong hit may
+ * be the knockout, whose number the result covers.
+ */
+const STORM_STRONG_MS = 8_000;
 const ROUNDS_MS = 120_000;
 const STEER_MS = 350;
 const WINS = new Set(['won', 'wonByRingOut']);
@@ -102,6 +110,7 @@ const RUNS = {
     { where: 'iphone-portrait', language: 'sl', steer: 'touch', level: 20, plan: 'rounds', lagMs: 0 },
     { where: '360px', language: 'en', steer: 'keys', level: 20, plan: 'rounds', lagMs: 0, sounds: false },
     { where: 'iphone-portrait', language: 'sl', steer: 'touch', level: 20, plan: 'trainer', lagMs: 0 },
+    { where: 'iphone-portrait', language: 'sl', steer: 'touch', level: 2, plan: 'turtle', lagMs: 0, fights: 2 },
   ],
   webkit: [
     { where: 'iphone-portrait', language: 'sl', steer: 'keys', level: 20, plan: 'befriend', lagMs: 50 },
@@ -109,6 +118,7 @@ const RUNS = {
     { where: '360px', language: 'en', steer: 'keys', level: ARENA.buttons[1], plan: 'leave', lagMs: 0 },
     { where: 'ipad-landscape', language: 'sl', steer: 'mouse', level: 20, plan: 'rounds', lagMs: 0 },
     { where: 'ipad-landscape', language: 'en', steer: 'mouse', level: 20, plan: 'trainer', lagMs: 0 },
+    { where: 'ipad-landscape', language: 'en', steer: 'keys', level: 2, plan: 'turtle', lagMs: 0, fights: 2 },
   ],
 }[chosen.name];
 
@@ -174,7 +184,7 @@ const wildOf = (run) => ({ species: wildSpecies, level: run.plan === 'befriend' 
 /** A player standing at the spawn with `team` (two creatures of `level`) and treats (the wild creature's favourite, to befriend it), saved in this server's database. */
 async function preparePlayer(run, team = [newCreature(STARTERS[0], run.level, world.battle), newCreature(STARTERS[1], run.level, world.battle)]) {
   const trainer = run.plan === 'trainer';
-  const name = (trainer ? trainerName : arenaName)(chosen.name, run.where, run.language, TAG);
+  const name = (trainer ? trainerName : run.plan === 'turtle' ? turtleName : arenaName)(chosen.name, run.where, run.language, TAG);
   const made = await services.profiles.create({ name, avatar: 'green' });
   if (!made.ok) throw new Error(`arena-check: making ${name}: ${made.error}`);
   const position = { map: world.map.id, ...(trainer ? besideTrainer() : world.map.spawns[PLAYER_SPAWN]), facing: 'down' };
@@ -462,7 +472,7 @@ async function fightProblems(page, state, run) {
  * what it found wrong, its notes and screenshots, and `signIn` to the world as that player.
  */
 async function openRun(browser, run, team) {
-  const label = `${chosen.name}-${run.where}-${run.language}${run.plan === 'rounds' || run.plan === 'trainer' ? `-${run.plan}` : ''}`;
+  const label = `${chosen.name}-${run.where}-${run.language}${['rounds', 'trainer', 'turtle'].includes(run.plan) ? `-${run.plan}` : ''}`;
   const problems = [];
   const notes = [];
   const screenshots = [];
@@ -492,7 +502,7 @@ async function openRun(browser, run, team) {
   };
   const signIn = async () => {
     // The net meters are for the wild fights' walk; the pick screen is checked without them.
-    await tab.goto(`${base}/?test=1${run.plan === 'rounds' || run.plan === 'trainer' ? '' : '&net=1'}`);
+    await tab.goto(`${base}/?test=1${['rounds', 'trainer', 'turtle'].includes(run.plan) ? '' : '&net=1'}`);
     await until(tab, (s) => s.screen === 'profiles', 'the profile list');
     await tab.locator(`.profile-card[data-profile-id="${player.id}"]`).tap();
     await until(tab, (s) => s.screen === 'world' && s.connection === 'connected' && s.progress?.team.length === (team?.length ?? 2), 'the world as the arena player');
@@ -629,7 +639,7 @@ async function checkRun(browser, run) {
       expect(most.shake === 0 && juice?.shake === 0 && juice?.shaken === 0 && juice?.stops === 0 && juice?.sparks === 0, `under reduced motion a hit shook the island ${juice?.shaken}px, held ${juice?.stops} hit-stops and threw ${juice?.sparks} sparks`);
       await holdLeave(page);
     } else {
-      state = await fightOn(page, run, { endsBy: Date.now() + 2_500, stopWhen: (s) => ended(s) || (run.plan === 'storm' && strong.shot), seen });
+      state = await fightOn(page, run, { endsBy: Date.now() + (run.plan === 'storm' ? STORM_STRONG_MS : 2_500), stopWhen: (s) => ended(s) || (run.plan === 'storm' && strong.shot), seen });
       await shot('1-fight');
       if (run.plan === 'storm') {
         state = await fightOn(page, run, { endsBy: Date.now() + STORM_WAIT_MS, stopWhen: (s) => ended(s) || s.arena?.drawn?.warning === true, plan: holdOff });
@@ -873,7 +883,69 @@ async function checkTrainerRun(browser, run) {
   results.push({ label: `${opened.label} (trainer)`, ok: problems.length === 0, problems, notes, screenshots: opened.screenshots });
 }
 
-const CHECKS = { rounds: checkRoundsRun, trainer: checkTrainerRun };
+/** A turtle run's creature, and the far stronger wild creature that beats it. */
+const LOSE_LEVEL = 2;
+const BEATS_LEVEL = 30;
+/** Keeps to the middle and presses nothing, so the wild creature wins. */
+const standBy = (state) => ({ push: towardMiddle(state), press: null });
+
+/** Plays a wild fight against a creature at `BEATS_LEVEL`, standing by, to its result: the state then. */
+async function loseFight(opened, run) {
+  const { player, tab } = opened;
+  await startFight(player.id, { species: wildSpecies, level: BEATS_LEVEL });
+  await until(tab, (s) => s.screen === 'arena' && s.arena?.joined && s.arena.phase === 'fighting' && s.arena.mine !== null, 'the arena fight on screen', 15_000);
+  await fightOn(tab, run, { endsBy: Date.now() + FIGHT_MS, stopWhen: ended, plan: standBy });
+  const state = await until(tab, ended, 'the fight result', 10_000);
+  await tab.locator('#arena .arena-result').waitFor({ state: 'visible', timeout: 5_000 });
+  return state;
+}
+
+/**
+ * The turtle offer (#273): a player with the turtle setting off loses two wild fights in a row. The
+ * first result has only Continue; the second offers the turtle with its picture, a cross and a tick,
+ * and asks for the offer's clip while "Read to me" is on. The tick turns the setting on, saved with
+ * the player, and puts the result away.
+ */
+async function checkTurtleRun(browser, run) {
+  const opened = await openRun(browser, run, [{ ...newCreature(STARTERS[0], LOSE_LEVEL, world.battle), hp: 1 }]);
+  const { tab, problems, notes, expect, shot, fits } = opened;
+  const line = STRINGS['arena.turtleOffer'][run.language];
+  try {
+    await opened.signIn();
+    expect((await readState(tab)).turtle === false, 'the turtle setting is not off for a new player');
+    let state = await loseFight(opened, run);
+    expect(state.arena.result.outcome?.result === 'lost' && state.arena.turtleOffer === false, `the first fight ended ${state.arena.result.outcome?.result} with the offer ${state.arena.turtleOffer}, not lost without it`);
+    expect(await tab.locator('#arena .arena-continue').isVisible(), 'the first lost fight shows no Continue');
+    await tab.locator('#arena .arena-continue').tap();
+    await until(tab, (s) => s.screen === 'world' && s.arena === null && s.players.find((each) => each.self)?.inBattle === false, 'the world after the first fight', 10_000);
+    state = await loseFight(opened, run);
+    expect(state.arena.result.outcome?.result === 'lost' && state.arena.turtleOffer === true, `the second fight ended ${state.arena.result.outcome?.result} with the offer ${state.arena.turtleOffer}, not lost with it`);
+    await tab.locator('#arena .arena-turtle-offer').waitFor({ state: 'visible', timeout: 5_000 });
+    const clip = clipFor(run.language, null, line);
+    const read = await until(tab, (s) => s.voice.clip === clip, 'the offer read aloud', 5_000).catch(() => readState(tab));
+    expect(clip !== null && read.voice.clip === clip, `with "Read to me" on, the offer asked for ${read.voice.clip}, not ${clip}`);
+    const shown = (await tab.locator('#arena .arena-turtle-offer-line').textContent())?.trim();
+    expect(shown === line, `the offer says "${shown}", not "${line}"`);
+    expect((await tab.locator('#arena .arena-turtle-offer-picture[data-picture="pictures/turtle"]').count()) === 1, 'the offer shows no turtle');
+    expect((await tab.locator('#arena .arena-turtle-yes [data-picture="pictures/check"]').count()) === 1 && (await tab.locator('#arena .arena-turtle-no [data-picture="pictures/cross"]').count()) === 1, 'the offer shows no tick and cross');
+    expect(!(await tab.locator('#arena .arena-continue').isVisible()), 'Continue shows beside the offer');
+    await animationsSettled(tab, 1_500);
+    await fits('the turtle offer');
+    await shot('1-turtle-offer');
+    await tab.locator('#arena .arena-turtle-yes').tap();
+    await until(tab, (s) => s.screen === 'world' && s.arena === null && s.turtle === true, 'the world with the turtle on', 10_000);
+    const saved = await poll(() => services.progress.load(opened.player.id)?.data.settings.turtle === true, { deadline: Date.now() + 5_000 });
+    expect(saved, `the save keeps the turtle ${JSON.stringify(services.progress.load(opened.player.id)?.data.settings)}`);
+    notes.push(`two lost fights, the offer read as ${read.voice.clip}, the turtle on`);
+  } catch (error) {
+    problems.push(error.message.split('\n')[0]);
+  } finally {
+    await opened.close();
+  }
+  results.push({ label: `${opened.label} (turtle offer)`, ok: problems.length === 0, problems, notes, screenshots: opened.screenshots });
+}
+
+const CHECKS = { rounds: checkRoundsRun, trainer: checkTrainerRun, turtle: checkTurtleRun };
 
 try {
   const browser = await chosen.type.launch(chosen.options);
@@ -890,8 +962,9 @@ try {
   await gameServer.gracefullyShutdown(false);
   services.close();
   const serverProblems = lines.filter((line) => line.level === 'error').map((line) => `server error log: ${line.msg}`);
-  const closed = await poll(() => lines.filter((line) => line.msg === 'fight settled').length === RUNS.length, { deadline: Date.now() + 1_000 });
-  if (!closed) serverProblems.push(`the server settled ${lines.filter((line) => line.msg === 'fight settled').length} fights, not ${RUNS.length}`);
+  const fights = RUNS.reduce((sum, run) => sum + (run.fights ?? 1), 0);
+  const closed = await poll(() => lines.filter((line) => line.msg === 'fight settled').length === fights, { deadline: Date.now() + 1_000 });
+  if (!closed) serverProblems.push(`the server settled ${lines.filter((line) => line.msg === 'fight settled').length} fights, not ${fights}`);
   results.push({ label: 'server', ok: serverProblems.length === 0, problems: serverProblems, screenshots: [] });
   writeFileSync(join(out, 'logs', `arena-check-${chosen.name}-server.log`), `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`);
   rmSync(dataDir, { recursive: true, force: true });
