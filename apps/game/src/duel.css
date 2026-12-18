@@ -133,8 +133,9 @@
   min-height: var(--tap);
 }
 
-/* The player card while the other courier is busy (trading, fighting, talking or in a duel): its asks are greyed out. */
-.duel-card button:disabled {
+/* The player card while the other courier is busy (trading, fighting, talking or in a duel): its asks are greyed out. Duel asks are dimmed the same while your own team cannot duel, and a tap says why. */
+.duel-card button:disabled,
+.duel-card button.dimmed {
   opacity: 0.45;
   filter: grayscale(1);
 }

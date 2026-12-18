@@ -165,6 +165,7 @@ const duels = createDuels(element<HTMLElement>('#duel'), {
     const map = view.standing()?.map.id;
     return tile && map ? { map, ...tile } : null;
   },
+  team: () => battles.progress()?.team ?? [],
   requests,
   speech,
   toast: (id) => hud.toast(id, 'news'),

@@ -1,10 +1,11 @@
-import { CLIENT_MESSAGES, DUEL_ANSWER_MS, SERVER_MESSAGES, inDuelReach, inTradeReach, type DuelAnsweredMessage, type DuelAskedMessage, type DuelCreature, type Language, type Placed, type Point, type Refused, type StringId } from '@nebotok/core';
+import { CLIENT_MESSAGES, DUEL_ANSWER_MS, SERVER_MESSAGES, canDuel, inDuelReach, inTradeReach, type DuelAnsweredMessage, type DuelAskedMessage, type DuelCreature, type Language, type PictureId, type Placed, type Point, type Refused, type StringId, type TeamCreature } from '@nebotok/core';
 import { levelBadge } from './arena/arena-buttons.ts';
 import { avatarPortrait } from './avatars.ts';
 import { speciesName } from './battle-content.ts';
 import type { WorldRoom } from './connection.ts';
 import { creaturePortrait } from './creature-art.ts';
 import { el, pictureButton } from './dom.ts';
+import { NOTE_LINES, duelCardExplains, duelOffer, type DuelNote } from './duel-offer.ts';
 import { pictureIcon } from './pictures.ts';
 import type { RequestPacer } from './request-pacer.ts';
 import { speakerButton } from './speaker-button.ts';
@@ -15,7 +16,7 @@ import type { ShownPlayer } from './world-view.ts';
 
 export type DuelOverlay = 'duel';
 
-/** The duel card up, for the test hook: the player card (`menu`), your ask waiting, an ask to answer, or a duel to watch. */
+/** The duel card up, for the test hook: the player card (`menu`), your ask waiting, an ask to answer, a duel to watch, or a note on why a duel cannot be asked. */
 export type TestDuel = { kind: Shown['kind']; with: string; even: boolean | null; creatures: DuelCreature[]; leftMs: number };
 
 export type DuelsOptions = {
@@ -24,6 +25,8 @@ export type DuelsOptions = {
   couriers(): readonly ShownPlayer[];
   /** Your courier's island map and tile as this page predicts it. */
   standing(): Placed | null;
+  /** Your own team as the server last sent it: the duel asks are dimmed while it cannot duel. */
+  team(): readonly TeamCreature[];
   requests: RequestPacer;
   speech: Pick<Speech, 'onHint' | 'say' | 'has'>;
   toast(id: StringId): void;
@@ -54,9 +57,10 @@ type Shown =
   | { readonly kind: 'menu'; readonly with: string }
   | { readonly kind: 'watch'; readonly with: string }
   | { readonly kind: 'asking'; readonly with: string; readonly even: boolean }
-  | { readonly kind: 'asked'; readonly with: string; readonly even: boolean; readonly creatures: readonly DuelCreature[]; readonly until: number };
+  | { readonly kind: 'asked'; readonly with: string; readonly even: boolean; readonly creatures: readonly DuelCreature[]; readonly until: number }
+  | { readonly kind: DuelNote; readonly with: string };
 
-const LABELS: Readonly<Record<Shown['kind'], StringId>> = { menu: 'trade.button', watch: 'duel.watchTitle', asking: 'duel.challenge', asked: 'duel.asked' };
+const LABELS: Readonly<Record<Shown['kind'], StringId>> = { menu: 'trade.button', watch: 'duel.watchTitle', asking: 'duel.challenge', asked: 'duel.asked', ...NOTE_LINES };
 
 /** Whether the duel is an even match or at real levels, as a picture and words. */
 const evenPicture = (even: boolean, language: Language) =>
@@ -70,7 +74,9 @@ const evenPicture = (even: boolean, language: Language) =>
  * big tick and cross, gone after DUEL_ANSWER_MS as the server declines by itself; "Read to me"
  * reads its line. A yes starts the duel with `arena.join`, which the arena screen takes from there.
  * A tap on a courier showing the duel mark, from any distance, offers to watch it: `duel.watch`
- * answers with `arena.join` for a watcher seat.
+ * answers with `arena.join` for a watcher seat. While your own team has fewer than three standing
+ * creatures the duel asks are dimmed, and a tap shows a note saying a duel needs three; an ask the
+ * server turns down `notNow` shows a note that the other courier might not be able to duel now.
  */
 export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
   let room: WorldRoom | null = null;
@@ -113,6 +119,12 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     set(null);
   }
 
+  /** Shows a note in place of the card, read aloud while "Read to me" is on. */
+  function note(kind: DuelNote, about: string) {
+    set({ kind, with: about });
+    options.speech.onHint(text(NOTE_LINES[kind], options.language()));
+  }
+
   function watch(who: string) {
     send(CLIENT_MESSAGES.duelWatch, { who });
     set(null);
@@ -132,14 +144,25 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     options.trade(to);
   }
 
-  /** The player card: who they are, Trade, and a duel while arena fights are on and they stand near enough. Asks are greyed out while they are busy. */
+  /**
+   * The player card: who they are, Trade, and a duel while arena fights are on and they stand near
+   * enough. Asks are greyed out while they are busy; the duel asks are dimmed while your own team
+   * cannot duel, and still tappable, to say why.
+   */
   function menu(to: string, language: Language): Node[] {
     const player = courier(to);
     const from = options.standing();
-    const duel = arena && from !== null && player !== null && inDuelReach(from, { map: from.map, ...player.tile });
+    const offer = duelOffer(arena, from !== null && player !== null && inDuelReach(from, { map: from.map, ...player.tile }), options.team());
+    const duel = offer !== 'none';
     const free = !busy(to);
     const asks = (made: HTMLButtonElement) => {
       made.disabled = !free;
+      return made;
+    };
+    const duelAsk = (className: string, picture: PictureId, label: StringId, even: boolean) => {
+      if (offer === 'ready') return asks(pictureButton(className, pictureIcon(picture, 48), text(label, language), () => ask(to, even)));
+      const made = asks(pictureButton(`${className} dimmed`, pictureIcon(picture, 48), text(label, language), () => note('needThree', to)));
+      made.setAttribute('aria-disabled', 'true');
       return made;
     };
     return [
@@ -149,8 +172,8 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
       ...(duel
         ? [
             el('p', { className: 'duel-even player-duel' }, [pictureIcon('challenge', 32), el('span', { text: text('duel.challenge', language) })]),
-            asks(pictureButton('secondary duel-even-match', pictureIcon('even-match', 48), text('duel.evenMatch', language), () => ask(to, true))),
-            asks(pictureButton('secondary duel-real-levels', pictureIcon('level-badge', 48), text('duel.realLevels', language), () => ask(to, false))),
+            duelAsk('secondary duel-even-match', 'even-match', 'duel.evenMatch', true),
+            duelAsk('secondary duel-real-levels', 'level-badge', 'duel.realLevels', false),
           ]
         : []),
       pictureButton('secondary duel-close', pictureIcon('cross', 32), text('duel.close', language), () => set(null)),
@@ -192,11 +215,25 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
     ];
   }
 
+  /** A note on why no duel can be asked: three creatures for your own team, beside their courier when it is about them. No clock, as waiting may not help. */
+  function noteCard(kind: DuelNote, about: string, language: Language): Node[] {
+    const line = text(NOTE_LINES[kind], language);
+    const faces = kind === 'needThree' ? [pictureIcon('team-three', 96)] : [...portrait(about), pictureIcon('team-three', 64)];
+    return [
+      el('div', { className: 'duel-faces' }, faces),
+      el('p', { className: 'duel-line' }, [
+        el('span', { text: line }),
+        ...(options.speech.has(null, line) ? [speakerButton('duel-speaker', text('speech.play', language), () => options.speech.say(null, line))] : []),
+      ]),
+      pictureButton('secondary duel-close', pictureIcon('cross', 32), text('duel.close', language), () => set(null)),
+    ];
+  }
+
   function draw(now: number) {
     const language = options.language();
     root.hidden = shown === null;
     if (shown?.kind === 'asked') bar.style.width = `${((Math.max(0, shown.until - now) / DUEL_ANSWER_MS) * 100).toFixed(1)}%`;
-    const next = JSON.stringify([language, shown, arena, shown ? (courier(shown.with)?.avatar ?? null) : null, shown?.kind === 'menu' && busy(shown.with)]);
+    const next = JSON.stringify([language, shown, arena, shown ? (courier(shown.with)?.avatar ?? null) : null, shown?.kind === 'menu' && busy(shown.with), shown?.kind === 'menu' && canDuel(options.team())]);
     if (next === key) return;
     key = next;
     if (!shown) return root.replaceChildren();
@@ -214,6 +251,9 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
         return watchCard(card.with, language);
       case 'asking':
         return asking(card.with, card.even, language);
+      case 'needThree':
+      case 'theyCannot':
+        return noteCard(card.kind, card.with, language);
       default:
         return asked(card, language);
     }
@@ -238,8 +278,10 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
   }
 
   function onRefused(message: Refused) {
-    // The refusal's own toast says why; the card waiting on the request goes.
-    if (message.request === CLIENT_MESSAGES.duelAsk && shown?.kind === 'asking') set(null);
+    if (message.request !== CLIENT_MESSAGES.duelAsk || shown?.kind !== 'asking') return;
+    // A "not now" gets a note here instead of a toast; any other refusal's toast says why, and the card waiting on the ask goes.
+    if (duelCardExplains(message)) note('theyCannot', shown.with);
+    else set(null);
   }
 
   return {
@@ -277,7 +319,7 @@ export function createDuels(root: HTMLElement, options: DuelsOptions): Duels {
       duel: shown && {
         kind: shown.kind,
         with: shown.with,
-        even: shown.kind === 'menu' || shown.kind === 'watch' ? null : shown.even,
+        even: shown.kind === 'asking' || shown.kind === 'asked' ? shown.even : null,
         creatures: shown.kind === 'asked' ? [...shown.creatures] : [],
         leftMs: shown.kind === 'asked' ? Math.max(0, Math.round(shown.until - now)) : 0,
       },

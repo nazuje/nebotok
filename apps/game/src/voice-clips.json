@@ -208,6 +208,7 @@
       "The storm is pushed back. A rainbow!": "f91d4417fec7c18b.mp3",
       "The storm moved on.": "957ec690a9776b92.mp3",
       "The wind blows the wrong way again. Ask Vetrinka what she saw, look out from the lookout, then ask Mehurka about the shrines.": "943bfb2e02fd5484.mp3",
+      "They might not be able to duel right now.": "c31dae7ea219bbcd.mp3",
       "This gust needs another courier beside it.": "f3bc530146bfc451.mp3",
       "To be continued…": "9014fa8ab693bce1.mp3",
       "Treats from Scratch": "915fc03aede1c505.mp3",
@@ -220,7 +221,8 @@
       "Win a battle in the rainy reeds.": "6789f82d3da35de4.mp3",
       "Win a battle in the windy grass in the south-west.": "82d37ad57f40c706.mp3",
       "Wind Readings": "17e784a623a847d7.mp3",
-      "You are here.": "4b05af1c64890eab.mp3"
+      "You are here.": "4b05af1c64890eab.mp3",
+      "You need 3 creatures that can fight.": "9e3692ae5fe6c591.mp3"
     },
     "pitch1-pace1": {
       "Friends! The little clouds visit me every day now. Float by again sometime.": "a30f0ca794c9d86c.mp3",
@@ -422,6 +424,7 @@
       "Meglica": "66eb36c1946fc8e2.mp3",
       "Menjava?": "6ac5b4f5359023b6.mp3",
       "Merjenje vetra": "c4e35d29f026e28a.mp3",
+      "Morda zdaj ne more na dvoboj.": "5d5901a519227eab.mp3",
       "Močan sunek razpihata le dva kurirja ob njem.": "cd776a274e947d57.mp3",
       "Mrzli dotik": "3f2153546d6ef05b.mp3",
       "Mrzli udarec": "75745fed8602660c.mp3",
@@ -596,6 +599,7 @@
       "Vrtinček": "109f9f487f52d5da.mp3",
       "Vsaka ekipa potrebuje bitje, ki še lahko igra.": "fb364c873d8e37df.mp3",
       "Z grmov naberi 3 oblačnice.": "201ae4499636a334.mp3",
+      "Za dvoboj potrebuješ 3 bitja, ki se lahko borijo.": "0c682351586c0862.mp3",
       "Za ta sunek potrebuješ še enega kurirja zraven.": "318f5f956727a4fd.mp3",
       "Za to v torbi ni prostora.": "7dfa950564d4444b.mp3",
       "Zmagaj v 2 bojih v visoki travi na travniku.": "f12e12430295507f.mp3",
