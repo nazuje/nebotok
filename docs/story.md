@@ -25,8 +25,8 @@ A fifth island, **Meglica** ("little mist"), opens in chapter 4. It hid under Ob
 so it is grey and soft: mist grass, mossy stones, old lanterns, a pond, rumbling grass (storm
 weather) and the mist shrine.
 
-Their wild creatures are stronger than Post Island's (levels 6 to 9, 8 to 11, 10 to 13, then 12 to
-15 on Meglica), and each has two to three gathering spots with the ingredients Post Island already
+Their wild creatures are stronger than Post Island's (levels 4 to 7, 5 to 8, 5 to 9, then 6 to 10
+on Meglica), and each has two to three gathering spots with the ingredients Post Island already
 has.
 
 ## The characters
