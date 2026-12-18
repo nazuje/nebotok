@@ -41,7 +41,7 @@ export const PICTURES = [
   'check', 'cross', 'heart', 'lock', 'clock', 'trophy', 'arrow', 'again', 'envelope', 'compass', 'footprints', 'bag-full', 'stamp', 'star-burst', 'speaker', 'flag', 'cloud-off', 'exclamation', 'puff', 'plus', 'minus', 'grown-up',
   'shape-bolt', 'shape-spray', 'shape-cone', 'shape-snare', 'shape-lunge', 'shape-burst', 'shape-puddle', 'shape-shield', 'shape-strike', 'shape-wall', 'shape-freeze', 'shape-zone', 'shape-weather',
   'kind-quick', 'kind-special', 'kind-ultimate',
-  'dash', 'treat', 'swap', 'leave', 'turtle', 'digits', 'challenge', 'watch', 'even-match', 'level-badge', 'ring-out',
+  'dash', 'treat', 'swap', 'leave', 'turtle', 'digits', 'challenge', 'watch', 'even-match', 'level-badge', 'ring-out', 'team-three',
   'trade', 'ready', 'gift',
   'emote-wave', 'emote-laugh', 'emote-dance', 'emote-jump', 'emote-thumbs-up', 'emote-sleepy', 'emote-cheer', 'emote-shrug', 'emote-heart',
   'phrase-hi', 'phrase-come-here', 'phrase-follow-me', 'phrase-look', 'phrase-help', 'phrase-thank-you', 'phrase-good-game', 'phrase-want-to-trade',

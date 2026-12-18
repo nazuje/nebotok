@@ -7,6 +7,7 @@ import { BATTLE_SCENE, BattleScene } from './battle-scene.ts';
 import { createBattleScreen, lineText } from './battle-screen.ts';
 import type { WorldRoom } from './connection.ts';
 import { element } from './dom.ts';
+import { duelCardExplains } from './duel-offer.ts';
 import { TOAST_MS, type ToastKind } from './hud.ts';
 import { teamNeedsRest } from './health-level.ts';
 import { createLearnModel, createLearnPrompt } from './learn-prompt.ts';
@@ -215,8 +216,8 @@ export function createBattles(options: BattlesOptions): Battles {
     model.receive(message, performance.now());
     learn.receive(message);
     if (message.type === SERVER_MESSAGES.refused && message.payload.request === CLIENT_MESSAGES.loadoutSet) picker.refused();
-    // Skill refusals are the skills' to explain, and a wisp's pop the storm's.
-    if (message.type === SERVER_MESSAGES.refused && !SKILL_REQUESTS.has(message.payload.request) && message.payload.request !== CLIENT_MESSAGES.stormPop) {
+    // Skill refusals are the skills' to explain, a wisp's pop the storm's, and a duel ask's "not now" the duel card's.
+    if (message.type === SERVER_MESSAGES.refused && !SKILL_REQUESTS.has(message.payload.request) && message.payload.request !== CLIENT_MESSAGES.stormPop && !duelCardExplains(message.payload)) {
       if (wasFighting && !unfinished()) options.toast('battle.interrupted', 'news');
       else options.toast(`refused.${message.payload.reason}`);
     }

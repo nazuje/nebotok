@@ -276,6 +276,8 @@
   "duel.cancel": { "en": "Take it back", "sl": "Prekliči" },
   "duel.close": { "en": "Close", "sl": "Zapri" },
   "duel.no": { "en": "No duel this time.", "sl": "Tokrat ne bo dvoboja." },
+  "duel.needThree": { "en": "You need 3 creatures that can fight.", "sl": "Za dvoboj potrebuješ 3 bitja, ki se lahko borijo." },
+  "duel.theyCannot": { "en": "They might not be able to duel right now.", "sl": "Morda zdaj ne more na dvoboj." },
   "trade.button": { "en": "Trade", "sl": "Menjava" },
   "trade.asked": { "en": "Someone wants to trade!", "sl": "Nekdo te vabi na menjavo!" },
   "trade.accept": { "en": "Accept", "sl": "Sprejmi" },
