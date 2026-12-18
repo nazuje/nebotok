@@ -12,6 +12,7 @@ import type { CreatureReward } from './messages.ts';
 import { MAX_ACTIVE_QUESTS, MAX_STORY_IDS, type QuestProgress, type StoryProgress } from './save.ts';
 import { gainSkillXp, type SkillGain } from './skills.ts';
 import type { StoryContent } from './story.ts';
+import type { StormKind } from './great-storm.ts';
 import type { Quest, QuestStep, StepEffect, StoryCue } from './story-content.ts';
 
 /** Where a player stands with a quest: `available` once every quest it requires is done. */
@@ -134,9 +135,10 @@ export type QuestEvent =
   | { readonly kind: 'reached'; readonly mark: string }
   | { readonly kind: 'gathered' | 'cooked'; readonly item: string; readonly count: number }
   | { readonly kind: 'jobDone' }
-  | { readonly kind: 'trainerBeaten'; readonly trainer: string };
+  | { readonly kind: 'trainerBeaten'; readonly trainer: string }
+  | { readonly kind: 'stormHelped'; readonly storm: StormKind };
 
-/** How many events a step needs: its count for battles, befriending, gathering, cooking and jobs, else 1 (talk and deliver steps are done by dialogue). */
+/** How many events a step needs: its count for battles, befriending, gathering, cooking, jobs and storms, else 1 (talk and deliver steps are done by dialogue). */
 export function stepTarget(step: QuestStep): number {
   return 'count' in step && step.kind !== 'deliver' ? step.count : 1;
 }
@@ -154,6 +156,7 @@ function counts(step: QuestStep, event: QuestEvent, content: StoryContent): numb
   if (step.kind === 'cook') return event.kind === 'cooked' && event.item === step.treat ? event.count : 0;
   if (step.kind === 'finishJobs') return Number(event.kind === 'jobDone');
   if (step.kind === 'beatTrainer') return Number(event.kind === 'trainerBeaten' && event.trainer === step.trainer);
+  if (step.kind === 'helpStorm') return Number(event.kind === 'stormHelped' && (step.storm === 'any' || event.storm === 'great'));
   return 0;
 }
 
@@ -213,7 +216,7 @@ export function questLog(progress: Progress, content: StoryContent): QuestLog {
   return { chapters, next: nextGoal(progress, content) };
 }
 
-/** A mark over a character: `turnIn` when a quest's current step is to talk to them or bring them something, or the player carries all of a delivery job to them; `newQuest` when they have one to give. */
+/** A mark over a character: `turnIn` when a quest's current step is to talk to them, bring them something or ring their storm bell, or the player carries all of a delivery job to them; `newQuest` when they have one to give. */
 export type NpcMark = { readonly npc: string; readonly mark: 'turnIn' | 'newQuest' };
 
 /** The marks over characters, in npcs.json order. A character with nothing for the player has none. */
@@ -226,6 +229,7 @@ export function npcMarks(progress: Progress, content: StoryContent): NpcMark[] {
     const step = state === 'active' ? currentStep(progress.story, quest)?.step : undefined;
     if (step?.kind === 'talk') turnIn.add(step.npc);
     if (step?.kind === 'deliver') turnIn.add(step.to);
+    if (step?.kind === 'helpStorm') turnIn.add(step.caller);
     if (state === 'available' && !needsStarter(progress)) newQuest.add(quest.giver);
   }
   return [...content.npcs.keys()].flatMap((npc): NpcMark[] => {

@@ -157,6 +157,36 @@ one wisp gets a reward: storm treats, an ingredient and experience for the whole
   rumble, and can tap "Show the way" for the glide spot that gets them there, or hide the banner.
 - The numbers (how often, how long, how many wisps, the calm targets and the rewards) are in
   `content/storms.json`.
+
+### The great storm
+
+The finale of chapter 4: Oblakojed itself comes over Post Island (`content/great-storm.json`,
+"The great storm" in `docs/protocol.md`). It takes the one storm slot, so never at the same time as
+an ordinary storm.
+
+- **Stage 1, the wisps:** as an ordinary storm (more wisps, the same gusts), until the meter
+  reaches the stage mark, where calm stops, so the eye always gets its turn. The last wisps puff
+  away.
+- **Stage 2, the eye:** Oblakojed's eye opens over the mark `great-storm-eye`, and lit spots glow
+  on the ring of paths three tiles around it, one for each courier on the island, at most four.
+  Standing in the light calms it every second; every few seconds it looks elsewhere and the spots
+  move. When two or more are lit and every one is held as they move, a "together" burst adds more.
+- **Shrine light:** while it is on, the shrine of every other island glows; the first courier on it
+  sends a beam of calm, once per island per stage. A sibling elsewhere still helps.
+- **The calming** (12 s, no input) ends it with the rainbow, and every helper (a pop, a whole second
+  on a lit spot, or a shrine lit) gets storm treats, a `cloud-fluff` keepsake and experience. Not
+  calmed within 10 minutes, or with nobody on Post Island for 90 s, it floats off sleepily, with no
+  penalty.
+- **Who calls it:** a courier at the chapter's `helpStorm` step rings Vetrinka's bell (a dialogue
+  node with `callStorm`). After the chapter, a courier with `cloud-friends-done` may ring it again,
+  with a rest of 10 minutes after a calming and 2 after a drift; every fifth scheduled storm is a
+  great one too (a hungry day), and the person who runs the server can call one.
+- **Spoiler-safe:** before `oblakojed-seen` a courier sees a nameless swirl, after it Oblakojed's
+  face, and after `cloud-friends-done` a grumpy friend.
+- Alone it takes a steady player about two and a half minutes; two together finish clearly sooner.
+  The sim test in core (`great-storm-sim.test.ts`) keeps a bot walking 5 tiles a second at 90 to
+  210 s alone, and two bots at least a quarter quicker.
+
 ## Real world
 
 Some quests happen away from the screen, in the real world. They are optional bonus content: the

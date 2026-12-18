@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { StormKind } from './great-storm.ts';
 import type { StormEnd, StormReward } from './storm-event.ts';
 
 /**
@@ -10,8 +11,8 @@ import type { StormEnd, StormReward } from './storm-event.ts';
 export const StormPopMessage = z.strictObject({ wisp: z.number().int().min(0).max(65_535) });
 export type StormPopMessage = z.infer<typeof StormPopMessage>;
 
-/** `storm.ended`, to everyone: the storm over `island` was pushed back or drifted away, and whether this player helped. */
-export type StormEndedMessage = { readonly island: string; readonly end: StormEnd; readonly helped: boolean };
+/** `storm.ended`, to everyone: the storm (`kind`: an ordinary one or the great storm) over `island` was pushed back or drifted away, and whether this player helped. */
+export type StormEndedMessage = { readonly kind: StormKind; readonly island: string; readonly end: StormEnd; readonly helped: boolean };
 
-/** `storm.reward`, to each helper of a storm pushed back, once their reward is in their bag (straight after `storm.ended` unless they were busy). */
-export type StormRewardMessage = StormReward & { readonly island: string };
+/** `storm.reward`, to each helper of a storm pushed back, once their reward is in their bag (straight after `storm.ended` unless they were busy); `kind` as in `storm.ended`. */
+export type StormRewardMessage = StormReward & { readonly kind: StormKind; readonly island: string };

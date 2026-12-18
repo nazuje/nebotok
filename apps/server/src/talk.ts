@@ -2,6 +2,7 @@ import {
   PLAYER_SIDE,
   SERVER_MESSAGES,
   advanceConversation,
+  callStormAt,
   canFightTrainer,
   conversationView,
   jobsView,
@@ -15,6 +16,7 @@ import {
   trainerFightAt,
   type BattleContent,
   type BattleOutcome,
+  type CallStorm,
   type Conversation,
   type JobChanged,
   type JobsMessage,
@@ -81,14 +83,17 @@ export function starterRefusal(progress: Progress, talk: Conversation | null, co
  * Where a talk request leads: `refused` when the answer does not fit the node (or the character
  * has no dialogue), `failed` when the node it leads to has an effect that cannot happen (a content
  * bug: nothing is done and the talk ends), `stays` at a node, `ended` by the player continuing
- * from a last node, or `fight` against `trainer` by continuing from a node with a fight.
+ * from a last node, `fight` against `trainer` by continuing from a node with a fight, or
+ * `callStorm` by continuing from a node that rings the storm bell: the room answers it
+ * (`stormCallAnswer`) and goes on with core `answerStormCall`.
  */
 export type TalkOutcome =
   | { readonly kind: 'refused' }
   | { readonly kind: 'failed' }
   | { readonly kind: 'stays'; readonly conversation: Conversation; readonly step: TalkStep }
   | { readonly kind: 'ended'; readonly step: TalkStep }
-  | { readonly kind: 'fight'; readonly trainer: Trainer };
+  | { readonly kind: 'fight'; readonly trainer: Trainer }
+  | { readonly kind: 'callStorm'; readonly call: CallStorm };
 
 /** Opens a talk with `npc` at its first entry that holds, doing that node's effects. */
 export function openTalk(npc: string, progress: Progress, content: StoryContent): TalkOutcome {
@@ -100,8 +105,11 @@ export function openTalk(npc: string, progress: Progress, content: StoryContent)
 /**
  * Goes on from the node the player is at, with one of its shown choices or null. At a node with a
  * fight, null starts it while the trainer would fight now (`canFightTrainer`); else the talk fails.
+ * At a storm bell, null rings it.
  */
 export function continueTalk(conversation: Conversation, choice: number | null, progress: Progress, content: StoryContent): TalkOutcome {
+  const call = callStormAt(conversation, content);
+  if (call) return choice === null ? { kind: 'callStorm', call } : { kind: 'refused' };
   const fight = trainerFightAt(conversation, content);
   if (fight) {
     if (choice !== null) return { kind: 'refused' };
