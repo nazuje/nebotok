@@ -9,8 +9,11 @@ import type { StoryContent } from './story.ts';
  * compass and the journal can point there, or at a glide spot towards it.
  */
 
-/** Where the player stands and which spots they can use, so a gather goal goes to the nearest one. */
-export type GoalSearch = { readonly from: Point; usable(spot: string): boolean };
+/**
+ * Where the player stands, which spots they can use and which rest for them now, so a gather goal
+ * goes to the nearest ready one.
+ */
+export type GoalSearch = { readonly from: Point; usable(spot: string): boolean; resting?(spot: string): boolean };
 
 /** The middle of the tall grass a step needs, or of the first tall grass on the map for any. */
 function grassTile(map: WorldMap, zone: string | undefined): Point | null {
@@ -18,13 +21,18 @@ function grassTile(map: WorldMap, zone: string | undefined): Point | null {
   return area ? { x: area.x + Math.floor(area.width / 2), y: area.y + Math.floor(area.height / 2) } : null;
 }
 
-/** The nearest spot on `map` that gives `item`, among those usable when there are any. */
+/**
+ * The nearest spot on `map` that gives `item`: among the usable ones that are not resting when there
+ * are any, else among the usable ones, else among them all.
+ */
 function spotTile(map: WorldMap, item: string, content: Pick<StoryContent, 'skills'>, near: GoalSearch | undefined): Point | null {
   const spots = Object.entries(map.spots).filter(([id]) => content.skills?.spots.get(id)?.item === item);
   const usable = spots.filter(([id]) => near?.usable(id) ?? true);
+  const ready = usable.filter(([id]) => !(near?.resting?.(id) ?? false));
   const from = near?.from;
   const distance = (at: Point) => (from ? Math.abs(at.x - from.x) + Math.abs(at.y - from.y) : 0);
-  return (usable.length > 0 ? usable : spots).map(([, at]) => at).toSorted((a, b) => distance(a) - distance(b))[0] ?? null;
+  const among = [ready, usable, spots].find((each) => each.length > 0) ?? [];
+  return among.map(([, at]) => at).toSorted((a, b) => distance(a) - distance(b))[0] ?? null;
 }
 
 /** The first station of a kind on `map`. */
@@ -34,8 +42,8 @@ function stationTile(map: WorldMap, kind: StationKind, content: Pick<StoryConten
 
 /**
  * Where on `map` the player goes for a goal: the character, shrine, mark or tall grass it names,
- * the nearest usable spot of an item to gather, the cooking pot, the job board, or the character
- * who rings the storm bell for a storm to help with. Null when it is on
+ * the nearest ready and usable spot of an item to gather, the cooking pot, the job board, or the
+ * character who rings the storm bell for a storm to help with. Null when it is on
  * no spot of this map.
  */
 export function goalTile(goal: Goal, map: WorldMap, content: Pick<StoryContent, 'skills'>, near?: GoalSearch): Point | null {

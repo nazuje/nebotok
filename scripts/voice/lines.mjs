@@ -14,13 +14,15 @@ export const CONTENT_DIR = fileURLToPath(new URL('../../content/', import.meta.u
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'));
 
 /**
- * The few strings.json lines the game reads aloud besides the story: the duel card's line, the
+ * The few strings.json lines the game reads aloud besides the story: the duel card's lines, the
  * turtle setting, the loadout picker's "new move", the trade card's, the sky chart's, the storm's
  * (its banner says the island's name, then `stormEvent.goHelp`) and the great storm's (its banner
  * says the island's name, then `greatStorm.far`). Each is said in the narrator's voice.
  */
 export const SPOKEN_STRINGS = [
   'duel.asked',
+  'duel.needThree',
+  'duel.theyCannot',
   'arena.turtle',
   'loadout.newMove',
   'trade.asked',

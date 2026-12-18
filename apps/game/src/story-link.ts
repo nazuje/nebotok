@@ -42,6 +42,8 @@ export type StoryOptions = {
   maps(): readonly WorldMap[];
   /** The player's skills, as the server last sent them. */
   skills(): SkillsMessage | null;
+  /** The spots resting for this player now, in id order. */
+  resting(): readonly string[];
   /** Shows the player a tile on the map: the compass, and the journal's "Where next?". */
   lookAt(tile: Point): void;
   /** Which overlay is up changed, so the page shows another screen and input may change. */
@@ -107,12 +109,15 @@ export function createStory(options: StoryOptions): Story {
     },
     say: (words) => speech.onHint(words),
     play: (sound) => options.sound.play(sound),
+    story: () => saved,
   });
   const close = () => open(null);
   const bag = createBagScreen(element<HTMLElement>('#bag'), { language: options.language, progress: current, closed: close });
   const placeOf = (goal: Goal): GoalPlace | null => {
     const standing = options.standing();
-    return standing ? goalPlace(goal, standing.map, options.maps(), { from: standing.tile, usable: (spot) => spotUsable(spot, options.skills()) }) : null;
+    if (!standing) return null;
+    const resting = new Set(options.resting());
+    return goalPlace(goal, standing.map, options.maps(), { from: standing.tile, usable: (spot) => spotUsable(spot, options.skills()), resting: (spot) => resting.has(spot) });
   };
   const tileOf = (goal: Goal): Point | null => placeOf(goal)?.tile ?? null;
   const journal = createJournalScreen(element<HTMLElement>('#journal'), {
@@ -126,13 +131,12 @@ export function createStory(options: StoryOptions): Story {
     },
     closed: close,
   });
-  // The compass's goal is worked out again only when the story, the skills or where the player stands changed.
+  // The compass's goal is worked out again only when what it is worked out from changed (`compassKey`).
   let compassFrom: readonly unknown[] = [];
   let compassPlace: GoalPlace | null = null;
   function compassGoal(): GoalPlace | null {
-    const standing = options.standing();
-    const from = [progress, saved, options.skills(), standing?.map, standing?.tile.x, standing?.tile.y, options.maps()];
-    if (from.length === compassFrom.length && from.every((value, at) => value === compassFrom[at])) return compassPlace;
+    const from = compassKey({ progress, saved, skills: options.skills(), standing: options.standing(), maps: options.maps(), resting: options.resting() });
+    if (sameCompassKey(from, compassFrom)) return compassPlace;
     compassFrom = from;
     const story = saved ? current() : null;
     const goal = story ? nextGoal(story, STORY) : null;
@@ -212,6 +216,31 @@ export function createStory(options: StoryOptions): Story {
       journal: overlay === 'journal' ? journal.state() : null,
     }),
   };
+}
+
+/** What the compass's goal is worked out from: the story, the skills, where the player stands and which spots rest. */
+export type CompassInputs = {
+  readonly progress: ProgressMessage | null;
+  readonly saved: StoryMessage | null;
+  readonly skills: SkillsMessage | null;
+  readonly standing: { map: WorldMap; tile: Point } | null;
+  readonly maps: readonly WorldMap[];
+  readonly resting: readonly string[];
+};
+
+/**
+ * The compass's inputs as values to compare one by one (`sameCompassKey`). The resting spots go in
+ * as one string, so a new list of the same spots each frame is no change, while a spot starting or
+ * stopping its rest is one.
+ */
+export function compassKey(inputs: CompassInputs): readonly unknown[] {
+  const { standing } = inputs;
+  return [inputs.progress, inputs.saved, inputs.skills, standing?.map, standing?.tile.x, standing?.tile.y, inputs.maps, inputs.resting.join(' ')];
+}
+
+/** Whether two compass keys are the same, so the compass's goal stays as it was. */
+export function sameCompassKey(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((value, at) => value === b[at]);
 }
 
 /** Whether the player's skill level is high enough for a spot. */

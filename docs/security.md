@@ -190,7 +190,7 @@ cost the game its seal (details and restore steps in `docs/deploy.md`, "Backups"
 
 | Measure | Where |
 | --- | --- |
-| Litestream, pinned by digest (`litestream/litestream:0.5.19`), replicates the database to `BACKUP_DIR` on the Mac with 7 days of history. Dependabot proposes its updates with the Tailscale image's. | `compose.yaml`, `deploy/litestream/litestream.yml` |
+| Litestream, pinned by digest (`litestream/litestream:0.5.20`), replicates the database to `BACKUP_DIR` on the Mac with 7 days of history. Dependabot proposes its updates with the Tailscale image's. | `compose.yaml`, `deploy/litestream/litestream.yml` |
 | The Litestream container has no network (`network_mode: none`), runs as uid 1000 (not root), with a read-only root, every capability dropped, `no-new-privileges` and limits. Its config is mounted read-only. | `compose.yaml` |
 | It is the only container with a host folder, and that folder is only `BACKUP_DIR`. The game still sees no host folder. A missing `BACKUP_DIR` stops the stack instead of creating a new empty folder (`create_host_path: false`). | `compose.yaml` |
 | The game writes nightly snapshots with `VACUUM INTO` into its own volume; Litestream's container copies them to `BACKUP_DIR/snapshots`. Both keep 30. Copies land under a hidden name and are renamed when whole, and only if the copy is still a plain file, so a file swapped for a link meanwhile is dropped. | `apps/server/src/snapshots.ts`, `deploy/litestream/copy-snapshots.sh` |
@@ -334,13 +334,13 @@ What these measures do not stop, in rough order of importance:
 
 ## Known advisories
 
-`npm audit` reports nothing in production dependencies. It reports 3 moderate advisories in
-development dependencies, all pulled in by `vite-plugin-pwa` through `workbox-build`, which
-generates the service worker at build time:
+`npm audit --omit=dev` reports nothing in production dependencies. `npm audit` reports 3 moderate
+advisories in development dependencies, all pulled in by `vite-plugin-pwa` through
+`workbox-build`, which generates the service worker at build time:
 
 | Package (version) | Advisory | Why it stays for now |
 | --- | --- | --- |
-| `glob` 11.1.0 | GHSA-3g3m-2fjr-6pw4, moderate: AbortSignal cancellation bypass; GHSA-c6wh-w8c3-cv3g, moderate: an absolute `ignore` pattern is skipped when `root` or `cwd` holds braces | Fixed only in 14.0.2+ and 14.0.6+. `workbox-build` 7.4.1 (latest) asks for `^11`. |
+| `glob` 11.1.0 | GHSA-3g3m-2fjr-6pw4, moderate: AbortSignal cancellation bypass; GHSA-c6wh-w8c3-cv3g, moderate: an absolute `ignore` pattern is skipped when `root` or `cwd` holds braces | GHSA-3g3m is fixed in 13.0.7+ and 14.0.2+, GHSA-c6wh only in 14.0.6+; no `glob` 11 has either fix. `workbox-build` 7.4.1 (latest) asks for `^11`. |
 | `workbox-build` 7.4.1, `vite-plugin-pwa` 2.0.0 | moderate, only because they depend on `glob` | Already the latest releases. |
 
 npm's only offered fix (`npm audit fix --force`) downgrades to `workbox-build` 7.3.0 and
@@ -348,13 +348,23 @@ npm's only offered fix (`npm audit fix --force`) downgrades to `workbox-build` 7
 `overrides` would run `workbox-build` against a major it was not written for. Neither is worth
 it: these tools only run during `npm run build`, on our own files, and none of them is in the image.
 
-One override is in place: `package.json` `overrides` gives `glob` 11 `minimatch` 11.0.10 instead
+Two overrides are in place. The first gives `glob` 11 `minimatch` 11.0.10 instead
 of 10.2.6, which fixes GHSA-g3hv-75wg-m249 (slow matching on crafted patterns, fixed in 11.0.1)
 and GHSA-3924-r96c-gp9w (a `__proto__` key slips past the size weighting of the shared matcher
 cache, fixed in 11.0.10).
 `glob` 11.1.0 asks for `minimatch` `^10` and no newer `glob` 11 exists, but it uses only
 `Minimatch`, `GLOBSTAR`, `escape` and `unescape`, which 11 keeps, and the build proves it. Drop
 the override when `workbox-build` moves to a `glob` that asks for `minimatch` 11 itself.
+
+The second gives `@pm2/io` `semver` 7.8.6 instead of 7.5.4, which fixes GHSA-rfgr-cjwv-66j6 (slow
+range parsing on a crafted range, fixed in 7.8.6). `@pm2/io` 6.1.0 is in the image because
+`@colyseus/core` imports it, if present, to report player and room counts; it is also
+`@colyseus/tools`'s dependency. It asks for `semver` `~7.5.4`, and 6.1.0 is its latest release, as
+is `@colyseus/core` 0.18.30. It calls only `satisfies` and `clean`, on `process.version` with
+ranges of its own, which 7.8.6 keeps, so the advisory was never reachable from a player. If it
+ever failed to load, `@colyseus/core` would skip the counts and carry on. Drop the override when
+`@pm2/io` asks for `semver` 7.8.6 or later itself.
+
 Recheck when `workbox-build` or `vite-plugin-pwa` releases a new version; Dependabot will propose it.
 
 ## Checklist: adding a dependency
@@ -386,13 +396,13 @@ Before `npm install <package>`:
 - `scripts/update.sh` resolves the digest with `docker buildx imagetools inspect`, which reads the
   registry without downloading the image, and verifies before `docker compose pull`.
 - The database is SQLite through Node's built-in `node:sqlite` (`DatabaseSync`), so no native
-  add-on with an install script is needed. On Node 26.14.0 it prints no experimental warning; it
+  add-on with an install script is needed. On Node 26.15.0 it prints no experimental warning; it
   bundles SQLite 3.54.1, and `VACUUM INTO` (used for snapshots) works. It opens with WAL,
   `foreign_keys` on and a 5 second `busy_timeout`; numbered migrations in
   `apps/server/src/migrations/` run in one transaction and set `user_version`
   (`apps/server/src/db.ts`). Outside the container `DATA_DIR` defaults to `.local-data/`, which
   git and the agent guard both ignore; tests use temporary folders.
-- Litestream 0.5.19 (Debian build) runs as root by default, so compose sets `user: "1000:1000"`,
+- Litestream 0.5.20 (Debian build) runs as root by default, so compose sets `user: "1000:1000"`,
   the game's `node` uid that owns the database files. It needs write access to the data volume: it
   keeps its own notes in `/data/.nebotok.db-litestream` and checkpoints the write-ahead log. Its
   `-exec` child is the snapshot copy loop: Litestream forwards SIGTERM to it, and if the loop exits,

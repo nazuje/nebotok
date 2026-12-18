@@ -1,0 +1,49 @@
+{
+  "width": 32,
+  "height": 32,
+  "palette": {
+    "k": "#1b1b2f",
+    "w": "#ffffff",
+    "l": "#f4f9ff",
+    "c": "#dfe8f5",
+    "b": "#b8c6dc",
+    "p": "#f4c6e0",
+    "m": "#e8907a"
+  },
+  "frames": {
+    "neutral": [
+      "................................",
+      "................................",
+      "..kkk......................kk...",
+      ".kllbk......kkkkkkkk......kllk..",
+      "kblccbk...kkllllllllkk...klllbk.",
+      "kbcccbk..klllllllllllbk.kbllccbk",
+      ".kbbbk..klllllwwwwwwwwbkkbccccbk",
+      "..kkk...klllwwwwwwwwwwbk.kbccbk.",
+      ".......klllwwwwwwwwwwwwbk.kbbk..",
+      "......kklllwwwwwwwwwwwwwkk.kk...",
+      ".....kllllwwwwwwwwwwwwwwwlkk....",
+      "....klllllwwwwwwwwwwwwwwwwlbk...",
+      "...kllllwwwwwwwwwwwwwwwwwwwwbk..",
+      "..kllllwwwwwwwwwwwwwwwwwwwwwbk..",
+      "..klllwwwwwwwkwwwwwwkwwwwwwwcbk.",
+      "..kllwwwwwwwkkwwwwwkkwwwwwwwcbk.",
+      "..kllwwwwwwwkkwwwwwkkwwwwwwwcbk.",
+      "..kllwwwwwwwwwwwwwwwwwwwwwwwcbk.",
+      ".klllwwwwppwwwwwwwwwwwppwwwwcbk.",
+      ".klllwwwwppwwkwwwwkwwwppwwwwcbk.",
+      ".kllwwwwwwwwwwkkkkwwwwwwwwwwcbk.",
+      ".kllwwwwwwwwwwwmmwwwwwwwwwwwcbk.",
+      ".kblwwwwwwwwwwwwwwwwwwwwwwwccbk.",
+      ".kbcccccccwwwwwwwwwwcccccccccbk.",
+      "..kbbbbbbbcwwwwwwwwcccbbbbbbbk..",
+      "...kkkkkkkbccwwwwccccbkkkkkkk...",
+      "..........kbbccccccbbk...kllbk..",
+      "...........kkbbbbbbkk...kblccbk.",
+      ".............kkkkkk.....kbcccbk.",
+      ".........................kbbbk..",
+      "..........................kkk...",
+      "................................"
+    ]
+  }
+}

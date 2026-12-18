@@ -27,6 +27,13 @@
         "en": "Frost Shrine",
         "sl": "Ledeno svetišče"
       }
+    },
+    {
+      "id": "meglica-shrine",
+      "name": {
+        "en": "Mist Shrine",
+        "sl": "Megleno svetišče"
+      }
     }
   ],
   "teamFainted": {

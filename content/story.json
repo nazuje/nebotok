@@ -39,6 +39,19 @@
       "endsWith": "island-letters-done"
     },
     {
+      "id": "oblakojed",
+      "name": {
+        "en": "Oblakojed Arrives",
+        "sl": "Prihaja Oblakojed"
+      },
+      "quests": [
+        "dark-clouds",
+        "oblakojed-arrives",
+        "letter-from-the-mist"
+      ],
+      "endsWith": "cloud-friends-done"
+    },
+    {
       "id": "odd-jobs",
       "name": {
         "en": "Odd Jobs",
@@ -89,11 +102,19 @@
     },
     {
       "id": "oblakojed-seen",
-      "about": "Placeholder until the chapter 4 story: the player has seen Oblakojed's face, so a great storm shows its face and name (great-storm.json faceFlag)."
+      "about": "The player saw Oblakojed coming from the lookout (dark-clouds). From now on a great storm shows its face and name (great-storm.json faceFlag)."
+    },
+    {
+      "id": "oblakojed-calmed",
+      "about": "The player helped calm Oblakojed in a great storm called with Vetrinka's bell (oblakojed-arrives)."
+    },
+    {
+      "id": "meglica-open",
+      "about": "Bavko gave the player the cloud letter, which opens Meglica (world.json)."
     },
     {
       "id": "cloud-friends-done",
-      "about": "Placeholder until the chapter 4 story: the player made friends with Oblakojed. Hungry days may bring a great storm, and Vetrinka's bell can call one again (great-storm.json friendFlag)."
+      "about": "The player made friends with Oblakojed on Meglica. Closes the Oblakojed Arrives chapter. Hungry days may bring a great storm, and Vetrinka's bell can call one again (great-storm.json friendFlag)."
     }
   ]
 }
