@@ -372,6 +372,9 @@ async function eyeOpens(lead, notes, expect) {
   await lead.shot('5-eye-spots');
 }
 
+/** The couriers connected in `state`: the chapter 1 courier who left is still listed, away. */
+const connectedIn = (state) => state.players.filter((each) => each.connected);
+
 /**
  * Both couriers walk onto one lit spot: the lower session id keeps it, and the other's compass,
  * arrow and camera go to the other spot, on both pages alike.
@@ -380,11 +383,9 @@ async function sharedSpot(lead, helper, shared, other, notes, expect) {
   const both = [lead, helper];
   await walkByTaps(lead.page, worldOf(stormMap), shared, { notes });
   await walkByTaps(helper.page, worldOf(stormMap), shared, { notes });
-  // The chapter 1 courier who left is still listed, away, so only the connected two count.
-  const here = (s) => s.players.filter((each) => each.connected);
-  const on = (s) => here(s).length === 2 && here(s).every((each) => each.x === shared.x && each.y === shared.y && !each.moving);
+  const on = (s) => connectedIn(s).length === 2 && connectedIn(s).every((each) => each.x === shared.x && each.y === shared.y && !each.moving);
   const states = await inTurn(both, (player) => until(player.page, (s) => settledOn(s, shared) && on(s) && s.greatStorm.nearest !== null, `${player.label}: both couriers on lit spot ${shared.id}`, 10_000));
-  const keeper = here(states[0]).map((each) => each.id).toSorted()[0];
+  const keeper = connectedIn(states[0]).map((each) => each.id).toSorted()[0];
   states.forEach((state, index) => {
     const keeps = selfIn(state).id === keeper;
     const spot = keeps ? shared : other;
