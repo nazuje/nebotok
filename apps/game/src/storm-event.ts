@@ -11,7 +11,7 @@ import type { SoundPlayer } from './sound.ts';
 import { stormSound } from './sounds-world.ts';
 import type { Speech } from './speech.ts';
 import { StormSky, type DrawnStormSky } from './storm-event-scene.ts';
-import { shownWisps, STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type ShownWisp, type StormFacts, type StormSaid, type StormShown } from './storm-event-model.ts';
+import { shownWisps, STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormTile, stormWay, wispToPop, type ShownWisp, type StormFacts, type StormSaid, type StormShown } from './storm-event-model.ts';
 import { format, text } from './strings.ts';
 import type { WorldScene } from './world-scene.ts';
 
@@ -65,6 +65,8 @@ export type StormEvents = {
   frame(): void;
   /** A tap on `tile` that pops a wisp beside your courier; true when it did, so the tap walks nowhere. */
   tapped(tile: Point): boolean;
+  /** Whether a tap on `tile` is the storm's, a wisp being there over your island, so it opens no courier's card. */
+  claims(tile: Point): boolean;
   /** Forgets everything, as when the world is left. */
   reset(): void;
   snapshot(): { stormEvent: TestStormEvent };
@@ -79,7 +81,7 @@ function factsOf(room: WorldRoom | null): StormFacts | null {
   return { kind, island, map, phase, calm, target, secondsLeft, helpers, wisps: shownWisps(sent) };
 }
 
-/** The calm meter on the storm's island: how far the shared calm has come, and a word on gusts while one is there. */
+/** The calm meter on the storm's island: how far the shared calm has come, told by the bar alone, and a word on gusts while one is there. */
 function meter(storm: StormFacts, language: Language): Node[] {
   const share = storm.target > 0 ? Math.min(100, Math.round((storm.calm / storm.target) * 100)) : 0;
   const fill = el('span', { className: 'storm-meter-fill' });
@@ -87,7 +89,7 @@ function meter(storm: StormFacts, language: Language): Node[] {
   const bar = el('div', { className: 'storm-meter-bar', attrs: { role: 'progressbar', 'aria-label': text('stormEvent.meter', language), 'aria-valuemin': '0', 'aria-valuemax': String(storm.target), 'aria-valuenow': String(storm.calm) } }, [fill]);
   const lines: Node[] = [
     el('div', { className: 'storm-meter' }, [pictureIcon('storm-cloud', 32), bar, pictureIcon('rainbow', 32)]),
-    el('p', { className: 'storm-event-line', text: `${text('stormEvent.here', language)} ${format('stormEvent.calm', language, { calm: storm.calm, target: storm.target })}`, attrs: { role: 'status' } }),
+    el('p', { className: 'storm-event-line', text: text('stormEvent.here', language), attrs: { role: 'status' } }),
   ];
   if (storm.wisps.some((wisp) => wisp.gust)) lines.push(el('p', { className: 'storm-event-line storm-event-gust' }, [pictureIcon('storm-gust', 24), el('span', { text: text('stormEvent.gust', language) })]));
   return lines;
@@ -241,6 +243,7 @@ export function createStormEvents(root: HTMLElement, options: StormEventsOptions
       options.requests.send(() => at.send(CLIENT_MESSAGES.stormPop, { wisp: wisp.id }));
       return true;
     },
+    claims: (tile) => shown === 'here' && facts !== null && stormTile(facts.wisps, tile),
     reset: () => {
       room = null;
       facts = null;

@@ -5,6 +5,7 @@ import type { WorldRoom } from './connection.ts';
 import { el, pictureButton } from './dom.ts';
 import { GreatSky, type DrawnGreatSky } from './great-storm-scene.ts';
 import {
+  edgeArrow,
   GREAT,
   greatCompass,
   greatHeard,
@@ -15,13 +16,18 @@ import {
   greatShown,
   nearestShrine,
   nearestSpot,
+  nudgeToward,
+  questsHeld,
   shownBeacon,
   shownSpots,
+  stormCallers,
   viewOf,
+  type EdgeArrow,
   type GreatCompass,
   type GreatFacts,
   type GreatSaid,
   type GreatSeen,
+  type ScreenBox,
   type ShownSpot,
 } from './great-storm-model.ts';
 import { islandById } from './islands.ts';
@@ -31,13 +37,23 @@ import type { RequestPacer } from './request-pacer.ts';
 import type { SoundPlayer } from './sound.ts';
 import { greatSound } from './sounds-world.ts';
 import type { Speech } from './speech.ts';
-import { shownWisps, stormRewardLines, stormThanks, stormWay, wispToPop, type ShownWisp, type StormShown } from './storm-event-model.ts';
+import { STORY } from './story-content.ts';
+import { shownWisps, stormRewardLines, stormThanks, stormTile, stormWay, wispToPop, type ShownWisp, type StormShown } from './storm-event-model.ts';
 import { format, text } from './strings.ts';
+import type { HeadMark } from './talk.ts';
 import type { WorldScene } from './world-scene.ts';
+import { TILE } from './zoom.ts';
 
 const STORMS = StormsFile.parse(storms);
 /** A second tap on the same wisp this soon is not asked again: the first ask is still on its way. */
 const ASK_AGAIN_MS = 1_000;
+/** The bell's ringers: their turn-in mark hides while the great storm they called is over your island. */
+const CALLERS = stormCallers(STORY.quests.values());
+/**
+ * Where a lit spot counts as on screen, in CSS pixels from the page's edges: under the storm's
+ * card, and clear of the compass and bubble buttons down the right and the screen's edges.
+ */
+const SAFE = { side: 16, right: 96, bottom: 24 } as const;
 
 /** The great storm as this page shows it, for the test hook. */
 export type TestGreatStorm = {
@@ -54,6 +70,12 @@ export type TestGreatStorm = {
   spots: ShownSpot[];
   /** The lit spot the arrow and the compass point at, in the eye. */
   nearest: Point | null;
+  /** How full the meter's bar is, in percent of this stage's own part. */
+  meter: number;
+  /** How far the camera is moved off your courier to keep the lit spot on screen, in world pixels. */
+  nudge: Point;
+  /** Quest news waits while the storm arrives and is calmed over your island. */
+  questsHeld: boolean;
   /** Your own island's shrine light this stage, null on the storm's island or with none. */
   beacon: boolean | null;
   beams: number;
@@ -98,6 +120,12 @@ export type GreatStorm = {
   frame(): void;
   /** A tap on `tile` that pops a wisp beside your courier; true when it did, so the tap walks nowhere. */
   tapped(tile: Point): boolean;
+  /** Whether a tap on `tile` is the storm's, a wisp or a lit spot being there over your island, so it opens no courier's card. */
+  claims(tile: Point): boolean;
+  /** Whether `npc`'s head `mark` hides now: the bell's turn-in mark, while the great storm is over your island. */
+  hidesMark(npc: string, mark: HeadMark): boolean;
+  /** Whether quest news waits now, while the storm arrives over your island and once it is calmed there. */
+  holdsQuests(): boolean;
   /** Where the compass points while the great storm needs you somewhere, or null for the story's goal. */
   compass(): GreatCompass | null;
   /** Forgets everything, as when the world is left. */
@@ -126,26 +154,17 @@ const seenOf = (shown: StormShown, storm: GreatFacts | null): GreatSeen => ({
   beams: storm?.beams ?? 0,
 });
 
-/** One part of the meter's bar, `width` percent of it, filled `fill` percent. */
-function part(className: string, width: number, fill: number): HTMLElement {
-  const filled = el('span', { className: 'great-meter-fill' });
-  filled.style.width = `${fill}%`;
-  const shell = el('span', { className }, [filled]);
-  shell.style.width = `${width}%`;
-  return shell;
-}
-
-/** The meter: a wisp, one bar in two parts with the eye at the notch between them, and a rainbow. */
+/**
+ * The meter, without numbers: the stage's picture, a bar the stage fills from empty, and what comes
+ * when it is full. A wisp's bar leads to the eye, the eye's to a rainbow.
+ */
 function meter(storm: GreatFacts, language: Language): HTMLElement {
-  const parts = greatMeter(storm);
-  const notch = el('span', { className: 'great-meter-notch' }, [pictureIcon('storm-eye', 24)]);
-  notch.style.left = `${parts.notch}%`;
-  const bar = el('div', { className: 'great-meter-bar', attrs: { role: 'progressbar', 'aria-label': text('greatStorm.meter', language), 'aria-valuemin': '0', 'aria-valuemax': String(storm.target), 'aria-valuenow': String(storm.calm) } }, [
-    part('great-meter-part great-meter-wisps', parts.notch, parts.wisps),
-    part('great-meter-part great-meter-eye', 100 - parts.notch, parts.eye),
-    notch,
-  ]);
-  return el('div', { className: 'storm-meter great-meter' }, [pictureIcon('storm-wisp', 24), bar, pictureIcon('rainbow', 32)]);
+  const eye = storm.stage === 'eye';
+  const full = greatMeter(storm);
+  const fill = el('span', { className: 'great-meter-fill' });
+  fill.style.width = `${full}%`;
+  const bar = el('div', { className: 'great-meter-bar', attrs: { role: 'progressbar', 'aria-label': text('greatStorm.meter', language), 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(full) } }, [fill]);
+  return el('div', { className: 'storm-meter great-meter', attrs: { 'data-stage': eye ? 'eye' : 'wisps' } }, [pictureIcon(eye ? 'storm-eye' : 'storm-wisp', 24), bar, pictureIcon(eye ? 'rainbow' : 'storm-eye', 32)]);
 }
 
 /** The card on the storm's island: what to do now, the meter, the shrine light that came, and the gust rule. */
@@ -155,7 +174,6 @@ function hereCard(storm: GreatFacts, view: GreatView, language: Language): Node[
   const lines: Node[] = [
     el('div', { className: 'storm-event-head' }, [pictureIcon(eye ? 'storm-eye' : greatPicture(view), 40), el('p', { className: 'storm-event-line', text: line, attrs: { role: 'status' } })]),
     meter(storm, language),
-    el('p', { className: 'storm-event-line great-storm-calm', text: format('stormEvent.calm', language, { calm: storm.calm, target: storm.target }) }),
   ];
   if (storm.beams > 0) lines.push(el('p', { className: 'storm-event-line storm-event-gust great-storm-beams' }, [pictureIcon('light-beam', 24), el('span', { text: format('greatStorm.beams', language, { beams: storm.beams }) })]));
   if (!eye && storm.wisps.some((wisp) => wisp.gust)) lines.push(el('p', { className: 'storm-event-line storm-event-gust' }, [pictureIcon('storm-gust', 24), el('span', { text: text('stormEvent.gust', language) })]));
@@ -196,6 +214,12 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
   let key = '';
   let gustTold = false;
   let helped = false;
+  /** When the storm last came over your island, and when it was calmed there, for holding quest news. */
+  let hereSince: number | null = null;
+  let calmedAt: number | null = null;
+  let nudge: Point = { x: 0, y: 0 };
+  /** How far down the page the storm's card reaches, as last seen showing. */
+  let cardBottom = 0;
 
   const canGo = (island: string): boolean => {
     const flags = options.flags();
@@ -281,6 +305,7 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
     shrine = shown === 'elsewhere' && from ? nearestShrine(from.map, from.tile) : null;
     compass = greatCompass(facts, shown, from);
     nearest = shown === 'here' && facts?.stage === 'eye' ? nearestSpot(facts.spots, from?.tile ?? null) : null;
+    if (shown === 'here' && before.shown !== 'here') hereSince = performance.now();
     const after = seenOf(shown, facts);
     const heard = greatHeard(before, after);
     if (heard !== null && !(heard === 'far' && hidden)) options.sound.play(greatSound(heard));
@@ -291,6 +316,31 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
     speak(said);
   }
 
+  /** The part of the screen a lit spot counts as on, in the camera's pixels: under the card and clear of the buttons. */
+  function safeBox(): ScreenBox {
+    if (!root.hidden) cardBottom = root.getBoundingClientRect().bottom;
+    return options.scene.pageToCamera({ left: SAFE.side, top: cardBottom, right: window.innerWidth - SAFE.right, bottom: window.innerHeight - SAFE.bottom });
+  }
+
+  /**
+   * Keeps the lit spot to walk to on screen: the camera eases off your courier toward it while both
+   * fit, with a tile to spare around the spot and two above it for its arrow, and an arrow on the
+   * screen's edge points toward it while it is still off screen. Returns that edge arrow.
+   */
+  function keepInView(spot: Point | null, tile: Point | null): EdgeArrow | null {
+    if (!spot || !tile) {
+      nudge = { x: 0, y: 0 };
+      options.scene.nudge(nudge);
+      return null;
+    }
+    const box = safeBox();
+    const { width, height } = options.scene.cameras.main;
+    const roomy = { left: box.left + TILE, top: box.top + 2 * TILE, right: box.right - TILE, bottom: box.bottom - TILE };
+    nudge = nudgeToward({ x: (spot.x - tile.x) * TILE, y: (spot.y - tile.y) * TILE }, { width, height }, roomy);
+    options.scene.nudge(nudge);
+    return edgeArrow(options.scene.tileOnCamera(spot), { left: box.left + TILE, top: box.top + TILE, right: box.right - TILE, bottom: box.bottom - TILE });
+  }
+
   function drawSky() {
     const standing = options.standing();
     const storm = facts;
@@ -298,6 +348,7 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
     const here = onMap && shown === 'here';
     const tile = options.tile();
     const arrow = nearest && !(tile && tile.x === nearest.x && tile.y === nearest.y) ? { x: nearest.x, y: nearest.y } : null;
+    const edge = keepInView(here && storm.stage === 'eye' ? arrow : null, tile);
     const ownShrine = shown === 'elsewhere' && standing && options.scene.mapId === standing.map.id ? shrine : null;
     sky.draw({
       shown: onMap || shown === 'elsewhere' ? shown : 'none',
@@ -307,6 +358,7 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
       eye: here && standing ? (standing.map.marks[GREAT.eyeMark] ?? null) : null,
       spots: here ? storm.spots : [],
       arrow,
+      edge,
       beams: storm?.beams ?? 0,
       shrine: ownShrine,
       beacon: storm?.beacon ?? null,
@@ -322,6 +374,8 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
           if (message.kind !== 'great') return;
           ended = message;
           helped = message.end === 'calmed' && message.helped;
+          // It comes before the state shows the calm, and in the same tick as the helpers' quest steps and rewards.
+          if (message.end === 'calmed' && shown === 'here') calmedAt = performance.now();
         }),
         joined.onMessage(SERVER_MESSAGES.stormReward, reward),
         joined.onMessage(SERVER_MESSAGES.refused, refused),
@@ -348,6 +402,9 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
       options.requests.send(() => at.send(CLIENT_MESSAGES.stormPop, { wisp: wisp.id }));
       return true;
     },
+    claims: (tile) => shown === 'here' && facts !== null && (stormTile(facts.wisps, tile) || stormTile(facts.spots, tile)),
+    hidesMark: (npc, mark) => shown === 'here' && mark === 'turnIn' && CALLERS.has(npc),
+    holdsQuests: () => questsHeld({ here: hereSince, calmed: calmedAt }, performance.now()),
     compass: () => compass,
     reset: () => {
       room = null;
@@ -363,6 +420,8 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
       key = '';
       gustTold = false;
       helped = false;
+      hereSince = null;
+      calmedAt = null;
       root.hidden = true;
       root.replaceChildren();
       drawSky();
@@ -381,6 +440,9 @@ export function createGreatStorm(root: HTMLElement, options: GreatStormOptions):
         wisps: shown === 'here' && facts ? [...facts.wisps] : [],
         spots: shown === 'here' && facts ? [...facts.spots] : [],
         nearest: nearest ? { x: nearest.x, y: nearest.y } : null,
+        meter: facts && shown === 'here' ? greatMeter(facts) : 0,
+        nudge: { ...nudge },
+        questsHeld: questsHeld({ here: hereSince, calmed: calmedAt }, performance.now()),
         beacon: facts?.beacon ?? null,
         beams: facts?.beams ?? 0,
         compass,

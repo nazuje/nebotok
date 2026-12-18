@@ -2,6 +2,9 @@ import { GREAT_VIEWS, LANGUAGES, SoundsFile, type WorldMap } from '@nebotok/core
 import { describe, expect, it } from 'vitest';
 import sounds from '../../../content/sounds.json' with { type: 'json' };
 import {
+  ARRIVAL_HOLD_MS,
+  CALMING_HOLD_MS,
+  edgeArrow,
   GREAT,
   greatCompass,
   greatHeard,
@@ -12,8 +15,11 @@ import {
   greatShown,
   nearestShrine,
   nearestSpot,
+  nudgeToward,
+  questsHeld,
   shownBeacon,
   shownSpots,
+  stormCallers,
   togetherBurst,
   viewOf,
   type GreatFacts,
@@ -22,6 +28,7 @@ import {
   type GreatSeen,
 } from '../src/great-storm-model.ts';
 import { greatSound } from '../src/sounds-world.ts';
+import { STORY } from '../src/story-content.ts';
 import { stormRewardLines } from '../src/storm-event-model.ts';
 import { text } from '../src/strings.ts';
 import { voiceClip } from '../src/voice-clips.ts';
@@ -84,12 +91,13 @@ describe('how a page sees the great storm', () => {
     expect(shownBeacon(new Map([['vetrnica', { lit: true }]]))).toBe(true);
   });
 
-  it('fills the meter in two parts, the wisps up to the notch at the mark and the eye after it', () => {
-    expect(greatMeter({ calm: 8, mark: 16, target: 36 })).toEqual({ notch: 44, wisps: 50, eye: 0 });
-    expect(greatMeter({ calm: 16, mark: 16, target: 36 })).toEqual({ notch: 44, wisps: 100, eye: 0 });
-    expect(greatMeter({ calm: 26, mark: 16, target: 36 })).toEqual({ notch: 44, wisps: 100, eye: 50 });
-    expect(greatMeter({ calm: 40, mark: 16, target: 36 })).toEqual({ notch: 44, wisps: 100, eye: 100 });
-    expect(greatMeter({ calm: 0, mark: 0, target: 0 })).toEqual({ notch: 0, wisps: 0, eye: 0 });
+  it('fills the bar from empty in each stage: the wisps up to the mark, then the eye from the mark to the target', () => {
+    expect(greatMeter({ calm: 8, mark: 16, target: 36, stage: 'wisps' })).toBe(50);
+    expect(greatMeter({ calm: 16, mark: 16, target: 36, stage: 'wisps' })).toBe(100);
+    expect(greatMeter({ calm: 16, mark: 16, target: 36, stage: 'eye' })).toBe(0);
+    expect(greatMeter({ calm: 26, mark: 16, target: 36, stage: 'eye' })).toBe(50);
+    expect(greatMeter({ calm: 40, mark: 16, target: 36, stage: 'eye' })).toBe(100);
+    expect(greatMeter({ calm: 0, mark: 0, target: 0, stage: '' })).toBe(0);
   });
 
   it('points at the lit spot you stand on, else the nearest one nobody holds, else the nearest held one', () => {
@@ -105,17 +113,53 @@ describe('how a page sees the great storm', () => {
     expect(nearestShrine({ ...vetrnica, shrines: {} }, null)).toBeNull();
   });
 
-  it('turns the compass to the lit spot in the eye, to your shrine until its light has gone, then to the glide spot there', () => {
-    const post = { ...vetrnica, id: 'post-island', shrines: {} } as WorldMap;
+  it('turns the compass to the nearest wisp, the lit spot in the eye, to your shrine until its light has gone, then to the glide spot there', () => {
+    const post = { ...vetrnica, id: 'post-island', shrines: {}, marks: { [GREAT.eyeMark]: { x: 19, y: 18 } } } as WorldMap;
     const eye = great({ stage: 'eye', spots: [spot(1, 16, 18), spot(2, 22, 18)] });
     expect(greatCompass(eye, 'here', { map: post, tile: { x: 21, y: 17 } })).toEqual({ tile: { x: 22, y: 18 }, island: null });
-    expect(greatCompass(great(), 'here', { map: post, tile: { x: 21, y: 17 } })).toBeNull();
+    expect(greatCompass(great({ stage: 'eye', spots: [spot(1, 16, 18), spot(2, 22, 18, true)] }), 'here', { map: post, tile: { x: 21, y: 17 } })).toEqual({ tile: { x: 16, y: 18 }, island: null });
+    expect(greatCompass(great({ wisps: [wisp(3), wisp(9), wisp(12)] }), 'here', { map: post, tile: { x: 10, y: 4 } })).toEqual({ tile: { x: 9, y: 1 }, island: null });
+    expect(greatCompass(great(), 'here', { map: post, tile: { x: 21, y: 17 } })).toEqual({ tile: { x: 19, y: 18 }, island: null });
+    expect(greatCompass(great(), 'here', { map: vetrnica, tile: { x: 21, y: 17 } })).toBeNull();
     expect(greatCompass(great({ beacon: false }), 'elsewhere', { map: vetrnica, tile: { x: 4, y: 13 } })).toEqual({ tile: { x: 19, y: 14 }, island: null });
     expect(greatCompass(great({ beacon: true }), 'elsewhere', { map: vetrnica, tile: { x: 19, y: 14 } })).toEqual({ tile: { x: 2, y: 13 }, island: 'post-island' });
     expect(greatCompass(great({ beacon: false }), 'elsewhere', { map: { ...vetrnica, shrines: {} } as WorldMap, tile: { x: 4, y: 13 } })).toEqual({ tile: { x: 2, y: 13 }, island: 'post-island' });
     expect(greatCompass(great({ phase: 'calmed' }), 'calmed', { map: post, tile: { x: 1, y: 1 } })).toBeNull();
     expect(greatCompass(great(), 'here', null)).toBeNull();
     expect(greatCompass(null, 'none', { map: post, tile: { x: 1, y: 1 } })).toBeNull();
+  });
+});
+
+describe('what the great storm takes over on its island', () => {
+  it('knows the bell ringers, whose turn-in mark it hides', () => {
+    expect([...stormCallers(STORY.quests.values())]).toEqual(['vetrinka']);
+  });
+
+  it('holds quest news while the storm arrives and once it is calmed, and not otherwise', () => {
+    expect(questsHeld({ here: 1_000, calmed: null }, 1_000 + ARRIVAL_HOLD_MS - 1)).toBe(true);
+    expect(questsHeld({ here: 1_000, calmed: null }, 1_000 + ARRIVAL_HOLD_MS)).toBe(false);
+    expect(questsHeld({ here: 1_000, calmed: 90_000 }, 90_000 + CALMING_HOLD_MS - 1)).toBe(true);
+    expect(questsHeld({ here: 1_000, calmed: 90_000 }, 90_000 + CALMING_HOLD_MS)).toBe(false);
+    expect(questsHeld({ here: null, calmed: null }, 5)).toBe(false);
+  });
+
+  it('eases the camera toward a lit spot just off the safe area, keeps your courier in it, and leaves a far one to the edge arrow', () => {
+    const size = { width: 400, height: 300 };
+    const box = { left: 20, top: 100, right: 380, bottom: 280 };
+    expect(nudgeToward({ x: 0, y: 32 }, size, box)).toEqual({ x: 0, y: 0 });
+    expect(nudgeToward({ x: 0, y: 160 }, size, box)).toEqual({ x: 0, y: 30 });
+    expect(nudgeToward({ x: -210, y: 0 }, size, box)).toEqual({ x: -30, y: 0 });
+    expect(nudgeToward({ x: 0, y: 400 }, size, box)).toEqual({ x: 0, y: 0 });
+    expect(nudgeToward({ x: 600, y: 10 }, size, box)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('points an arrow from the edge of the safe area toward a lit spot outside it, and none inside', () => {
+    const box = { left: 0, top: 100, right: 200, bottom: 300 };
+    expect(edgeArrow({ x: 100, y: 200 }, box)).toBeNull();
+    expect(edgeArrow({ x: 100, y: 500 }, box)).toEqual({ x: 100, y: 300, angle: 90 });
+    expect(edgeArrow({ x: -300, y: 200 }, box)).toEqual({ x: 0, y: 200, angle: 180 });
+    expect(edgeArrow({ x: 400, y: 0 }, box)).toEqual({ x: 200, y: 133, angle: -34 });
+    expect(edgeArrow({ x: 400, y: 0 }, { left: 10, top: 10, right: 5, bottom: 50 })).toBeNull();
   });
 });
 

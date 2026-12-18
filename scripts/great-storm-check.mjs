@@ -284,7 +284,12 @@ async function arrival(lead, helper, expect) {
   expect(here.greatStorm.view === 'face' && here.greatStorm.stage === 'wisps', `${lead.label}: the storm shows as ${here.greatStorm.view} in stage ${here.greatStorm.stage}`);
   expect(here.greatStorm.mark === 4 && here.greatStorm.calm === 0, `${lead.label}: the meter starts at ${here.greatStorm.calm} with its mark at ${here.greatStorm.mark}`);
   expect(heard(here, 'world.great.arrive'), `${lead.label}: the arrival played no world.great.arrive`);
-  await lead.page.locator('#great-storm .great-meter-notch').waitFor({ timeout: 5_000 });
+  await lead.page.locator('#great-storm .great-meter[data-stage="wisps"] .great-meter-bar').waitFor({ timeout: 5_000 });
+  const card = await lead.page.locator('#great-storm').textContent();
+  expect(!/\d/.test(card ?? ''), `${lead.label}: the card shows numbers: "${card}"`);
+  const nearestWisp = here.greatStorm.wisps.toSorted((a, b) => steps(a, selfIn(here)) - steps(b, selfIn(here)) || a.id - b.id)[0];
+  expect(JSON.stringify(here.greatStorm.compass?.tile) === JSON.stringify({ x: nearestWisp?.x, y: nearestWisp?.y }), `${lead.label}: the compass points at ${JSON.stringify(here.greatStorm.compass)}, not the nearest wisp ${JSON.stringify(nearestWisp)}`);
+  expect(here.npcs.every((npc) => npc.id !== 'vetrinka' || npc.mark !== 'turnIn'), `${lead.label}: Vetrinka's turn-in mark shows over the storm`);
   expect((await lead.page.locator('#great-storm [data-picture="pictures/oblakojed-storm"]').count()) === 1, `${lead.label}: the card shows no Oblakojed`);
   const line = await lead.page.locator('#great-storm .storm-event-line').first().textContent();
   expect(line === say('greatStorm.arrive.face', lead.spec.language), `${lead.label}: the arrival says "${line}"`);
@@ -355,6 +360,8 @@ async function eyeOpens(lead, notes, expect) {
   expect(eye.greatStorm.sky.spots === eye.greatStorm.spots.length, `${lead.label}: ${eye.greatStorm.sky.spots} spots drawn for ${eye.greatStorm.spots.length} lit`);
   expect(eye.greatStorm.nearest !== null && JSON.stringify(eye.greatStorm.compass?.tile) === JSON.stringify(eye.greatStorm.nearest), `${lead.label}: the compass points at ${JSON.stringify(eye.greatStorm.compass)}, not the lit spot ${JSON.stringify(eye.greatStorm.nearest)}`);
   expect(eye.greatStorm.sky.arrow !== null, `${lead.label}: no arrow over the lit spot`);
+  expect(eye.greatStorm.meter < 50, `${lead.label}: the eye's bar starts ${eye.greatStorm.meter}% full`);
+  await lead.page.locator('#great-storm .great-meter[data-stage="eye"] .great-meter-bar').waitFor({ timeout: 5_000 });
   const line = await lead.page.locator('#great-storm .storm-event-line').first().textContent();
   expect(line === say('greatStorm.eye', lead.spec.language), `${lead.label}: the eye says "${line}"`);
   await readAloud(lead, beforeEye, [say('greatStorm.eye', lead.spec.language)], 'the eye opening', expect);

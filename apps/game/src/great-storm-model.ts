@@ -1,4 +1,4 @@
-import { GreatStormFile, greatView, type GreatStage, type GreatView, type PictureId, type Point, type StringId, type WorldMap } from '@nebotok/core';
+import { GreatStormFile, greatView, type GreatStage, type GreatView, type PictureId, type Point, type Quest, type StringId, type WorldMap } from '@nebotok/core';
 import greatStorm from '../../../content/great-storm.json';
 import { stormShown, stormWay, type ShownWisp, type StormFacts, type StormShown } from './storm-event-model.ts';
 
@@ -45,16 +45,17 @@ export const viewOf = (flags: readonly string[]): GreatView => greatView(GREAT, 
 /** The picture of the storm for `view`: the swirl before a courier knows Oblakojed, its face after. */
 export const greatPicture = (view: GreatView): PictureId => (view === 'swirl' ? 'great-swirl' : 'oblakojed-storm');
 
-/** The meter's two parts, in percent of the whole bar: where the notch at `mark` sits, and how full each part is. */
-export type GreatMeter = { readonly notch: number; readonly wisps: number; readonly eye: number };
-
 /** `part` of `whole` in whole percent, 0 to 100; 0 of nothing. */
 const share = (part: number, whole: number) => (whole > 0 ? Math.min(100, Math.max(0, Math.round((part / whole) * 100))) : 0);
 
-/** The meter: one bar in two parts, the wisps up to the mark and the eye from the mark to the target. */
-export function greatMeter(storm: Pick<GreatFacts, 'calm' | 'mark' | 'target'>): GreatMeter {
+/**
+ * How full the meter's bar is, in percent: each stage fills it from empty on its own, the wisps up
+ * to the mark where the eye opens, then the eye from the mark to the target, so the long eye stage
+ * moves the bar as much as the wisps did.
+ */
+export function greatMeter(storm: Pick<GreatFacts, 'calm' | 'mark' | 'target' | 'stage'>): number {
   const mark = Math.min(storm.mark, storm.target);
-  return { notch: share(mark, storm.target), wisps: share(storm.calm, mark), eye: share(storm.calm - mark, storm.target - mark) };
+  return storm.stage === 'eye' ? share(storm.calm - mark, storm.target - mark) : share(storm.calm, mark);
 }
 
 const steps = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -69,6 +70,11 @@ export function nearestSpot(spots: readonly ShownSpot[], from: Point | null): Sh
   return spots.toSorted((a, b) => rank(a) - rank(b) || steps(a, from) - steps(b, from) || a.id - b.id)[0] ?? null;
 }
 
+/** The wisp nearest to `from`, the lower id on a tie; null with none. */
+export function nearestWisp(wisps: readonly ShownWisp[], from: Point): ShownWisp | null {
+  return wisps.toSorted((a, b) => steps(a, from) - steps(b, from) || a.id - b.id)[0] ?? null;
+}
+
 /** The shrine on `map` nearest to `from`, by id on a tie; null for a map without one. */
 export function nearestShrine(map: WorldMap, from: Point | null): Point | null {
   const shrines = Object.keys(map.shrines)
@@ -81,16 +87,24 @@ export function nearestShrine(map: WorldMap, from: Point | null): Point | null {
 /** Where the compass points instead of the story's goal, and the island whose glide spot it is when that is another. */
 export type GreatCompass = { readonly tile: Point; readonly island: string | null };
 
+/** Where the compass points over the storm's island: the nearest wisp, or in the eye the lit spot to walk to; the eye mark between them. */
+function compassHere(storm: GreatFacts, standing: { readonly map: WorldMap; readonly tile: Point }): Point | null {
+  const target = storm.stage === 'eye' ? nearestSpot(storm.spots, standing.tile) : nearestWisp(storm.wisps, standing.tile);
+  const tile = target ?? standing.map.marks[GREAT.eyeMark] ?? null;
+  return tile ? { x: tile.x, y: tile.y } : null;
+}
+
 /**
- * The compass while a great storm is on: in the eye, the lit spot to walk to; on another island,
- * its glowing shrine until its light has gone, then the glide spot to the storm. Null leaves the
- * compass to the story.
+ * The compass while a great storm is on: over its island, the nearest wisp, then in the eye the lit
+ * spot to walk to (`nearestSpot`), never the story's goal, which is the bell you already rang; on
+ * another island, its glowing shrine until its light has gone, then the glide spot to the storm.
+ * Null leaves the compass to the story.
  */
 export function greatCompass(storm: GreatFacts | null, shown: StormShown, standing: { readonly map: WorldMap; readonly tile: Point } | null): GreatCompass | null {
   if (!storm || !standing) return null;
-  if (shown === 'here' && storm.stage === 'eye') {
-    const spot = nearestSpot(storm.spots, standing.tile);
-    return spot ? { tile: { x: spot.x, y: spot.y }, island: null } : null;
+  if (shown === 'here') {
+    const tile = compassHere(storm, standing);
+    return tile ? { tile, island: null } : null;
   }
   if (shown !== 'elsewhere') return null;
   const shrine = storm.beacon === false ? nearestShrine(standing.map, standing.tile) : null;
@@ -187,4 +201,63 @@ export function greatSaid(before: GreatSeen, after: GreatSeen, gustTold: boolean
   if (before.stage === 'wisps' && after.stage === 'eye') return ['eye'];
   if (togetherBurst(before.spots, after.spots)) return ['together'];
   return [...gust];
+}
+
+/** The characters whose storm bell a `helpStorm` step rings (`quests.ts` marks them for turn-in at that step). */
+export function stormCallers(quests: Iterable<Quest>): ReadonlySet<string> {
+  return new Set([...quests].flatMap((quest) => quest.steps.flatMap((step) => (step.kind === 'helpStorm' ? [step.caller] : []))));
+}
+
+/** How long quest news waits after the storm comes over your island, while Oblakojed drifts in. */
+export const ARRIVAL_HOLD_MS = 3_000;
+/** How long quest news waits after the storm over your island is calmed, so its thanks and rewards come first. */
+export const CALMING_HOLD_MS = 5_000;
+
+/** Whether quest news waits now: since the storm came over your island (`here`), or was calmed there (`calmed`), in ms, null for never. */
+export function questsHeld(since: { readonly here: number | null; readonly calmed: number | null }, now: number): boolean {
+  const within = (at: number | null, ms: number) => at !== null && now >= at && now - at < ms;
+  return within(since.here, ARRIVAL_HOLD_MS) || within(since.calmed, CALMING_HOLD_MS);
+}
+
+/** A rectangle on the screen, in the camera's pixels. */
+export type ScreenBox = { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+
+/**
+ * How far along one axis to move the view from centred on your courier so your courier and a point
+ * `apart` from it both sit between `low` and `high` of a view `size` long: the least move that does,
+ * 0 when they already do, null when no move can.
+ */
+function shiftAxis(size: number, apart: number, low: number, high: number): number | null {
+  const half = size / 2;
+  const least = Math.ceil(Math.max(half - high, half + apart - high));
+  const most = Math.floor(Math.min(half - low, half + apart - low));
+  return least > most ? null : Math.min(Math.max(0, least), most);
+}
+
+/**
+ * How far to move the camera from your courier, in world pixels, so the lit spot `apart` from your
+ * courier (the spot minus the courier) is inside `box` of a view `size`, with your courier still in
+ * it. None when the spot is too far for both to fit: the edge arrow points the way then.
+ */
+export function nudgeToward(apart: Point, size: { readonly width: number; readonly height: number }, box: ScreenBox): Point {
+  const x = shiftAxis(size.width, apart.x, box.left, box.right);
+  const y = shiftAxis(size.height, apart.y, box.top, box.bottom);
+  return x === null || y === null ? { x: 0, y: 0 } : { x, y };
+}
+
+/** An arrow at the screen's edge: where it sits, in the camera's pixels, and its angle in degrees (0 pointing right, 90 down). */
+export type EdgeArrow = { readonly x: number; readonly y: number; readonly angle: number };
+
+/** The share of a step `d` from `from` that reaches `low` or `high` along one axis; endless with no step. */
+const edgeReach = (d: number, low: number, high: number, from: number) => (d === 0 ? Infinity : ((d > 0 ? high : low) - from) / d);
+
+/** The arrow on the edge of `box`, on the line from its middle to `at`, pointing at `at` while it is outside the box; null inside it. */
+export function edgeArrow(at: Point, box: ScreenBox): EdgeArrow | null {
+  if (box.right <= box.left || box.bottom <= box.top) return null;
+  if (at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom) return null;
+  const middle = { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 };
+  const dx = at.x - middle.x;
+  const dy = at.y - middle.y;
+  const t = Math.min(edgeReach(dx, box.left, box.right, middle.x), edgeReach(dy, box.top, box.bottom, middle.y));
+  return { x: Math.round(middle.x + dx * t), y: Math.round(middle.y + dy * t), angle: Math.round((Math.atan2(dy, dx) * 180) / Math.PI) };
 }

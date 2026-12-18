@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shownWisps, STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormWay, wispToPop, type StormFacts } from '../src/storm-event-model.ts';
+import { shownWisps, STORM_LINES, stormHeard, stormRewardLines, stormSaid, stormShown, stormTile, stormWay, wispToPop, type StormFacts } from '../src/storm-event-model.ts';
 import { ISLANDS } from '../src/islands.ts';
 import { stormSound } from '../src/sounds-world.ts';
 import { text } from '../src/strings.ts';
@@ -29,6 +29,14 @@ describe('what a page shows of the storm', () => {
     expect(wispToPop(wisps, { x: 8, y: 5 }, { x: 5, y: 5 })).toBeNull();
     expect(wispToPop(wisps, { x: 6, y: 5 }, { x: 5, y: 5 })).toBeNull();
     expect(wispToPop(wisps, { x: 5, y: 5 }, null)).toBeNull();
+  });
+
+  it("claims a tap on a wisp's tile for the storm, near or far, so a courier standing there opens no card", () => {
+    const wisps = [wisp(1, 5, 5), wisp(2, 8, 5, true)];
+    expect(stormTile(wisps, { x: 5, y: 5 })).toBe(true);
+    expect(stormTile(wisps, { x: 8, y: 5 })).toBe(true);
+    expect(stormTile(wisps, { x: 6, y: 5 })).toBe(false);
+    expect(stormTile([], { x: 5, y: 5 })).toBe(false);
   });
 
   it('hears one thing at a time: an arrival, a gust over a wisp, and the end', () => {

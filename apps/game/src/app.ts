@@ -94,7 +94,10 @@ const scene = new WorldScene({
   view,
   frame: (now) => frame(now),
   labels: (labels) => names.place(inWorld ? labels : []),
-  npcLook: (npc, at) => talks.look(npc, at, view.predicted()?.tile ?? null),
+  npcLook: (npc, at) => {
+    const look = talks.look(npc, at, view.predicted()?.tile ?? null);
+    return look.mark !== null && greatStorm.hidesMark(npc, look.mark) ? { ...look, mark: null } : look;
+  },
   spotRest: (spot, now) => {
     const left = skills.restLeft(spot, now);
     const of = restMs(spot);
@@ -244,6 +247,7 @@ const story = createStory({
   speech,
   sound,
   compassOverride: () => greatStorm.compass(),
+  questsHeld: () => greatStorm.holdsQuests(),
 });
 const skills = createSkills({
   language: () => language,
@@ -408,7 +412,8 @@ const input = createInput({
   canReach: (tile) => view.canReach(tile),
   marker: (tile, refused) => scene.setMarker(tile, refused),
   ...useControls(view, talks, skills, glides),
-  tapped: (tile) => duels.tapped(tile) || stormEvents.tapped(tile) || greatStorm.tapped(tile),
+  // A storm's wisp or lit spot takes the tap before the card of a courier standing there.
+  tapped: (tile) => stormEvents.tapped(tile) || greatStorm.tapped(tile) || (!stormEvents.claims(tile) && !greatStorm.claims(tile) && duels.tapped(tile)),
 });
 
 /** Where the new player's hint points: at the character who gives the first creature, while nothing else is up. */
