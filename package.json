@@ -55,6 +55,9 @@
     "workbox-window": "7.4.1"
   },
   "overrides": {
+    "@pm2/io": {
+      "semver": "7.8.6"
+    },
     "glob": {
       "minimatch": "11.0.10"
     }
