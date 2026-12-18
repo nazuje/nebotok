@@ -1,0 +1,25 @@
+{
+  "name": "oblakojed-on-meglica",
+  "about": "Two couriers on Meglica with the cloud letter, a phone in English and a tablet in Slovenian: each brings Iskrica the letter, then makes friends with Oblakojed by the pond, which ends chapter 4.",
+  "players": [
+    { "id": "lan", "name": "Scena Lan", "avatar": "green", "browser": "chromium", "device": "iphone-portrait", "language": "en", "prepared": { "quest": "letter-from-the-mist", "step": "deliver-letter", "map": "meglica", "at": { "x": 17, "y": 6 } } },
+    { "id": "zarja", "name": "Scena Zarja", "avatar": "purple", "browser": "webkit", "device": "ipad-landscape", "language": "sl", "prepared": { "quest": "letter-from-the-mist", "step": "deliver-letter", "map": "meglica", "at": { "x": 19, "y": 6 } } }
+  ],
+  "steps": [
+    { "do": "join", "player": "lan" },
+    { "do": "join", "player": "zarja" },
+    { "do": "waitFor", "player": "lan", "until": { "sees": ["zarja"], "lacksFlags": ["cloud-friends-done"] }, "shot": "on-meglica" },
+    { "do": "talk", "player": "lan", "npc": "iskrica", "open": true },
+    { "do": "talk", "player": "zarja", "npc": "iskrica", "open": true, "shot": "iskrica-talks" },
+    { "do": "talk", "player": "lan", "npc": "iskrica" },
+    { "do": "talk", "player": "zarja", "npc": "iskrica" },
+    { "do": "walk", "player": "lan", "to": { "x": 23, "y": 12 } },
+    { "do": "walk", "player": "zarja", "to": { "x": 24, "y": 13 } },
+    { "do": "talk", "player": "lan", "npc": "oblakojed", "open": true },
+    { "do": "talk", "player": "zarja", "npc": "oblakojed", "open": true, "shot": "oblakojed-asks" },
+    { "do": "talk", "player": "lan", "npc": "oblakojed" },
+    { "do": "talk", "player": "zarja", "npc": "oblakojed" },
+    { "do": "waitFor", "player": "lan", "until": { "talk": "none", "flags": ["cloud-friends-done"] } },
+    { "do": "waitFor", "player": "zarja", "until": { "talk": "none", "flags": ["cloud-friends-done"] }, "shot": "friends" }
+  ]
+}

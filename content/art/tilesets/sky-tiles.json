@@ -27,6 +27,11 @@
     "tiles/lily-pad",
     "tiles/rock",
     "tiles/snow-cliff",
-    "tiles/snow-shrine"
+    "tiles/snow-shrine",
+    "tiles/mist-grass",
+    "tiles/storm-grass",
+    "tiles/mist-shrine",
+    "tiles/mossy-stone",
+    "tiles/lantern"
   ]
 }
