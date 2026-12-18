@@ -9,15 +9,15 @@
   "restMinutes": { "calmed": 10, "drifted": 2 },
   "everyNthStorm": 5,
   "wisps": { "count": 8, "gustEvery": 4, "driftMs": 2500, "reach": 7 },
-  "eye": { "spots": 4, "lookMs": 6000, "everyMs": 1000 },
+  "eye": { "spots": 4, "lookMs": 8000, "everyMs": 1000 },
   "calm": {
     "wisp": 1,
     "gust": 3,
     "spot": 1,
-    "together": 3,
+    "together": 4,
     "beacon": 4,
-    "wispTargets": [16, 26, 34, 40, 45, 50],
-    "eyeTargets": [105, 150, 180, 200, 215, 225]
+    "wispTargets": [12, 15, 17, 19, 20, 21],
+    "eyeTargets": [75, 100, 116, 126, 132, 136]
   },
   "rewards": {
     "items": [
