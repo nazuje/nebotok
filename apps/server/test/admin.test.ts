@@ -132,7 +132,7 @@ describe('admin storm', () => {
     expect(await admin('storm', 'vetrnica')).toBe(0);
     expect(lines[0]).toMatch(/storm is on its way to vetrnica/);
     expect(await admin('storm', 'kapljica')).toBe(0);
-    expect(temp.services.stormRequests.take(now)).toBe('kapljica');
+    expect(temp.services.stormRequests.take(now)).toEqual({ island: 'kapljica', kind: 'storm' });
     expect(temp.services.stormRequests.take(now)).toBeNull();
   });
 
@@ -145,5 +145,29 @@ describe('admin storm', () => {
     expect(await admin('storm')).toBe(2);
     expect(await admin('storm', 'vetrnica', 'ivje')).toBe(2);
     expect(temp.services.stormRequests.take(temp.services.now())).toBeNull();
+  });
+});
+
+describe('admin great-storm', () => {
+  it('asks the running server for the great storm over its island, and takes no arguments', async () => {
+    const now = temp.services.now();
+    const island = temp.services.world.greatStorm.island;
+    expect(await admin('great-storm')).toBe(0);
+    expect(lines[0]).toMatch(new RegExp(`great storm is on its way to ${island}`));
+    expect(temp.services.stormRequests.take(now)).toEqual({ island, kind: 'great' });
+    expect(await admin('great-storm', 'vetrnica')).toBe(2);
+    expect(errors.at(-1)).toMatch(/^usage:/);
+    expect(temp.services.stormRequests.take(temp.services.now())).toBeNull();
+  });
+
+  it('keeps an ordinary request and the great one apart, the newest winning', async () => {
+    const now = temp.services.now();
+    expect(await admin('great-storm')).toBe(0);
+    expect(await admin('storm', 'ivje')).toBe(0);
+    expect(temp.services.stormRequests.take(now)).toEqual({ island: 'ivje', kind: 'storm' });
+    const row = () => temp.services.db.prepare('SELECT * FROM storm_requests').all();
+    expect(row()).toEqual([]);
+    // The table refuses a kind the server does not know.
+    expect(() => temp.services.db.prepare("INSERT INTO storm_requests (island, requested_at, kind) VALUES ('ivje', 0, 'huge')").run()).toThrow(/CHECK constraint/);
   });
 });
