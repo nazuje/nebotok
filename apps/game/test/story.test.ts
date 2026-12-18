@@ -4,7 +4,7 @@ import { itemAbout } from '../src/bag-screen.ts';
 import { stepProgress, toBeContinued } from '../src/journal-screen.ts';
 import { questBanner, questToastLines } from '../src/quest-toast.ts';
 import { STORY } from '../src/story-content.ts';
-import { goalTile } from '../src/story-link.ts';
+import { compassKey, goalTile, sameCompassKey, type CompassInputs } from '../src/story-link.ts';
 import { format, text } from '../src/strings.ts';
 
 const hint = { en: 'Go on.', sl: 'Kar naprej.' };
@@ -41,6 +41,27 @@ describe('where next', () => {
     expect(goalTile({ kind: 'starter', npc: 'vetrinka' }, map)).toBeNull();
     expect(goalTile(goal(step({ kind: 'reach', mark: 'far-away' })), map)).toBeNull();
     expect(goalTile(goal(step({ kind: 'winBattles', count: 1, zone: 'nowhere' })), map)).toBeNull();
+  });
+});
+
+describe('the compass', () => {
+  const inputs: CompassInputs = { progress: null, saved: null, skills: null, standing: { map, tile: { x: 1, y: 2 } }, maps: [map], resting: [] };
+
+  it('keeps its goal while nothing it is worked out from changed, even with a new list of the same resting spots', () => {
+    const rests = { ...inputs, resting: ['cloudberry-bush-a'] };
+    expect(sameCompassKey(compassKey(inputs), compassKey({ ...inputs, standing: { map, tile: { x: 1, y: 2 } } }))).toBe(true);
+    expect(sameCompassKey(compassKey(rests), compassKey({ ...rests, resting: ['cloudberry-bush-a'] }))).toBe(true);
+  });
+
+  it('works its goal out again when a spot starts or stops resting', () => {
+    const one = compassKey({ ...inputs, resting: ['cloudberry-bush-a'] });
+    expect(sameCompassKey(compassKey(inputs), one)).toBe(false);
+    expect(sameCompassKey(one, compassKey({ ...inputs, resting: ['cloudberry-bush-a', 'cloudberry-bush-b'] }))).toBe(false);
+    expect(sameCompassKey(one, compassKey(inputs))).toBe(false);
+  });
+
+  it('works its goal out again when the player steps', () => {
+    expect(sameCompassKey(compassKey(inputs), compassKey({ ...inputs, standing: { map, tile: { x: 2, y: 2 } } }))).toBe(false);
   });
 });
 
