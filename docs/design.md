@@ -169,7 +169,7 @@ an ordinary storm.
   away.
 - **Stage 2, the eye:** Oblakojed's eye opens over the mark `great-storm-eye`, and lit spots glow
   on the ring of paths three tiles around it, one for each courier on the island, at most four.
-  Standing in the light calms it every second; every few seconds it looks elsewhere and the spots
+  Standing in the light calms it every second; every 8 seconds it looks elsewhere and the spots
   move. When two or more are lit and every one is held as they move, a "together" burst adds more.
 - **Shrine light:** while it is on, the shrine of every other island glows; the first courier to
   walk onto it sends a beam of calm, once per island per stage. Standing there already as it
@@ -184,9 +184,13 @@ an ordinary storm.
   great one too (a hungry day), and the person who runs the server can call one.
 - **Spoiler-safe:** before `oblakojed-seen` a courier sees a nameless swirl, after it Oblakojed's
   face, and after `cloud-friends-done` a grumpy friend.
-- Alone it takes a steady player about two and a half minutes; two together finish clearly sooner.
-  The sim test in core (`great-storm-sim.test.ts`) keeps a bot walking 5 tiles a second at 90 to
-  210 s alone, and two bots at least a quarter quicker.
+- Alone a child takes about two and a half minutes; two or more together finish clearly sooner,
+  because each courier on the island adds a lit spot and its calm while the targets rise much
+  less. The sim test in core (`great-storm-sim.test.ts`) plays it with a child-pace bot (3 tiles a
+  second, setting off 1.5 s after the spots move, one wisp tap in four missed, each going to the
+  nearest lit spot nobody else holds): 120 to 170 s alone, two at most 70% of that, also when the
+  second first lights a shrine and glides over, and three at most 60%. A perfect bot walking 5
+  tiles a second takes 70 to 120 s alone, and two of them at least a quarter less.
 
 ## Real world
 
