@@ -457,9 +457,11 @@ faster than the room's step, fills the room's buffer over a fight and makes ever
   the stick kept) and counted; a button held down is one press. The world room's limits do not
   change.
 - **Load budget** (#149): 6 arena rooms of `BOT` against `BOT` plus 4 bots walking the world, in
-  the container's 1 CPU and 512 MB: a mean step under 1 ms and no world tick later than 10 ms.
-  `npm run arena:load` measures it (its header has the container command). A core step on its own
-  stays under 0.05 ms in Node (#144).
+  the container's 1 CPU and 512 MB: a mean step under 1 ms, the event loop at most 5 ms late at
+  its 99th percentile, and the world room's tick at most 2 ms at its 99th percentile and 15 ms at
+  worst. The loop's single worst delay is reported but not budgeted, since an idle Node process on a
+  Mac reaches 10 ms now and then (#300). `npm run arena:load` measures it (its header has the
+  container command). A core step on its own stays under 0.05 ms in Node (#144).
 - **Logs:** `fight started` and `fight ended` with ids, mode, why it ended, outcome, ticks, mean
   and worst step time, inputs, dropped inputs, dropped presses and refused presses, and `fight
   settled` in the world room. No names.

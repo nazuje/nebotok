@@ -2,8 +2,11 @@
 // each a best of 3, and WALKERS bots walking the world, on one in-process server for SECONDS, with
 // the great storm over their island from the moment the first walker joins, as admin.ts asks for it.
 // Passes when an arena step (two core steps) takes under 1 ms on average, the event loop, which
-// runs every world tick, is never more than 10 ms late, and the great storm was under way until the
-// end. A fight that ends is replaced at once.
+// runs every world tick, is at most 5 ms late at its 99th percentile, the world room's tick() takes
+// at most 2 ms at its 99th percentile and 15 ms at worst, and the great storm was under way until
+// the end. A fight that ends is replaced at once. The event loop's single worst delay is reported
+// but not budgeted: on a desktop Mac an almost idle Node process already reaches 7 to 13 ms now
+// and then, so it measures the machine rather than the server.
 //   node scripts/arena-load.mjs [--seconds 30] [--fights 6] [--walkers 4]
 // Under the container's limits (1 CPU, 512 MB, compose.yaml), from the repository, on an image
 // already pulled:
@@ -12,8 +15,9 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { monitorEventLoopDelay } from 'node:perf_hooks';
+import { createHistogram, monitorEventLoopDelay } from 'node:perf_hooks';
 import { parseArgs } from 'node:util';
+import { matchMaker } from '@colyseus/core';
 import { Client } from '@colyseus/sdk';
 import { createGameServer } from '../apps/server/src/app.ts';
 import { readConfig } from '../apps/server/src/config.ts';
@@ -28,7 +32,7 @@ const { values } = parseArgs({ options: { seconds: { type: 'string', default: '3
 const SECONDS = Number(values.seconds);
 const BOT_FIGHTS = Number(values.fights);
 const WALKERS = Number(values.walkers);
-const BUDGET = { meanStepMs: 1, worldLateMs: 10 };
+const BUDGET = { meanStepMs: 1, loopDelayP99Ms: 5, tickP99Ms: 2, tickMaxMs: 15 };
 const TURN_MS = 700;
 const LEVEL = 30;
 
@@ -72,6 +76,19 @@ async function openFight() {
   });
 }
 
+const tickTime = createHistogram();
+let timing = false;
+/** Times the world room's tick() by wrapping it on the room instance, so the server's code stays as it is. */
+function timeTicks(roomId) {
+  const room = matchMaker.getLocalRoomById(roomId);
+  const tick = room.tick.bind(room);
+  room.tick = (dtMs) => {
+    const start = process.hrtime.bigint();
+    tick(dtMs);
+    if (timing) tickTime.record(Number(process.hrtime.bigint() - start));
+  };
+}
+
 /** A walker holds a random direction, turning every TURN_MS, as players wandering about do. */
 async function walker(index, endsAt) {
   const made = await services.profiles.create({ name: `Load Walker ${String.fromCodePoint(65 + index)}`, avatar: 'green' });
@@ -85,7 +102,10 @@ async function walker(index, endsAt) {
   client.auth.token = session.value.token;
   const room = await client.joinOrCreate('world', { protocol: PROTOCOL_VERSION });
   room.onMessage('*', () => {});
-  if (index === 0) services.stormRequests.request(world.greatStorm.island, Date.now(), 'great');
+  if (index === 0) {
+    timeTicks(room.roomId);
+    services.stormRequests.request(world.greatStorm.island, Date.now(), 'great');
+  }
   const turn = async () => {
     if (Date.now() > endsAt) return;
     room.send('walk.hold', { direction: rng.pick(DIRECTIONS) });
@@ -107,8 +127,10 @@ const endsAt = Date.now() + SECONDS * 1000;
 // Warm-up steps, while the walkers join, are not measured.
 await sleep(1_000);
 loop.enable();
+timing = true;
 await Promise.all(Array.from({ length: WALKERS }, (_, index) => walker(index, endsAt)));
 loop.disable();
+timing = false;
 running = false;
 
 const endedBefore = ended;
@@ -124,7 +146,9 @@ services.close();
 rmSync(dataDir, { recursive: true, force: true });
 
 const meanStepMs = steps === 0 ? Infinity : totalMs / steps;
-const worldLateMs = loop.max / 1e6;
+const loopDelayP99Ms = loop.percentile(99) / 1e6;
+const tickP99Ms = tickTime.count === 0 ? Infinity : tickTime.percentile(99) / 1e6;
+const tickMaxMs = tickTime.count === 0 ? Infinity : tickTime.max / 1e6;
 const errors = lines.filter((line) => line.level === 'error').map((line) => line.msg);
 const greatStarted = lines.find((line) => line.msg === 'great storm started');
 const greatEnded = lines.find((line) => line.msg === 'great storm ended');
@@ -135,7 +159,15 @@ const greatStorm = {
   endedDuringRun: greatEnded?.end ?? null,
 };
 const summary = {
-  ok: meanStepMs < BUDGET.meanStepMs && worldLateMs <= BUDGET.worldLateMs && errors.length === 0 && steps > 0 && greatStorm.started && greatStorm.endedDuringRun === null,
+  ok:
+    meanStepMs < BUDGET.meanStepMs &&
+    loopDelayP99Ms <= BUDGET.loopDelayP99Ms &&
+    tickP99Ms <= BUDGET.tickP99Ms &&
+    tickMaxMs <= BUDGET.tickMaxMs &&
+    errors.length === 0 &&
+    steps > 0 &&
+    greatStorm.started &&
+    greatStorm.endedDuringRun === null,
   budget: BUDGET,
   seconds: SECONDS,
   fights: { atOnce: BOT_FIGHTS, started: opened, endedDuringRun: endedBefore },
@@ -144,8 +176,11 @@ const summary = {
   arenaSteps: steps,
   meanStepMs: Number(meanStepMs.toFixed(3)),
   worstStepMs: Number(worstStepMs.toFixed(3)),
-  worldLateMs: Number(worldLateMs.toFixed(1)),
-  loopDelayP99Ms: Number((loop.percentile(99) / 1e6).toFixed(1)),
+  loopDelayP99Ms: Number(loopDelayP99Ms.toFixed(1)),
+  loopDelayMaxMs: Number((loop.max / 1e6).toFixed(1)),
+  worldTicks: tickTime.count,
+  tickP99Ms: Number(tickP99Ms.toFixed(2)),
+  tickMaxMs: Number(tickMaxMs.toFixed(2)),
   rssPeakMb: Math.round(rssPeak / 2 ** 20),
   errors,
 };
