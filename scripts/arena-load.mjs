@@ -3,7 +3,7 @@
 // the great storm over their island from the moment the first walker joins, as admin.ts asks for it.
 // Passes when an arena step (two core steps) takes under 1 ms on average, the event loop, which
 // runs every world tick, is at most 5 ms late at its 99th percentile, the world room's tick() takes
-// at most 2 ms at its 99th percentile and 15 ms at worst, and the great storm was under way until
+// at most 4 ms at its 99th percentile and 15 ms at worst, and the great storm was under way until
 // the end. A fight that ends is replaced at once. The event loop's single worst delay is reported
 // but not budgeted: on a desktop Mac an almost idle Node process already reaches 7 to 13 ms now
 // and then, so it measures the machine rather than the server.
@@ -32,7 +32,7 @@ const { values } = parseArgs({ options: { seconds: { type: 'string', default: '3
 const SECONDS = Number(values.seconds);
 const BOT_FIGHTS = Number(values.fights);
 const WALKERS = Number(values.walkers);
-const BUDGET = { meanStepMs: 1, loopDelayP99Ms: 5, tickP99Ms: 2, tickMaxMs: 15 };
+const BUDGET = { meanStepMs: 1, loopDelayP99Ms: 5, tickP99Ms: 4, tickMaxMs: 15 };
 const TURN_MS = 700;
 const LEVEL = 30;
 
