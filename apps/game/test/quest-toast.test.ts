@@ -1,6 +1,6 @@
 import { emptyStory, type QuestChanged, type StoryMessage } from '@nebotok/core';
 import { describe, expect, it } from 'vitest';
-import { enqueue, MAX_WAITING, questStale } from '../src/quest-toast.ts';
+import { enqueue, MAX_WAITING, nextToShow, questStale } from '../src/quest-toast.ts';
 import { STORY } from '../src/story-content.ts';
 
 const change = (quest: string, kind: QuestChanged['change'], step = 0): { kind: 'quest'; change: QuestChanged } => ({ kind: 'quest', change: { quest, change: kind, step, rewards: null, cue: null } });
@@ -39,6 +39,16 @@ describe('the quest toast queue', () => {
     const later = [news(), change('wind-readings', 'started'), news()];
     expect(queue(ending, ...later)).toEqual([ending, ...later.slice(1)]);
     expect(queue(notEnding, ...later)).toEqual(later);
+  });
+});
+
+describe('quest toasts held', () => {
+  it('lets other news go first while quest changes are held, and the queue in order once they are not', () => {
+    const waiting = queue(change(notChapterEnd, 'step', 1), news(), change(chapterEnd, 'started'));
+    expect(nextToShow(waiting, false)).toBe(0);
+    expect(nextToShow(waiting, true)).toBe(1);
+    expect(nextToShow(queue(change(notChapterEnd, 'step', 1)), true)).toBe(-1);
+    expect(nextToShow([], false)).toBe(-1);
   });
 });
 

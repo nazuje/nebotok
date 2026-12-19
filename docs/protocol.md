@@ -1039,7 +1039,7 @@ A great storm starts three ways, always over great-storm.json's `island`:
 WorldState.storm   StormState (protocol 22 adds)
   kind          string   '', 'storm' or 'great'
   stage         string   '' for an ordinary storm; 'wisps' or 'eye' for a great one
-  mark          uint16   the calm at which the eye opens (0 for an ordinary storm), for the meter's notch
+  mark          uint16   the calm at which the eye opens (0 for an ordinary storm), where the meter's wisp bar ends and the eye's begins
   spots         map<id, StormSpot { id, x, y: uint16, held: boolean }>   the eye's lit spots, only on the storm's island
   beacons       map<island, StormBeacon { island: string, lit: boolean }>   a client sees only its own island's entry, none on the storm's island
   beams         uint8    shrine beams that reached the storm so far, for everyone; names no island

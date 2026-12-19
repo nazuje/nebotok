@@ -282,7 +282,7 @@ async function checkStorm(browser) {
     await inTurn(both, async (player) => {
       await player.page.locator('#storm-event .storm-meter-bar').waitFor({ timeout: 5_000 });
       const meter = await player.page.locator('#storm-event .storm-event-line').first().textContent();
-      expect(meter?.includes(say('stormEvent.here', player.spec.language)), `${player.label}: the meter says "${meter}"`);
+      expect(meter?.includes(say('stormEvent.here', player.spec.language)) && !/\d/.test(meter), `${player.label}: the meter says "${meter}"`);
       expect((await player.page.locator('#storm-event .storm-event-gust').count()) === 1, `${player.label}: the meter says nothing about the gust`);
       await player.fits('the calm meter');
       await player.shot('3-wisps-meter');

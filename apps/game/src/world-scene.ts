@@ -291,6 +291,31 @@ export class WorldScene extends Scene {
     return this.toScreen(x * TILE + TILE / 2, y * TILE + TILE / 2);
   }
 
+  /** A rectangle on the page, in CSS pixels, as the part of the camera's screen under it, in the camera's pixels. */
+  pageToCamera(box: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number }): { left: number; top: number; right: number; bottom: number } {
+    const canvas = this.game.canvas.getBoundingClientRect();
+    const scale = canvas.width / this.scale.width;
+    return { left: (box.left - canvas.left) / scale, top: (box.top - canvas.top) / scale, right: (box.right - canvas.left) / scale, bottom: (box.bottom - canvas.top) / scale };
+  }
+
+  /** Where the centre of a tile is on the camera's screen now, in the camera's pixels. */
+  tileOnCamera(tile: Point): Point {
+    const view = this.cameras.main.worldView;
+    return { x: tile.x * TILE + TILE / 2 - view.x, y: tile.y * TILE + TILE / 2 - view.y };
+  }
+
+  /**
+   * Moves the view `shift` world pixels off your courier while the camera follows it, easing there
+   * as it eases after your courier; { x: 0, y: 0 } centres it again. Following anew forgets the
+   * shift, so the caller gives it every frame.
+   */
+  nudge(shift: Point): void {
+    if (!this.created) return;
+    const camera = this.cameras.main;
+    if (camera.followOffset.x === -shift.x && camera.followOffset.y === -shift.y) return;
+    camera.setFollowOffset(-shift.x, -shift.y);
+  }
+
   /** The map tile under a spot on the page, or null off the map. */
   screenToTile(x: number, y: number): Point | null {
     if (!this.currentMap) return null;

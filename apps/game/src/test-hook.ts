@@ -65,6 +65,8 @@ export type TestTeamScreen = { selected: number | null; tab: TeamTab; swapHint: 
 
 /** A player as the server last told this page, and where the page draws them. */
 export type TestPlayer = {
+  /** The room's session id; on a shared lit spot the lower one keeps it. */
+  id: string;
   name: string;
   avatar: string;
   self: boolean;

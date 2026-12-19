@@ -1,6 +1,6 @@
 import { spriteFor, type GreatStage, type GreatView, type Point } from '@nebotok/core';
 import type { GameObjects } from 'phaser';
-import { GREAT, type ShownSpot } from './great-storm-model.ts';
+import { GREAT, type EdgeArrow, type ShownSpot } from './great-storm-model.ts';
 import { animationKey, spriteTexture } from './sprites.ts';
 import { DIM_DEPTH, SKY_DEPTH, StormSky } from './storm-event-scene.ts';
 import type { ShownWisp, StormShown } from './storm-event-model.ts';
@@ -20,6 +20,8 @@ const EYE_DEPTH = SKY_DEPTH - 100;
 const LIGHT_DEPTH = DIM_DEPTH + 1;
 /** The arrow over the lit spot to walk to, over couriers. */
 const ARROW_DEPTH = PLAYER_DEPTH + 4_000;
+/** The arrow at the screen's edge toward a lit spot off screen: twice the size of the one over a spot, bobbing toward it. */
+const EDGE_SCALE = 2;
 /**
  * Oblakojed floats screen-fixed with its bottom this many tiles above the middle of the screen,
  * where your courier stands, so it never hides your courier. Its whole-number scale keeps it within
@@ -60,6 +62,8 @@ export type GreatDraw = {
   readonly spots: readonly ShownSpot[];
   /** The lit spot the arrow bobs over. */
   readonly arrow: Point | null;
+  /** The arrow at the screen's edge pointing toward that spot while it is off screen. */
+  readonly edge: EdgeArrow | null;
   readonly beams: number;
   /** Your own island's shrine while the storm is on another island; null otherwise. */
   readonly shrine: Point | null;
@@ -76,6 +80,8 @@ export type DrawnGreatSky = {
   readonly spots: number;
   readonly held: number;
   readonly arrow: Point | null;
+  /** The arrow at the screen's edge, in the camera's pixels, while the lit spot is off screen. */
+  readonly edge: EdgeArrow | null;
   /** Beams drawn reaching the storm since it came. */
   readonly beams: number;
   readonly shrineGlow: boolean;
@@ -106,6 +112,7 @@ export class GreatSky {
   private eyeCloud: GameObjects.Sprite | null = null;
   private readonly spots = new Map<number, { sprite: GameObjects.Sprite; held: boolean }>();
   private arrow: { sprite: GameObjects.Sprite; tile: Point } | null = null;
+  private edge: { sprite: GameObjects.Sprite; at: EdgeArrow } | null = null;
   private glow: GameObjects.Sprite | null = null;
   private ending: { kind: 'calmed' | 'drifted'; sprite: GameObjects.Sprite } | null = null;
   private seenBeams: number | null = null;
@@ -128,6 +135,7 @@ export class GreatSky {
     this.drawEye(here && now.stage === 'eye' ? now.eye : null);
     this.drawSpots(here && now.stage === 'eye' ? now.spots : []);
     this.drawArrow(here ? now.arrow : null);
+    this.drawEdge(here ? now.edge : null);
     this.drawBeams(here ? now.beams : null);
     this.drawShrine(now.shown === 'elsewhere' ? now.shrine : null, now.beacon);
     this.drawEnding(now.shown === 'calmed' || now.shown === 'drifted' ? now.shown : null, now.view);
@@ -147,6 +155,7 @@ export class GreatSky {
       spots: this.spots.size,
       held: [...this.spots.values()].filter((spot) => spot.held).length,
       arrow: this.arrow ? { ...this.arrow.tile } : null,
+      edge: this.edge ? { ...this.edge.at } : null,
       beams: this.beams,
       shrineGlow: this.glow !== null,
       shrineBeams: this.shrineBeams,
@@ -258,6 +267,22 @@ export class GreatSky {
     const at = tileCentre(tile);
     const bob = reducedMotion() ? 0 : Math.round(Math.sin((scene.time.now / BOB_MS) * Math.PI) * BOB_PX);
     this.arrow.sprite.setPosition(at.x, at.y - TILE + bob);
+  }
+
+  /** An arrow fixed at the screen's edge, turned toward the lit spot off screen and bobbing toward it; still under reduced motion. */
+  private drawEdge(edge: EdgeArrow | null): void {
+    const { scene } = this;
+    if (edge === null) {
+      this.edge?.sprite.destroy();
+      this.edge = null;
+      return;
+    }
+    const art = spriteFor.picture('arrow');
+    this.edge ??= { sprite: scene.add.sprite(0, 0, spriteTexture(scene, art), 'still').setScrollFactor(0).setScale(EDGE_SCALE).setDepth(ARROW_DEPTH), at: edge };
+    this.edge.at = edge;
+    const bob = reducedMotion() ? 0 : Math.sin((scene.time.now / BOB_MS) * Math.PI) * BOB_PX;
+    const turn = (edge.angle * Math.PI) / 180;
+    this.edge.sprite.setAngle(edge.angle).setPosition(Math.round(edge.x + Math.cos(turn) * bob), Math.round(edge.y + Math.sin(turn) * bob));
   }
 
   /** A beam of shrine light falling into the cloud each time `beams` rises; none for those already there when you came. */

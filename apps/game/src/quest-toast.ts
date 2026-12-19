@@ -88,6 +88,11 @@ export function enqueue<T extends Queued>(waiting: readonly T[], entry: T): T[] 
   return kept;
 }
 
+/** Which waiting toast shows next, by its place in the queue: the first, or while quest changes are `held` the first other news; -1 for none. */
+export function nextToShow(waiting: readonly Queued[], held: boolean): number {
+  return waiting.findIndex((entry) => !held || entry.kind !== 'quest');
+}
+
 /**
  * A new quest or a new step the player is already past, by the story the client last heard: the
  * quest is done, or is on a later step. A done quest is never stale, nor is a change the story does
@@ -147,6 +152,11 @@ export type QuestToastOptions = {
   readonly play?: (sound: string) => void;
   /** The player's story as the server last sent it, so a quest change already past is skipped (`questStale`). */
   readonly story?: () => StoryMessage | null;
+  /**
+   * Quest changes wait while this holds, such as while a great storm arrives or is calmed, and
+   * other news waiting behind them goes first; one already showing stays.
+   */
+  readonly held?: () => boolean;
 };
 
 export type QuestToast = {
@@ -204,7 +214,8 @@ function bannerParts(change: QuestChanged, lines: readonly string[], language: L
  * cover the screen's title, and then stays its full time; a screen that covers it once it showed
  * pauses its time, which goes on from there when the world is back. Skill news shares the queue. A
  * quest change is checked for being stale (`questStale`) each time it comes into view: as it is
- * taken from the queue, and again as it comes back after a screen covered it.
+ * taken from the queue, and again as it comes back after a screen covered it. While `held`, quest
+ * changes wait and other news goes ahead of them.
  */
 export function createQuestToast(root: HTMLElement, language: () => Language, options: QuestToastOptions = {}): QuestToast {
   let waiting: Entry[] = [];
@@ -226,15 +237,22 @@ export function createQuestToast(root: HTMLElement, language: () => Language, op
 
   const stale = (entry: Entry | null): boolean => entry?.kind === 'quest' && questStale(entry.change, options.story?.() ?? null);
 
-  function take() {
-    let entry = waiting.shift() ?? null;
-    while (stale(entry)) entry = waiting.shift() ?? null;
-    current = entry;
+  /** Takes the first waiting toast that may show now: past any stale one, which goes unseen, and past quest changes while `held`. */
+  function take(held: boolean) {
+    waiting = waiting.filter((entry) => !stale(entry));
+    const next = nextToShow(waiting, held);
+    current = next < 0 ? null : (waiting.splice(next, 1)[0] ?? null);
   }
 
   function render(inView: boolean) {
+    const held = options.held?.() ?? false;
     if (inView && !showing && stale(current)) finish();
-    if (current === null && inView) take();
+    // A quest change a screen covered goes back to wait at the front while quest changes are held.
+    if (inView && !showing && held && current?.kind === 'quest') {
+      waiting.unshift(current);
+      finish();
+    }
+    if (current === null && inView) take(held);
     const visible = current !== null && inView;
     if (visible && !showing) {
       since = performance.now();

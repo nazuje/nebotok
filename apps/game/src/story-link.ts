@@ -54,6 +54,8 @@ export type StoryOptions = {
   sound: Pick<SoundPlayer, 'play'>;
   /** Where the compass points instead of the story's goal while something more pressing needs the player (the great storm), or null. */
   compassOverride?(): GoalPlace | null;
+  /** Quest changes wait to show while this holds (the great storm arriving or calmed), and other news goes first. */
+  questsHeld?(): boolean;
 };
 
 export type TestStory = {
@@ -110,6 +112,7 @@ export function createStory(options: StoryOptions): Story {
     say: (words) => speech.onHint(words),
     play: (sound) => options.sound.play(sound),
     story: () => saved,
+    held: () => options.questsHeld?.() ?? false,
   });
   const close = () => open(null);
   const bag = createBagScreen(element<HTMLElement>('#bag'), { language: options.language, progress: current, closed: close });
