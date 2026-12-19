@@ -80,8 +80,12 @@ changing Phaser code, and use Phaser 4 APIs only.
   its lines aloud (`stormSaid`); `scripts/storm-check.mjs` pushes one back with two players in both
   browsers at verify level 4, the phone with "Read to me" on. The great storm has its own
   `src/great-storm.ts` (with `src/great-storm-model.ts` and `src/great-storm-scene.ts`): each
-  courier sees it in their own view (a nameless swirl before chapter 4's `faceFlag`), the meter in
-  two parts, the eye's lit spots with the compass on the nearest, and on other islands a banner
+  courier sees it in their own view (a nameless swirl before chapter 4's `faceFlag`), a meter
+  without numbers that each stage fills from empty, the compass on the nearest wisp and then the
+  eye's nearest lit spot no other courier stands on (two on one: the lower session id keeps it),
+  with the camera easing toward it and an edge arrow when it is off screen, the
+  bell ringer's turn-in mark hidden, quest news held while it arrives and is calmed, a tap on a
+  wisp or lit spot never opening a courier's card, and on other islands a banner
   that walks to the glowing shrine; `scripts/great-storm-check.mjs` lights a shrine, opens the eye
   and calms it with two players, then lets one drift, in both browsers at verify level 4.
 - **World drawing.** `src/world-feed.ts` copies the room's state into the view model

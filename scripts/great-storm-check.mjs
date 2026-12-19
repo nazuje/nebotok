@@ -6,11 +6,12 @@
 // spots move when the check says. Two players, a phone and a tablet in the two languages (crossed
 // between the browsers), have seen Oblakojed's face: the phone, with "Read to me" on, stands on the
 // post island, the tablet a few tiles from Vetrnica's shrine. The great storm comes to the post
-// island: the phone sees the dark sky, Oblakojed and the two-part meter; the tablet sees the banner
+// island: the phone sees the dark sky, Oblakojed and the stage's meter; the tablet sees the banner
 // with Oblakojed and the island, taps "Walk to the shrine" and lights it, and the phone sees the beam
 // arrive. A third page, a courier still in chapter 1, comes to the post island and sees only the
 // nameless swirl, then leaves. The phone pops wisps until the eye opens and the compass and an arrow
-// point at the lit spot. The tablet glides over; the spots move to two, both stand on one each, and
+// point at the lit spot. The tablet glides over; the spots move to two, both walk onto one, where the
+// lower session id keeps it and the other's compass and arrow turn to the other spot; it walks there, and
 // as Oblakojed looks away the together burst calms the storm: both see the calm cloud, the rainbow
 // and the reward card, and both saves hold the reward. Then a second great storm comes and drifts
 // away unhelped: the phone sees the sleepy cloud float off. The phone asks for the arrival, the eye,
@@ -284,7 +285,12 @@ async function arrival(lead, helper, expect) {
   expect(here.greatStorm.view === 'face' && here.greatStorm.stage === 'wisps', `${lead.label}: the storm shows as ${here.greatStorm.view} in stage ${here.greatStorm.stage}`);
   expect(here.greatStorm.mark === 4 && here.greatStorm.calm === 0, `${lead.label}: the meter starts at ${here.greatStorm.calm} with its mark at ${here.greatStorm.mark}`);
   expect(heard(here, 'world.great.arrive'), `${lead.label}: the arrival played no world.great.arrive`);
-  await lead.page.locator('#great-storm .great-meter-notch').waitFor({ timeout: 5_000 });
+  await lead.page.locator('#great-storm .great-meter[data-stage="wisps"] .great-meter-bar').waitFor({ timeout: 5_000 });
+  const card = await lead.page.locator('#great-storm').textContent();
+  expect(!/\d/.test(card ?? ''), `${lead.label}: the card shows numbers: "${card}"`);
+  const nearestWisp = here.greatStorm.wisps.toSorted((a, b) => steps(a, selfIn(here)) - steps(b, selfIn(here)) || a.id - b.id)[0];
+  expect(JSON.stringify(here.greatStorm.compass?.tile) === JSON.stringify({ x: nearestWisp?.x, y: nearestWisp?.y }), `${lead.label}: the compass points at ${JSON.stringify(here.greatStorm.compass)}, not the nearest wisp ${JSON.stringify(nearestWisp)}`);
+  expect(here.npcs.every((npc) => npc.id !== 'vetrinka' || npc.mark !== 'turnIn'), `${lead.label}: Vetrinka's turn-in mark shows over the storm`);
   expect((await lead.page.locator('#great-storm [data-picture="pictures/oblakojed-storm"]').count()) === 1, `${lead.label}: the card shows no Oblakojed`);
   const line = await lead.page.locator('#great-storm .storm-event-line').first().textContent();
   expect(line === say('greatStorm.arrive.face', lead.spec.language), `${lead.label}: the arrival says "${line}"`);
@@ -355,6 +361,8 @@ async function eyeOpens(lead, notes, expect) {
   expect(eye.greatStorm.sky.spots === eye.greatStorm.spots.length, `${lead.label}: ${eye.greatStorm.sky.spots} spots drawn for ${eye.greatStorm.spots.length} lit`);
   expect(eye.greatStorm.nearest !== null && JSON.stringify(eye.greatStorm.compass?.tile) === JSON.stringify(eye.greatStorm.nearest), `${lead.label}: the compass points at ${JSON.stringify(eye.greatStorm.compass)}, not the lit spot ${JSON.stringify(eye.greatStorm.nearest)}`);
   expect(eye.greatStorm.sky.arrow !== null, `${lead.label}: no arrow over the lit spot`);
+  expect(eye.greatStorm.meter < 50, `${lead.label}: the eye's bar starts ${eye.greatStorm.meter}% full`);
+  await lead.page.locator('#great-storm .great-meter[data-stage="eye"] .great-meter-bar').waitFor({ timeout: 5_000 });
   const line = await lead.page.locator('#great-storm .storm-event-line').first().textContent();
   expect(line === say('greatStorm.eye', lead.spec.language), `${lead.label}: the eye says "${line}"`);
   await readAloud(lead, beforeEye, [say('greatStorm.eye', lead.spec.language)], 'the eye opening', expect);
@@ -364,7 +372,30 @@ async function eyeOpens(lead, notes, expect) {
   await lead.shot('5-eye-spots');
 }
 
-/** The two couriers stand on a lit spot each, then Oblakojed looks away: the together burst calms it. */
+/** The couriers connected in `state`: the chapter 1 courier who left is still listed, away. */
+const connectedIn = (state) => state.players.filter((each) => each.connected);
+
+/**
+ * Both couriers walk onto one lit spot: the lower session id keeps it, and the other's compass,
+ * arrow and camera go to the other spot, on both pages alike.
+ */
+async function sharedSpot(lead, helper, shared, other, notes, expect) {
+  const both = [lead, helper];
+  await walkByTaps(lead.page, worldOf(stormMap), shared, { notes });
+  await walkByTaps(helper.page, worldOf(stormMap), shared, { notes });
+  const on = (s) => connectedIn(s).length === 2 && connectedIn(s).every((each) => each.x === shared.x && each.y === shared.y && !each.moving);
+  const states = await inTurn(both, (player) => until(player.page, (s) => settledOn(s, shared) && on(s) && s.greatStorm.nearest !== null, `${player.label}: both couriers on lit spot ${shared.id}`, 10_000));
+  const keeper = connectedIn(states[0]).map((each) => each.id).toSorted()[0];
+  states.forEach((state, index) => {
+    const keeps = selfIn(state).id === keeper;
+    const spot = keeps ? shared : other;
+    const tile = JSON.stringify({ x: spot.x, y: spot.y });
+    expect(JSON.stringify(state.greatStorm.nearest) === tile && JSON.stringify(state.greatStorm.compass?.tile) === tile, `${both[index].label}: sharing lit spot ${shared.id} with the ${keeps ? 'lower' : 'higher'} id, the arrow points at ${JSON.stringify(state.greatStorm.nearest)} and the compass at ${JSON.stringify(state.greatStorm.compass)}, not ${tile}`);
+  });
+  return both.find((_, index) => selfIn(states[index]).id !== keeper) ?? helper;
+}
+
+/** The two couriers share a lit spot until one is sent on, stand on one each, then Oblakojed looks away: the together burst calms it. */
 async function together(lead, helper, notes, expect) {
   eyeLooksAway();
   const both = [lead, helper];
@@ -373,8 +404,8 @@ async function together(lead, helper, notes, expect) {
   const leadSelf = selfIn(states[0]);
   const leadSpot = spots.toSorted((a, b) => steps(a, leadSelf) - steps(b, leadSelf))[0];
   const helperSpot = spots.find((spot) => spot.id !== leadSpot.id);
-  await walkByTaps(lead.page, worldOf(stormMap), leadSpot, { notes });
-  await walkByTaps(helper.page, worldOf(stormMap), helperSpot, { notes });
+  const sentOn = await sharedSpot(lead, helper, leadSpot, helperSpot, notes, expect);
+  await walkByTaps(sentOn.page, worldOf(stormMap), helperSpot, { notes });
   const held = await inTurn(both, (player) => until(player.page, (s) => s.greatStorm.spots.length === 2 && s.greatStorm.spots.every((spot) => spot.held), `${player.label}: both spots held`, 10_000));
   expect(held[0].greatStorm.sky.held === 2 && held[0].greatStorm.sky.arrow === null, `${lead.label}: drawn ${held[0].greatStorm.sky.held} held spots, arrow ${JSON.stringify(held[0].greatStorm.sky.arrow)}`);
   await inTurn(both, (player) => player.shot('6-both-on-spots'));
@@ -441,7 +472,7 @@ async function checkGreatStorm(browser) {
     await eyeOpens(lead, notes, expect);
     await glideOver(helper, notes);
     await together(lead, helper, notes, expect);
-    notes.push('both couriers held a lit spot each and the together burst calmed the great storm; both saves hold the reward');
+    notes.push('two couriers on one lit spot: the higher session id was sent to the other spot; both held a spot each and the together burst calmed the great storm; both saves hold the reward');
     await drifted(lead, expect);
     notes.push('a second great storm drifted away unhelped');
     expect(helper.asked.length === 0, `${helper.label}: with "Read to me" off the storm asked for ${JSON.stringify(helper.asked)}`);

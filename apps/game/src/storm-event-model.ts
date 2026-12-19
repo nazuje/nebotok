@@ -51,6 +51,12 @@ export function wispToPop(wisps: readonly ShownWisp[], tile: Point, from: Point 
   return wisp && Math.max(Math.abs(wisp.x - from.x), Math.abs(wisp.y - from.y)) <= STORM_REACH ? wisp.id : null;
 }
 
+/**
+ * Whether a tap on `tile` belongs to the storm over your island: a wisp, a gust or a lit spot of
+ * `things` is there. It walks or pops then, and never opens the card of a courier standing there.
+ */
+export const stormTile = (things: readonly Point[], tile: Point): boolean => things.some((each) => each.x === tile.x && each.y === tile.y);
+
 /** Something about the storm to hear: it comes to your island or another, a wisp or a gust pops, or it ends. */
 export type StormHeard = 'arrive' | 'far' | 'pop' | 'gust' | 'calmed' | 'drifted';
 
