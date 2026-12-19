@@ -458,7 +458,7 @@ faster than the room's step, fills the room's buffer over a fight and makes ever
   change.
 - **Load budget** (#149): 6 arena rooms of `BOT` against `BOT` plus 4 bots walking the world, in
   the container's 1 CPU and 512 MB: a mean step under 1 ms, the event loop at most 5 ms late at
-  its 99th percentile, and the world room's tick at most 4 ms at its 99th percentile and 15 ms at
+  its 99th percentile, and the world room's tick at most 4 ms at its 99th percentile and 20 ms at
   worst. The loop's single worst delay is reported but not budgeted, since an idle Node process on a
   Mac reaches 10 ms now and then (#300). `npm run arena:load` measures it (its header has the
   container command). A core step on its own stays under 0.05 ms in Node (#144).
