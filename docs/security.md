@@ -348,7 +348,7 @@ npm's only offered fix (`npm audit fix --force`) downgrades to `workbox-build` 7
 `overrides` would run `workbox-build` against a major it was not written for. Neither is worth
 it: these tools only run during `npm run build`, on our own files, and none of them is in the image.
 
-Two overrides are in place. The first gives `glob` 11 `minimatch` 11.0.10 instead
+Two overrides are in place. The first gives `glob` 11 `minimatch` 11.0.12 instead
 of 10.2.6, which fixes GHSA-g3hv-75wg-m249 (slow matching on crafted patterns, fixed in 11.0.1)
 and GHSA-3924-r96c-gp9w (a `__proto__` key slips past the size weighting of the shared matcher
 cache, fixed in 11.0.10).
