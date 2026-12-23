@@ -12,7 +12,7 @@
   "dependencies": {
     "@colyseus/sdk": "0.18.10",
     "@nebotok/core": "0.0.0",
-    "phaser": "4.2.1",
+    "phaser": "4.3.0",
     "zod": "4.6.7"
   }
 }
