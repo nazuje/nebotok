@@ -8,7 +8,7 @@
 # The game build is plain JavaScript output, so it runs once on the build machine's own platform
 # instead of under emulation for each target.
 # node:26.15.0-trixie-slim
-FROM --platform=$BUILDPLATFORM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
+FROM --platform=$BUILDPLATFORM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 WORKDIR /app
 COPY .npmrc package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
@@ -22,7 +22,7 @@ COPY apps/game apps/game
 RUN npm run build
 
 # node:26.15.0-trixie-slim
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS runtime
 LABEL org.opencontainers.image.source="https://github.com/nazuje/nebotok" \
       org.opencontainers.image.description="Nebotok game server" \
       org.opencontainers.image.licenses="NOASSERTION"
